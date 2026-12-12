@@ -396,11 +396,14 @@ EN["/1, /p, /w İsim öneki yazılabilir"] = "a /1, /p or /w Name prefix works"
 EN["bellek"] = "memory"
 EN["sözlük"] = "dictionary"
 EN["Çeviri belleği"] = "Translation memory"
-EN["Aynı mesaj servise yeniden sorulmaz"] = "The same message is not sent to the service again"
+EN["Gelen mesaj servise yeniden sorulmaz"] = "An incoming message is not sent to the service again"
 EN["Belleği temizle"] = "Clear memory"
-EN["Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj yeniden yazılınca ya da tıklanınca servise sorulmadan buradan gelir."] =
-    "Short messages translated by the desktop program are kept for your whole account; when the same message is typed or clicked again, the translation comes from here without asking the service."
-EN["Sözlükteki kısa cümleler de servise sorulmadan sözlükle çevrilir."] = "Short sentences in the dictionary are also translated by the dictionary, without asking the service."
+EN["Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj başka bir satırda tıklanınca servise sorulmadan buradan gelir."] =
+    "Short messages translated by the desktop program are kept for your whole account; when the same message is clicked on another line, the translation comes from here without asking the service."
+EN["Gelen mesajdaki kısa sözlük cümleleri de servise sorulmadan sözlükle çevrilir."] =
+    "Short dictionary sentences in incoming messages are also translated by the dictionary, without asking the service."
+EN["Masaüstü programı açıkken giden mesajı her zaman program, kendi Ayarlar'ında seçili oyun diline çevirir."] =
+    "While the desktop program runs, your outgoing messages are always translated by it, into the game language chosen in its Settings."
 EN["Temizlemek, yanlış saklanan çevirileri siler. Sözlüğe eklenenler silinmez."] =
     "Clearing removes translations that were kept wrong. Entries added to the dictionary stay."
 EN["Çeviri belleği zaten boş."] = "The translation memory is already empty."

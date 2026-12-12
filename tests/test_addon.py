@@ -1166,7 +1166,7 @@ def test_window_translate_and_put_in_chat():
     assert box.text == "wait a minute"
 
 
-def test_dictionary_sentences_are_not_sent_to_the_service():
+def test_dictionary_sentences_skip_the_service_only_when_incoming():
     _, g = boot()
     offline = g.TranslateForever.Offline
     phrase = lambda text, a="tr", b="en": offline.Translate(text, a, b)[5]
@@ -1176,28 +1176,39 @@ def test_dictionary_sentences_are_not_sent_to_the_service():
     for text in ("ben çok iyi", "bir dakika bekleyin", "tekrar merhaba", "Ahmet gel", "kale kapısında buluşalım"):
         assert not phrase(text), "sözcük sözcük dizilen ya da bilinmeyen sözcüklü çeviri: " + text
 
-    # giden: köprü açıkken de sözlükle, beklemeden
+    # giden: köprü açıkken sözlük kullanılmaz. Oyun dilini köprü seçer ve eklenti onu bilmez: köprüde
+    # Rusça seçiliyken sözlüğün oyun dili (İngilizce) "selam"ı "hello" diye gönderiyordu.
+    assert g.TranslateForever.GetSetting("offlineGame") == "en"
     box = g.NewEditBox("PARTY")
     box.text = "selam, nasılsın"
     g.PreSend(box)
-    assert box.text == "hello, how are you" and bridge.decode(screen(g)) is None
+    frame = bridge.decode(screen(g))
+    assert box.text == "" and frame.kind == bridge.KIND_OUTGOING_AUTO and frame.text.endswith("\n/p\nselam, nasılsın"), frame
+    box.text = "привет, как дела"                     # köprü kendi oyun diline çevirip yazdı
+    g.PreSend(box)
+    assert box.text == "привет, как дела"
+    drain(g)
 
-    # gelen: tıklanınca köprüye sorulmaz
+    # gelen: tıklanınca köprüye sorulmaz (hedef kendi dilim; köprü onu bildirir)
     g.Filter("CHAT_MSG_SAY", "need tank for sm", "Bob", 31, "Player-1-OTHER")
     g.Click(31)
     assert bridge.decode(screen(g)) is None and not g.ReceiverFocused()
     assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[TR]|r |cffffd100Bob:|r sm için tank lazım |cff999999(sözlük)|r"
 
-    # pencere ve hazır mesaj da
+    # pencere ve hazır mesaj da köprüye gider
     got = []
-    assert g.TranslateForever.TranslateOutgoing("teşekkürler", lambda result, *rest: got.append(result)) == "offline"
-    assert got == ["thanks"]
+    assert g.TranslateForever.TranslateOutgoing("teşekkürler", lambda result, *rest: got.append(result)) == "request"
+    frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_REQUEST and frame.text.split("\n")[1:4:2] == ["game", "teşekkürler"], frame
+    g.ReceiverPaste("[[TF:%s]]спасибо" % frame.text.split("\n")[0])
+    drain(g)
+    assert got == ["спасибо"]
 
-    # köprünün dili sözlükte yoksa sözlük cümlesi kullanılmaz (kendi dilim başka)
+    # köprünün "kendi dilim"i sözlükte yoksa gelen sözlük cümlesi de köprüye gider
     g.TranslateForever.SetSetting("bridgeMy", "ja")
-    box.text = "selam"
-    g.PreSend(box)
-    assert box.text == "" and bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO
+    g.Filter("CHAT_MSG_SAY", "need tank for sm", "Bob", 32, "Player-1-OTHER")
+    g.Click(32)
+    assert bridge.decode(screen(g)).kind == bridge.KIND_REQUEST
 
 
 def test_bridge_translations_are_kept_in_the_memory():
@@ -1213,9 +1224,15 @@ def test_bridge_translations_are_kept_in_the_memory():
     assert tf.MemoryCount() == 1
     drain(g)
 
+    # Giden mesaj bellekten gelmez: köprünün oyun dili o arada değişmiş olabilir (İngilizce saklanan
+    # çeviri, köprüde Rusça seçiliyken yine İngilizce giderdi). Köprü yeniden çevirir, bellek güncellenir.
     box.text = "Kale  kapısında buluşalım "          # büyük harf ve boşluk farkı aynı mesajdır
     g.PreSend(box)
-    assert box.text == "let's meet at the castle gate" and bridge.decode(screen(g)) is None, "servise sorulmaz"
+    assert box.text == "" and bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO, "köprüye gider"
+    box.text = "встретимся у ворот замка"
+    g.PreSend(box)
+    assert tf.MemoryCount() == 1
+    drain(g)
 
     # gelen mesaj: köprünün çevirisi saklanır, aynı mesaj başka satırda bellekten gelir
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 41, "Player-1-OTHER")
@@ -1228,12 +1245,14 @@ def test_bridge_translations_are_kept_in_the_memory():
     assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[TR]|r |cffffd100Ann:|r bugün hava tuhaf |cff999999(bellek)|r"
     assert tf.MemoryCount() == 2
 
-    # pencereden çevrilen de
+    # pencereden çevrilen de saklanır; yeniden çevrilince yine köprüye gider
     got = []
     tf.TranslateOutgoing("akşam baskına katılacak mısın", lambda result, *rest: got.append(result))
     g.ReceiverPaste("[[TF:2]]will you join the raid tonight")
     drain(g)
-    assert tf.TranslateOutgoing("akşam baskına katılacak mısın", lambda result, *rest: got.append(result)) == "offline"
+    assert tf.TranslateOutgoing("akşam baskına katılacak mısın", lambda result, *rest: got.append(result)) == "request"
+    g.ReceiverPaste("[[TF:3]]will you join the raid tonight")
+    drain(g)
     assert got == ["will you join the raid tonight"] * 2 and tf.MemoryCount() == 3
 
     # bağlantı içeren mesaj saklanmaz

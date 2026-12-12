@@ -949,7 +949,7 @@ local function BuildSettingsPage(page)
     AddTip(dictionary, { T("Çevrimdışı sözlük"), T("Sözlüğün neleri çevirdiğini gösterir: ifadeler, isimler, kalıplar."), "/tf sözlük  ·  /tf dict" })
 
     -- Çeviri belleği: köprünün çevirdiği kısa mesajlar; aynısı yeniden gelince servise sorulmaz
-    Section(page, T("Çeviri belleği"), -268, T("Aynı mesaj servise yeniden sorulmaz"))
+    Section(page, T("Çeviri belleği"), -268, T("Gelen mesaj servise yeniden sorulmaz"))
     frame.memory = Label(page, "", FONT, WHITE)
     frame.memory:SetPoint("TOPLEFT", 0, -303)
     -- Temizlemeden önce oyunun onay penceresi sorulur
@@ -969,8 +969,9 @@ local function BuildSettingsPage(page)
     end)
     frame.clearMemory:SetPoint("TOPRIGHT", 0, -298)
     AddTip(frame.clearMemory, { T("Çeviri belleği"),
-        T("Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj yeniden yazılınca ya da tıklanınca servise sorulmadan buradan gelir."),
-        T("Sözlükteki kısa cümleler de servise sorulmadan sözlükle çevrilir."),
+        T("Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj başka bir satırda tıklanınca servise sorulmadan buradan gelir."),
+        T("Gelen mesajdaki kısa sözlük cümleleri de servise sorulmadan sözlükle çevrilir."),
+        T("Masaüstü programı açıkken giden mesajı her zaman program, kendi Ayarlar'ında seçili oyun diline çevirir."),
         T("Temizlemek, yanlış saklanan çevirileri siler. Sözlüğe eklenenler silinmez.") })
 
     frame.addMemory = Button(page, T("Sözlüğe ekle"), 130, function()

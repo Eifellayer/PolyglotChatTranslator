@@ -415,24 +415,20 @@ local function OfflineToGame(text)
 end
 TF.OfflineToGame = OfflineToGame
 
--- Köprü açıkken de servise sorulmayan iki yol (anında gelir, çeviri servisi ve token harcanmaz):
---   1. Sözlük cümlesi: sözlüğün baştan sona tanıdığı kısa mesaj ("selam", "inv atar mısın", "ty"),
---      Offline.Translate'in son dönüşü. Kendi dilim, köprüde seçili dil (sözlükte varsa) ya da sözlüğün
---      "benim dilim"idir; köprünün dili sözlükte yoksa bu yol kullanılmaz.
+-- Gelen mesajda köprü açıkken de servise sorulmayan iki yol (anında gelir, çeviri servisi ve token
+-- harcanmaz). Hedef, köprünün bildirdiği "kendi dilim"dir (DB.bridgeMy):
+--   1. Sözlük cümlesi: sözlüğün baştan sona tanıdığı kısa mesaj ("selam", "need tank for sm", "ty"),
+--      Offline.Translate'in son dönüşü. Kendi dilim sözlükte yoksa bu yol kullanılmaz.
 --   2. Çeviri belleği: köprünün yaptığı kısa çeviriler hesap genelinde saklanır (DB.memory); aynı mesaj
---      yeniden yazılınca ya da tıklanınca buradan gelir. Bağlantı içeren ya da uzun mesaj saklanmaz.
+--      başka satırda tıklanınca buradan gelir. Bağlantı içeren ya da uzun mesaj saklanmaz.
+-- Giden mesajda ikisi de kullanılmaz: oyun dilini masaüstü programı seçer ve eklenti onu bilmez
+-- (programda Rusça seçiliyken sözlük "selam"ı DB.offlineGame'e, örneğin İngilizceye çevirirdi; bellek de
+-- dil değişmeden önceki çeviriyi verirdi). Giden çeviriler yine belleğe yazılır: "Sözlüğe ekle" onları
+-- dilini tahmin ederek çevrimdışı sözlüğe ekler.
 local function MyLanguage()
     if not (TF.Offline and DB) then return nil end
     local my = DB.bridgeMy or DB.offlineMy
     return TF.Offline.IS_LANG[my] and my or nil
-end
-
-local function PhraseToGame(text)
-    local my = MyLanguage()
-    if not my or my == DB.offlineGame then return nil end
-    local result, _, _, _, _, phrase = TF.Offline.Translate(text, my, DB.offlineGame)
-    if result and phrase then return result end
-    return nil
 end
 
 local function PhraseToMine(text)
@@ -1108,12 +1104,7 @@ local function OnPreSendText(_, box)
         OfflineSend(box, text)
         return
     end
-    local known = MemoryGet("out", text) or PhraseToGame(text)
-    if known then                                     -- daha önce çevrildi ya da sözlük cümlesi: hemen gider
-        box:SetText(known)
-        return
-    end
-    box:SetText("")
+    box:SetText("")                                   -- köprü, kendi oyun diline çevirip yazar
     passSource = text
     if DB.autosend and prefix then
         SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true)
@@ -1240,17 +1231,12 @@ function TF.PutInChat(text, keepTranslating)
     if not keepTranslating then pasteBox = box end
 end
 
--- Metni oyun diline çevirir: köprüyle; köprü yoksa ya da çevrimdışı seçiliyse eklentinin sözlüğüyle.
--- callback(çeviri, nasıl): nasıl = "offline" ise sözlükle çevrildi (çeviri nil olabilir).
--- Döner: "offline", true (köprüye gitti) ya da false ve neden.
+-- Metni oyun diline çevirir: köprüyle (köprünün oyun diline); köprü yoksa ya da çevrimdışı seçiliyse
+-- eklentinin sözlüğüyle (sözlüğün oyun diline). callback(çeviri, nasıl): nasıl = "offline" ise sözlükle
+-- çevrildi (çeviri nil olabilir). Döner: "offline", true (köprüye gitti) ya da false ve neden.
 function TF.TranslateToGame(text, meta, callback)
     if UseOffline() then
         callback((OfflineToGame(text)), "offline")
-        return "offline"
-    end
-    local known = MemoryGet("out", text) or PhraseToGame(text)
-    if known then
-        callback(known, "offline")
         return "offline"
     end
     return TF.Request("game", meta, text, function(result, why)

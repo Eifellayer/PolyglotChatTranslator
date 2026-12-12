@@ -379,14 +379,17 @@ bu sözlük yapar; internet ve API anahtarı gerekmez. Türkçe ve Rusça ekleri
   Büyük harfle başlayan adlar sayılmaz.
 - **Hazır mesajlar:** çevrimdışıyken sohbet kutusuna konur; Enter size kalır (eklentiler sohbete
   kendi başına mesaj gönderemez).
-- **Masaüstü programı açıkken de:** sözlüğün baştan sona tanıdığı kısa cümleler ("selam",
-  "inv atar mısın", "ty", "need tank for sm") çeviri servisine sorulmadan sözlükle çevrilir: anında
-  gelir, token harcamaz. Gelen mesajda çevirinin yanında `(sözlük)` yazar. Sözcük sözcük dizilecek
-  ya da sözlükte olmayan sözcük içeren mesajlar yine servise gider.
+- **Masaüstü programı açıkken de, gelen mesajda:** sözlüğün baştan sona tanıdığı kısa cümleler
+  ("selam", "need tank for sm", "ty") çeviri servisine sorulmadan sözlükle çevrilir: anında gelir,
+  token harcamaz. Çevirinin yanında `(sözlük)` yazar. Sözcük sözcük dizilecek ya da sözlükte olmayan
+  sözcük içeren mesajlar yine servise gider.
+- **Giden mesajı, masaüstü programı açıkken hep program çevirir:** oyun dilini programın kendi
+  Ayarlar'ında seçersiniz (Rusça seçiliyse "selam" da Rusça gider). Eklentinin sözlük dilleri yalnızca
+  program kapalıyken ya da "Her zaman çevrimdışı" seçiliyken kullanılır.
 - **Çeviri belleği:** masaüstü programının çevirdiği kısa mesajlar (bağlantısız, 120 bayta kadar, en
-  çok 600 tane) hesap genelinde saklanır. Aynı mesaj yeniden yazılınca, pencereden çevrilince ya da
-  tıklanınca servise sorulmadan bellekten gelir (`(bellek)`). Kayıtlı çeviri sayısı ve **Belleği
-  temizle** düğmesi oyun içi pencerenin Ayarlar sekmesindedir.
+  çok 600 tane) hesap genelinde saklanır. Aynı gelen mesaj başka bir satırda tıklanınca servise
+  sorulmadan bellekten gelir (`(bellek)`). Kayıtlı çeviri sayısı, **Sözlüğe ekle** ve **Belleği
+  temizle** düğmeleri oyun içi pencerenin Ayarlar sekmesindedir.
 
 Sözlük kelime kelime değil ifade ifade çevirir ve "tank lazım" ↔ "need tank" gibi kalıplarla
 sözcük sırasını düzeltir. Yine de yalnızca oyunda sık geçen cümleleri bilir; serbest konuşmada
