@@ -71,7 +71,10 @@ EN["Kısaltmalar her dilde aynı yazılır; çeviride olduğu gibi kalır."] = "
 EN["Sözlükte bulunamadı: "] = "Not in the dictionary: "
 EN["Masaüstü programı olmadan çeviren, eklentinin içindeki sözlük"] = "The dictionary inside the addon; it translates without the desktop program"
 EN["Değiştir"] = "Swap"
-EN["Benim dilim ile oyun dilini yer değiştirir."] = "Swaps my language and the game language."
+EN["Listelenen iki dili yer değiştirir; çeviri dillerinize dokunmaz."] = "Swaps the two listed languages; your translation languages stay as they are."
+EN["Listelenen diller"] = "Listed languages"
+EN["Yalnızca bu pencerede, hangi dilden hangi dile listeleneceğini seçer. Çeviri dilleriniz TranslateForever penceresinin Ayarlar sekmesindedir."] =
+    "Only in this window: which language is listed against which. Your translation languages are on the Settings tab of the TranslateForever window."
 EN["Ara:"] = "Search:"
 EN["Ara"] = "Search"
 EN["Kendi dilinizde ya da oyun dilinde yazın: lazım, portal, bye..."] = "Type in your language or the game language: need, portal, bye..."
@@ -82,9 +85,9 @@ EN["Sonraki sayfa"] = "Next page"
 EN["Tık: sohbet kutusuna yaz  ·  Tekerlek: kaydır"] = "Click: put it in the chat box  ·  Wheel: scroll"
 EN["Sözlük"] = "Dictionary"
 EN["Sözlüğün neleri çevirdiğini gösterir: ifadeler, isimler, kalıplar."] = "Shows what the dictionary translates: phrases, nouns, patterns."
-EN["Çevrimdışı çeviri: "] = "Offline translation: "
-EN["Kullanım: |cffffffff/tf offline tr en|r  (diller: en, tr, de, fr, es, it, pt, ru)"] =
-    "Usage: |cffffffff/tf offline tr en|r  (languages: en, tr, de, fr, es, it, pt, ru)"
+EN["Diller: "] = "Languages: "
+EN["Kullanım: |cffffffff/tf offline tr en|r  (benim dilim, oyun dili: tr, en, de, fr, es, it, pt, ru, pl, ja...)"] =
+    "Usage: |cffffffff/tf offline en tr|r  (my language, game language: en, tr, de, fr, es, it, pt, ru, pl, ja...)"
 EN["Her zaman çevrimdışı çevir"] = "Always translate offline"
 EN["Görevleri kendiliğinden çevir"] = "Translate quests automatically"
 EN["Açık: paketteki ve daha önce çevrilmiş görevler açılınca çevrili görünür. Kapalı: görevler özgün metniyle açılır; görev penceresindeki dil düğmesiyle istediğinizi çevirebilirsiniz."] =
@@ -94,17 +97,19 @@ EN["Açıkken çeviriyi eklentinin içindeki sözlük yapar (8 dil, oyun ifadele
     "When on, the dictionary built into the addon translates (8 languages, game phrases). When off, it is used only if the desktop program does not answer."
 EN["Benim dilim: "] = "My language: "
 EN["Oyun dili: "] = "Game language: "
-EN["Çevrimdışı çeviri dilleri"] = "Offline translation languages"
-EN["Tıklayınca dil listesi açılır. Masaüstü programının dilleri kendi Ayarlar penceresindedir."] =
-    "Click to choose from the language list. The desktop program has its own languages in its Settings window."
-EN["İngilizce"] = "English"
-EN["Türkçe"] = "Turkish"
-EN["Almanca"] = "German"
-EN["Fransızca"] = "French"
-EN["İspanyolca"] = "Spanish"
-EN["İtalyanca"] = "Italian"
-EN["Portekizce"] = "Portuguese"
-EN["Rusça"] = "Russian"
+EN["Diller"] = "Languages"
+EN["Masaüstü programı da bunları kullanır"] = "The desktop program uses them too"
+EN["Tıklayınca dil listesi açılır. Masaüstü programı da bu dilleri kullanır; çevrimdışı sözlük bunların sekizini bilir."] =
+    "Click to choose from the language list. The desktop program uses these languages too; the offline dictionary knows eight of them."
+EN["Gri diller çevrimdışı sözlükte yok: yalnızca masaüstü programıyla çevrilir."] =
+    "Grey languages are not in the offline dictionary: only the desktop program translates them."
+EN[" çevrimdışı sözlükte yok; gelen mesajlar yalnızca masaüstü programıyla çevrilir."] =
+    " is not in the offline dictionary; incoming messages are translated only by the desktop program."
+EN[" çevrimdışı sözlükte yok; mesajınız yazıldığı gibi gönderildi."] = " is not in the offline dictionary; your message was sent as you typed it."
+EN["Diller masaüstü programından alındı: "] = "Languages taken from the desktop program: "
+EN[". Artık oyunda seçilir: TranslateForever penceresi > Ayarlar."] = ". From now on they are chosen in game: TranslateForever window > Settings."
+EN["Masaüstü programı eski sürüm: oyunda seçtiğiniz dilleri bilmiyor, kendi Ayarlar'ındakini kullanıyor. Güncelleyin: "] =
+    "The desktop program is an old version: it does not know the languages you chose in game and uses the ones in its own Settings. Update it: "
 
 -- Masaüstü programı çalışmıyorsa
 EN["Masaüstü programı çalışmıyor, pencere açılamadı. TranslateForever.exe'yi başlatın; programın sağ tık menüsünden \"Windows açılınca başlat\"ı işaretlerseniz oyunla birlikte açılır."] =
@@ -158,8 +163,8 @@ EN["Her mesajı çevir (kapalıyken yalnızca Shift+Enter çevirir)"] = "Transla
 EN["Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"] = "Key sending (type translations into the game / send automatically)"
 EN["Mesajlardaki dil bağlantısı ([TR], [RU]...)"] = "Language link on messages ([EN], [RU]...)"
 EN["Tanılama karesi 5 saniye sol üst köşede."] = "The diagnostic frame is in the top-left corner for 5 seconds."
-EN["Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar."] =
-    "Translation settings opened on the desktop (Alt+Tab): languages, translation service and key."
+EN["Çeviri servisinin ayarları masaüstünde açıldı (Alt+Tab): servis ve anahtar. Diller oyunda seçilir: /tf ayar."] =
+    "Translation service settings opened on the desktop (Alt+Tab): service and key. Languages are chosen in game: /tf settings."
 EN["Sohbet düğmeleri kilidi"] = "Chat buttons lock"
 EN["Her mesajı çevir "] = "Translate every message "
 EN[" (kapalıyken Shift+Enter çevirir), tuş gönderimi "] = " (when off, Shift+Enter translates), key sending "
@@ -269,8 +274,6 @@ EN["Sohbet"] = "Chat"
 EN["Görevler"] = "Quests"
 EN["Sohbet çevirisi"] = "Chat translation"
 EN["Sohbet düğmeleri ve yazı"] = "Chat buttons and text"
-EN["Masaüstü programı yanıt vermezse ya da \"Her zaman çevrimdışı\" açıkken"] =
-    "When the desktop program does not answer, or when \"Always translate offline\" is on"
 EN["Masaüstü programı"] = "Desktop program"
 EN["Masaüstü programı (TranslateForever.exe) sohbeti ve paketlerde olmayan görevleri çevirir. Penceresi oyunun sol üst köşesini örtmemeli."] =
     "The desktop program (TranslateForever.exe) translates chat and quests that are not in a pack. Its window must not cover the top-left corner of the game."
@@ -326,9 +329,9 @@ EN["Türkçe harfleri düzelt (yazma kutusu, balonlar)"] = "Fix missing letters 
 EN["Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır."] =
     "If the chat edit box or the chat bubbles use a font that lacks some letters (they show as boxes), the chat font is used instead."
 EN["Pencereyi aç"] = "Open window"
-EN["Çeviri servisi ve diller"] = "Translation service, languages"
+EN["Çeviri servisi"] = "Translation service"
 EN["Masaüstü köprüsünün ayar penceresini açar:"] = "Opens the desktop bridge's settings window:"
-EN["hangi dilden hangi dile çevrileceği,"] = "which language is translated into which,"
+EN["Diller burada, yukarıda seçilir."] = "Languages are chosen here, above."
 EN["çeviri servisi (Google Translate ya da bir yapay zekâ) ve kendi API anahtarınız."] = "the translation service (Google Translate or an AI) and your own API key."
 EN["Hazır mesajlar (çark)"] = "Ready messages (wheel)"
 EN["Yazıp Enter'a basın; hemen kaydedilir ve çarka yansır."] = "Type and press Enter; it is saved at once and shows on the wheel."
@@ -396,14 +399,14 @@ EN["/1, /p, /w İsim öneki yazılabilir"] = "a /1, /p or /w Name prefix works"
 EN["bellek"] = "memory"
 EN["sözlük"] = "dictionary"
 EN["Çeviri belleği"] = "Translation memory"
-EN["Gelen mesaj servise yeniden sorulmaz"] = "An incoming message is not sent to the service again"
+EN["Aynı mesaj servise yeniden sorulmaz"] = "The same message is not sent to the service again"
 EN["Belleği temizle"] = "Clear memory"
-EN["Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj başka bir satırda tıklanınca servise sorulmadan buradan gelir."] =
-    "Short messages translated by the desktop program are kept for your whole account; when the same message is clicked on another line, the translation comes from here without asking the service."
-EN["Gelen mesajdaki kısa sözlük cümleleri de servise sorulmadan sözlükle çevrilir."] =
-    "Short dictionary sentences in incoming messages are also translated by the dictionary, without asking the service."
-EN["Masaüstü programı açıkken giden mesajı her zaman program, kendi Ayarlar'ında seçili oyun diline çevirir."] =
-    "While the desktop program runs, your outgoing messages are always translated by it, into the game language chosen in its Settings."
+EN["Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj başka bir satırda tıklanınca ya da yeniden yazılınca servise sorulmadan buradan gelir."] =
+    "Short messages translated by the desktop program are kept for your whole account; when the same message is clicked on another line or typed again, the translation comes from here without asking the service."
+EN["Kısa sözlük cümleleri de servise sorulmadan sözlükle çevrilir."] =
+    "Short dictionary sentences are also translated by the dictionary, without asking the service."
+EN["Giden mesajda ikisi de, masaüstü programı oyunda seçtiğiniz dillere uyuyorsa kullanılır (eski program kendi oyun dilini kullanır)."] =
+    "For outgoing messages both are used when the desktop program follows the languages you chose in game (an old program uses its own game language)."
 EN["Temizlemek, yanlış saklanan çevirileri siler. Sözlüğe eklenenler silinmez."] =
     "Clearing removes translations that were kept wrong. Entries added to the dictionary stay."
 EN["Çeviri belleği zaten boş."] = "The translation memory is already empty."

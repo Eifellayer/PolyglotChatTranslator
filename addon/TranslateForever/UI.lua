@@ -192,36 +192,44 @@ local function Check(parent, text, key, tipLines)
     return check
 end
 
--- Çevrimdışı dil listesi: düğmenin altında açılır, seçilen dil ayara (offlineMy / offlineGame) kaydedilir.
--- Liste dışında bir yere tıklamak ya da aynı düğmeye yeniden tıklamak listeyi kapatır.
+-- Dil listesi: düğmenin altında açılır. which:
+--   "offlineMy" / "offlineGame": benim dilim / oyun dili. Masaüstü programının 35 dili listelenir, seçim
+--     TF.SetLanguages ile kaydedilir ve programa gönderilir. Çevrimdışı sözlüğün bilmedikleri gri yazılır.
+--   { codes = {...}, current = kod, pick = function(kod) end }: başka bir seçim (sözlük penceresinin
+--     yalnızca görünüm dilleri).
+-- Diller sütunlar halinde dizilir. Liste dışına tıklamak ya da aynı düğmeye yeniden tıklamak kapatır.
 local languageMenu
+local LANGUAGE_W, LANGUAGE_H, LANGUAGE_ROWS = 176, 20, 12
 local function CloseLanguages()
     if languageMenu then languageMenu:Hide() end
 end
 
-local function OpenLanguages(button, setting)
+local function LanguageItem(menu, i)
+    local item = menu.items[i]
+    if item then return item end
+    item = CreateFrame("Button", nil, menu)
+    item:SetSize(LANGUAGE_W - 6, LANGUAGE_H)
+    item:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    item.label = Label(item, "", FONT_SMALL)
+    item.label:SetPoint("LEFT", 8, 0)
+    item:SetScript("OnClick", TF.Safe(function(self)
+        menu:Hide()
+        if menu.pick then menu.pick(self.code) end
+    end))
+    menu.items[i] = item
+    return item
+end
+
+local function OpenLanguages(button, which)
     if not languageMenu then
-        local languages, ITEM = TF.Offline and TF.Offline.LANGS or {}, 20
         local menu = Panel(UIParent, 0.95)
         menu:SetFrameStrata("FULLSCREEN_DIALOG")
-        menu:SetSize(150, #languages * ITEM + 12)
+        menu:SetClampedToScreen(true)
         menu:EnableMouse(true)
         menu:Hide()
         menu.items = {}
-        for i, code in ipairs(languages) do
-            local item = CreateFrame("Button", nil, menu)
-            item:SetSize(140, ITEM)
-            item:SetPoint("TOPLEFT", 5, -6 - (i - 1) * ITEM)
-            item:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-            item.label = Label(item, "", FONT_SMALL)
-            item.label:SetPoint("LEFT", 8, 0)
-            item.code = code
-            item:SetScript("OnClick", TF.Safe(function(self)
-                menu:Hide()
-                TF.SetSetting(menu.setting, self.code)
-            end))
-            menu.items[i] = item
-        end
+        menu.footer = Label(menu, "", FONT_SMALL - 1, GREY)
+        menu.footer:SetPoint("BOTTOMLEFT", 12, 7)
         menu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
         menu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
         menu:SetScript("OnEvent", function(self)
@@ -231,12 +239,38 @@ local function OpenLanguages(button, setting)
     end
     local menu = languageMenu
     if menu:IsShown() and menu.owner == button then menu:Hide() return end
-    menu.setting, menu.owner = setting, button
-    local current = TF.GetSetting(setting)
-    for _, item in ipairs(menu.items) do
-        local name = TF.LanguageName(item.code)
-        item.label:SetText(item.code == current and ("|cffffd100> " .. name .. "|r") or ("   " .. name))
+    local codes, current, pick
+    if type(which) == "table" then
+        codes, current, pick = which.codes or {}, which.current, which.pick
+    else
+        codes, current = TF.LANGUAGES or {}, TF.GetSetting(which)
+        pick = function(code)
+            if which == "offlineMy" then TF.SetLanguages(code, nil) else TF.SetLanguages(nil, code) end
+        end
     end
+    menu.owner, menu.pick = button, pick
+    local inDictionary = TF.Offline and TF.Offline.IS_LANG or {}
+    local grey = false
+    for i, code in ipairs(codes) do
+        local item = LanguageItem(menu, i)
+        item.code = code
+        item:ClearAllPoints()
+        item:SetPoint("TOPLEFT", 5 + math.floor((i - 1) / LANGUAGE_ROWS) * LANGUAGE_W, -6 - ((i - 1) % LANGUAGE_ROWS) * LANGUAGE_H)
+        local name = TF.LanguageName(code)
+        if code == current then
+            item.label:SetText("|cffffd100> " .. name .. "|r")
+        elseif inDictionary[code] then
+            item.label:SetText("   " .. name)
+        else
+            item.label:SetText("   |cff8c8c8c" .. name .. "|r")
+        end
+        grey = grey or not inDictionary[code]
+        item:Show()
+    end
+    for i = #codes + 1, #menu.items do menu.items[i]:Hide() end
+    menu.footer:SetText(grey and T("Gri diller çevrimdışı sözlükte yok: yalnızca masaüstü programıyla çevrilir.") or "")
+    local columns, rows = math.max(1, math.ceil(#codes / LANGUAGE_ROWS)), math.min(#codes, LANGUAGE_ROWS)
+    menu:SetSize(columns * LANGUAGE_W + 6, rows * LANGUAGE_H + 12 + (grey and 18 or 0))
     menu:SetScale(button:GetEffectiveScale() / UIParent:GetEffectiveScale())
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -2)
@@ -936,8 +970,8 @@ local function BuildSettingsPage(page)
     Button(page, T("Bağlantıyı dene"), 150, TF.Test):SetPoint("TOPLEFT", 0, -156)
     Button(page, T("Masaüstü penceresi"), 170, function() TF.ToggleApp() end):SetPoint("TOPLEFT", 156, -156)
 
-    Section(page, T("Çevrimdışı sözlük"), -200)
-    local languageTip = { T("Çevrimdışı çeviri dilleri"), T("Tıklayınca dil listesi açılır. Masaüstü programının dilleri kendi Ayarlar penceresindedir.") }
+    Section(page, T("Diller"), -200, T("Masaüstü programı da bunları kullanır"))
+    local languageTip = { T("Diller"), T("Tıklayınca dil listesi açılır. Masaüstü programı da bu dilleri kullanır; çevrimdışı sözlük bunların sekizini bilir.") }
     frame.myLanguage = Button(page, "", 150, function() OpenLanguages(frame.myLanguage, "offlineMy") end)
     frame.myLanguage:SetPoint("TOPLEFT", 0, -230)
     AddTip(frame.myLanguage, languageTip)
@@ -949,7 +983,7 @@ local function BuildSettingsPage(page)
     AddTip(dictionary, { T("Çevrimdışı sözlük"), T("Sözlüğün neleri çevirdiğini gösterir: ifadeler, isimler, kalıplar."), "/tf sözlük  ·  /tf dict" })
 
     -- Çeviri belleği: köprünün çevirdiği kısa mesajlar; aynısı yeniden gelince servise sorulmaz
-    Section(page, T("Çeviri belleği"), -268, T("Gelen mesaj servise yeniden sorulmaz"))
+    Section(page, T("Çeviri belleği"), -268, T("Aynı mesaj servise yeniden sorulmaz"))
     frame.memory = Label(page, "", FONT, WHITE)
     frame.memory:SetPoint("TOPLEFT", 0, -303)
     -- Temizlemeden önce oyunun onay penceresi sorulur
@@ -969,9 +1003,9 @@ local function BuildSettingsPage(page)
     end)
     frame.clearMemory:SetPoint("TOPRIGHT", 0, -298)
     AddTip(frame.clearMemory, { T("Çeviri belleği"),
-        T("Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj başka bir satırda tıklanınca servise sorulmadan buradan gelir."),
-        T("Gelen mesajdaki kısa sözlük cümleleri de servise sorulmadan sözlükle çevrilir."),
-        T("Masaüstü programı açıkken giden mesajı her zaman program, kendi Ayarlar'ında seçili oyun diline çevirir."),
+        T("Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj başka bir satırda tıklanınca ya da yeniden yazılınca servise sorulmadan buradan gelir."),
+        T("Kısa sözlük cümleleri de servise sorulmadan sözlükle çevrilir."),
+        T("Giden mesajda ikisi de, masaüstü programı oyunda seçtiğiniz dillere uyuyorsa kullanılır (eski program kendi oyun dilini kullanır)."),
         T("Temizlemek, yanlış saklanan çevirileri siler. Sözlüğe eklenenler silinmez.") })
 
     frame.addMemory = Button(page, T("Sözlüğe ekle"), 130, function()
@@ -1157,9 +1191,20 @@ local function DictText(s)
     return ((s or ""):gsub("%%[s%d]", "..."):gsub("|", "||"))
 end
 
+-- Sözlük penceresinin dilleri yalnızca görünümdür (dict.my, dict.game): değiştirmek ve "Değiştir" asıl
+-- dilleri (masaüstü programının da kullandığı) değiştirmez. Pencere açılınca asıl dillerle başlar;
+-- sözlükte olmayan dilin yerine İngilizce gösterilir.
+local function DictionaryLanguages()
+    local IS_LANG = TF.Offline and TF.Offline.IS_LANG or {}
+    local my, game = TF.GetSetting("offlineMy"), TF.GetSetting("offlineGame")
+    dict.my = IS_LANG[my] and my or "en"
+    dict.game = IS_LANG[game] and game or "en"
+end
+
 local function FillDictionary()
     if not (dict and TF.Offline) then return end
-    local my, game = TF.GetSetting("offlineMy"), TF.GetSetting("offlineGame")
+    if not dict.my then DictionaryLanguages() end
+    local my, game = dict.my, dict.game
     local list = TF.Offline.List(my, game, dict.query)
     dict.myLanguage:SetText(T("Benim dilim: ") .. TF.LanguageName(my))
     dict.gameLanguage:SetText(T("Oyun dili: ") .. TF.LanguageName(game))
@@ -1245,20 +1290,25 @@ local function BuildDictionary()
     local inner = DICT_WIDTH - 2 * MARGIN
 
     -- Diller: tıklayınca dil listesi açılır; "Değiştir" iki dili yer değiştirir.
-    local languageTip = { T("Çevrimdışı çeviri dilleri"), T("Tıklayınca dil listesi açılır. Masaüstü programının dilleri kendi Ayarlar penceresindedir.") }
-    dict.myLanguage = Button(dict, "", 200, function(self) OpenLanguages(self, "offlineMy") end)
+    local languageTip = { T("Listelenen diller"), T("Yalnızca bu pencerede, hangi dilden hangi dile listeleneceğini seçer. Çeviri dilleriniz TranslateForever penceresinin Ayarlar sekmesindedir.") }
+    local function Pick(self, key)
+        OpenLanguages(self, { codes = TF.Offline.LANGS, current = dict[key], pick = function(code)
+            dict[key] = code
+            FillDictionary()
+        end })
+    end
+    dict.myLanguage = Button(dict, "", 200, function(self) Pick(self, "my") end)
     dict.myLanguage:SetPoint("TOPLEFT", MARGIN, -62)
     AddTip(dict.myLanguage, languageTip)
-    dict.gameLanguage = Button(dict, "", 200, function(self) OpenLanguages(self, "offlineGame") end)
+    dict.gameLanguage = Button(dict, "", 200, function(self) Pick(self, "game") end)
     dict.gameLanguage:SetPoint("LEFT", dict.myLanguage, "RIGHT", 4, 0)
     AddTip(dict.gameLanguage, languageTip)
     local swap = Button(dict, T("Değiştir"), inner - 408, function()
-        local my, game = TF.GetSetting("offlineMy"), TF.GetSetting("offlineGame")
-        TF.SetSetting("offlineMy", game)
-        TF.SetSetting("offlineGame", my)
+        dict.my, dict.game = dict.game, dict.my
+        FillDictionary()
     end)
     swap:SetPoint("LEFT", dict.gameLanguage, "RIGHT", 4, 0)
-    AddTip(swap, { T("Değiştir"), T("Benim dilim ile oyun dilini yer değiştirir.") })
+    AddTip(swap, { T("Değiştir"), T("Listelenen iki dili yer değiştirir; çeviri dillerinize dokunmaz.") })
 
     -- Arama: iki dilin yazılışlarında aranır, aksan ve büyük harf fark etmez.
     Label(dict, T("Ara:"), FONT, WHITE):SetPoint("TOPLEFT", MARGIN, -104)
@@ -1362,6 +1412,7 @@ function TF.ShowDictionary(query)
     end
     dict.search:SetText(query)                       -- OnTextChanged listeyi doldurur
     dict.query, dict.offset = query, 0
+    if not dict:IsShown() then DictionaryLanguages() end   -- açılınca asıl dillerle başlar
     FillDictionary()
     dict:Show()
 end

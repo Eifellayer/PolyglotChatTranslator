@@ -47,6 +47,9 @@ local KIND_APP_TOGGLE = 6        -- masaüstü penceresini göster/gizle
 local KIND_TYPE = 7              -- "satır": köprü sohbet kutusunu açıp satırı yazar ve gönderir (çeviri yok)
 local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin bir parçası;
                                  -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
+local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
+                                 -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
+local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
 
 local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna dönen yanıt
 local RAW_MARK = "[[TF>]]"              -- "[[TF>]]metin": köprünün yazdığı hazır çeviri; işaret silinip olduğu gibi gönderilir
@@ -415,16 +418,20 @@ local function OfflineToGame(text)
 end
 TF.OfflineToGame = OfflineToGame
 
--- Gelen mesajda köprü açıkken de servise sorulmayan iki yol (anında gelir, çeviri servisi ve token
--- harcanmaz). Hedef, köprünün bildirdiği "kendi dilim"dir (DB.bridgeMy):
+-- Köprü açıkken de servise sorulmayan iki yol (anında gelir, çeviri servisi ve token harcanmaz):
 --   1. Sözlük cümlesi: sözlüğün baştan sona tanıdığı kısa mesaj ("selam", "need tank for sm", "ty"),
---      Offline.Translate'in son dönüşü. Kendi dilim sözlükte yoksa bu yol kullanılmaz.
+--      Offline.Translate'in son dönüşü. Dil sözlükte yoksa bu yol kullanılmaz.
 --   2. Çeviri belleği: köprünün yaptığı kısa çeviriler hesap genelinde saklanır (DB.memory); aynı mesaj
---      başka satırda tıklanınca buradan gelir. Bağlantı içeren ya da uzun mesaj saklanmaz.
--- Giden mesajda ikisi de kullanılmaz: oyun dilini masaüstü programı seçer ve eklenti onu bilmez
--- (programda Rusça seçiliyken sözlük "selam"ı DB.offlineGame'e, örneğin İngilizceye çevirirdi; bellek de
--- dil değişmeden önceki çeviriyi verirdi). Giden çeviriler yine belleğe yazılır: "Sözlüğe ekle" onları
--- dilini tahmin ederek çevrimdışı sözlüğe ekler.
+--      yeniden yazılınca ya da başka satırda tıklanınca buradan gelir. Bağlantı içeren ya da uzun mesaj
+--      saklanmaz.
+-- Gelen mesajın hedefi köprünün bildirdiği "kendi dilim"dir (DB.bridgeMy). Giden mesajda ikisi yalnızca
+-- ProgramFollows() iken kullanılır: diller eklentide seçildi ve köprü onlara uyuyor, yani oyun dili
+-- bilinir. Önceden oyun dilini yalnızca köprü biliyordu; programda Rusça seçiliyken sözlük "selam"ı
+-- eklentinin dilinde, İngilizce gönderiyordu.
+local function ProgramFollows()
+    return DB ~= nil and DB.languagesSet == true and DB.bridgeFollows == true
+end
+
 local function MyLanguage()
     if not (TF.Offline and DB) then return nil end
     local my = DB.bridgeMy or DB.offlineMy
@@ -450,7 +457,11 @@ local function MemoryKey(direction, text)
     if not DB or type(text) ~= "string" or #text > MEMORY_TEXT or text:find("|", 1, true) then return nil end
     local plain = LowerAscii(text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " "))
     if plain == "" then return nil end
-    return direction .. ":" .. (DB.bridgeMy or "") .. ":" .. plain
+    -- Giden çevirinin dili, köprü eklentinin dillerine uyuyorsa bilinir: anahtarda iki dil de durur
+    -- ("out:tr>ru:selam"). Yoksa yalnızca kendi dilim (dili bilinmeyen eski kayıtlar gibi).
+    local langs = DB.bridgeMy or ""
+    if direction == "out" and ProgramFollows() then langs = DB.offlineMy .. ">" .. DB.offlineGame end
+    return direction .. ":" .. langs .. ":" .. plain
 end
 
 local function MemoryGet(direction, text)
@@ -479,6 +490,17 @@ local function MemoryPut(direction, text, result)
         return
     end
     memory.entries[key] = result
+end
+
+-- Giden mesajın servise sorulmadan çevirisi (bellekten ya da sözlük cümlesi); yoksa nil.
+local function OutgoingShortcut(text)
+    if not (TF.Offline and ProgramFollows()) then return nil end
+    local known = MemoryGet("out", text)
+    if known then return known end
+    if DB.offlineMy == DB.offlineGame then return nil end
+    local result, _, _, _, _, phrase = TF.Offline.Translate(text, DB.offlineMy, DB.offlineGame)   -- sözlükte yoksa nil
+    if result and phrase then return result end
+    return nil
 end
 
 function TF.MemoryCount()
@@ -510,14 +532,15 @@ function TF.AddMemoryToDictionary()
     end
     local game, added = DB.offlineGame, 0
     for _, key in ipairs(memory.order or {}) do
-        local direction, mine, source = key:match("^(%a+):([^:]*):(.*)$")
+        local direction, langs, source = key:match("^(%a+):([^:]*):(.*)$")
+        local mine, theirs = (langs or ""):match("^([^>]*)>?(.*)$")   -- "tr" ya da "tr>ru" (oyun dili biliniyordu)
         local result = memory.entries[key]
-        if mine == "" then mine = DB.offlineMy end     -- köprünün dili bilinmiyordu: sözlüğün "benim dilim"i
+        if mine == "" then mine = DB.offlineMy end     -- köprünün dili bilinmiyordu: eklentinin "benim dilim"i
         local from, to
         if not Offline.IS_LANG[mine] then             -- köprünün dili sözlükte yok: eklenmez
             direction = nil
         elseif direction == "out" then
-            from, to = mine, Offline.Detect(result, game) or game
+            from, to = mine, (theirs ~= "" and theirs) or Offline.Detect(result, game) or game
             if to == from then to = game end
         elseif direction == "in" then
             from, to = Offline.Detect(source, game) or game, mine
@@ -542,12 +565,124 @@ function TF.UserPhraseCount()
     return (DB and type(DB.userPhrases) == "table") and #DB.userPhrases or 0
 end
 
-local LANGUAGE_NAMES = { en = "İngilizce", tr = "Türkçe", de = "Almanca", fr = "Fransızca", es = "İspanyolca",
-                         it = "İtalyanca", pt = "Portekizce", ru = "Rusça" }
-function TF.LanguageName(code) return T(LANGUAGE_NAMES[code] or tostring(code)) end
+-- Çeviri dilleri: masaüstü programındakilerin aynısı, aynı sırada (app/translator.py LANGUAGES; test
+-- karşılaştırır). { kod, Türkçe adı, İngilizce adı }. Çevrimdışı sözlük bunların sekizini bilir
+-- (Offline.LANGS); ötekiler yalnızca masaüstü programıyla çevrilir.
+local LANGUAGES = {
+    { "tr", "Türkçe", "Turkish" }, { "en", "İngilizce", "English" }, { "de", "Almanca", "German" },
+    { "fr", "Fransızca", "French" }, { "es", "İspanyolca", "Spanish" }, { "pt", "Portekizce", "Portuguese" },
+    { "it", "İtalyanca", "Italian" }, { "ru", "Rusça", "Russian" }, { "pl", "Lehçe", "Polish" },
+    { "nl", "Felemenkçe", "Dutch" }, { "sv", "İsveççe", "Swedish" }, { "da", "Danca", "Danish" },
+    { "no", "Norveççe", "Norwegian" }, { "fi", "Fince", "Finnish" }, { "cs", "Çekçe", "Czech" },
+    { "hu", "Macarca", "Hungarian" }, { "ro", "Rumence", "Romanian" }, { "bg", "Bulgarca", "Bulgarian" },
+    { "el", "Yunanca", "Greek" }, { "uk", "Ukraynaca", "Ukrainian" }, { "sr", "Sırpça", "Serbian" },
+    { "hr", "Hırvatça", "Croatian" }, { "az", "Azerice", "Azerbaijani" }, { "kk", "Kazakça", "Kazakh" },
+    { "ar", "Arapça", "Arabic" }, { "fa", "Farsça", "Persian" }, { "he", "İbranice", "Hebrew" },
+    { "hi", "Hintçe", "Hindi" }, { "id", "Endonezce", "Indonesian" }, { "vi", "Vietnamca", "Vietnamese" },
+    { "th", "Tayca", "Thai" }, { "zh-CN", "Çince (Basitleştirilmiş)", "Simplified Chinese" },
+    { "zh-TW", "Çince (Geleneksel)", "Traditional Chinese" }, { "ja", "Japonca", "Japanese" },
+    { "ko", "Korece", "Korean" },
+}
+TF.LANGUAGES = {}                                -- kodlar, sırayla (dil listesi düğmeleri)
+local LANGUAGE_BY_CODE = {}
+for _, language in ipairs(LANGUAGES) do
+    TF.LANGUAGES[#TF.LANGUAGES + 1] = language[1]
+    LANGUAGE_BY_CODE[language[1]] = language
+end
+
+function TF.IsLanguage(code) return LANGUAGE_BY_CODE[code] ~= nil end
+
+function TF.LanguageName(code)
+    local language = LANGUAGE_BY_CODE[code]
+    if not language then return tostring(code) end
+    return (DB and DB.uiLanguage == "en") and language[3] or language[2]
+end
+
+-- Yazılan dil kodunu tanır, büyük/küçük harf fark etmez ("zh-cn" -> "zh-CN"). Bilinmiyorsa nil.
+function TF.LanguageCode(text)
+    if type(text) ~= "string" then return nil end
+    local wanted = LowerAscii(text)
+    for _, code in ipairs(TF.LANGUAGES) do
+        if LowerAscii(code) == wanted then return code end
+    end
+    return nil
+end
+
+--------------------------------------------------------------------------------------------
+-- Diller eklentide seçilir; masaüstü programı onlara uyar
+--------------------------------------------------------------------------------------------
+-- DB.offlineMy (benim dilim) ve DB.offlineGame (oyun dili), programın 35 dilinden biridir. (Adları
+-- eskidir: önceden yalnızca çevrimdışı sözlüğün diliydiler, programın dilleri kendi Ayarlar'ındaydı.)
+-- DB.languagesSet: diller eklentide seçildi ya da ilk kez programdan alındı. O zamandan sonra eklenti
+--   onları programa gönderir (KIND_LANGS: girişte, değişince, program yanlış bildirince) ve program
+--   kendi ayarını buna göre düzeltir.
+-- DB.bridgeFollows: son yanıtı dilleri yazan yeni program verdi. Eski program gönderilen dilleri
+--   bilmez, kendi Ayarlar'ındakini kullanır.
+local languagesAgainAt, languagesResentAt, oldProgramNoted
+
+local function LanguagesPayload() return DB.offlineMy .. "\n" .. DB.offlineGame end
+
+-- again: kare kaçırılmasın diye RETRY_AT sonra bir kez daha (o anki dillerle) gösterilir.
+local function SendLanguages(again)
+    if not (DB and DB.languagesSet) then return end
+    SendToApp(KIND_LANGS, LanguagesPayload(), OUT_HOLD)
+    if not again then return end
+    local at = GetTime()
+    languagesAgainAt = at
+    C_Timer.After(RETRY_AT, function()
+        if languagesAgainAt == at then SendToApp(KIND_LANGS, LanguagesPayload(), OUT_HOLD) end
+    end)
+end
+
+-- Benim dilim ve oyun dilini seçer (nil olan değişmez). Döner: true ya da (dil tanınmadıysa) false.
+function TF.SetLanguages(my, game)
+    if not DB then return false end
+    my, game = my or DB.offlineMy, game or DB.offlineGame
+    if not (TF.IsLanguage(my) and TF.IsLanguage(game)) then return false end
+    DB.offlineMy, DB.offlineGame, DB.languagesSet = my, game, true
+    -- Program yeni dile geçer: sohbet etiketi ([BG]), görev dili ve bellek de hemen. Program eskiyse
+    -- (dilleri bilmiyorsa) ilk yanıtı kendi dilini bildirir ve bu yeniden düzelir.
+    DB.bridgeMy = my
+    SendLanguages(true)
+    Fire("settings")
+    return true
+end
+
+-- Yanıttaki diller: "[[TF:12L:tr>ru]]" (game boşsa yanıtı eski program verdi ya da dil yazılmadı).
+local function ProgramLanguages(my, game)
+    if game == "" then
+        if my == "" then return end                     -- dil yazılmayan yanıt: bilgi yok
+        DB.bridgeFollows = false
+        if DB.languagesSet and not oldProgramNoted then
+            oldProgramNoted = true
+            Print(T("Masaüstü programı eski sürüm: oyunda seçtiğiniz dilleri bilmiyor, kendi Ayarlar'ındakini kullanıyor. Güncelleyin: ")
+                .. DOWNLOAD_URL)
+        end
+        return
+    end
+    DB.bridgeFollows = true
+    if not DB.languagesSet then
+        -- Önceki sürümlerde diller masaüstü programında seçiliyordu: ilk yanıtta oradakiler alınır.
+        if TF.IsLanguage(my) and TF.IsLanguage(game) then
+            DB.offlineMy, DB.offlineGame, DB.languagesSet = my, game, true
+            Print(T("Diller masaüstü programından alındı: ") .. TF.LanguageName(my) .. " > " .. TF.LanguageName(game)
+                .. T(". Artık oyunda seçilir: TranslateForever penceresi > Ayarlar."))
+            Fire("settings")
+        end
+        return
+    end
+    if my ~= DB.offlineMy or game ~= DB.offlineGame then
+        -- Program gönderilen kareyi kaçırdı ya da dil kendi penceresinden değiştirildi: oyundaki seçim geçerlidir.
+        local now = GetTime()
+        if not languagesResentAt or now - languagesResentAt > 10 then
+            languagesResentAt = now
+            SendLanguages()
+        end
+    end
+end
 
 local LOCALES = { trTR = "tr", deDE = "de", frFR = "fr", esES = "es", esMX = "es", itIT = "it", ptBR = "pt",
-                  ptPT = "pt", ruRU = "ru" }
+                  ptPT = "pt", ruRU = "ru", koKR = "ko", zhCN = "zh-CN", zhTW = "zh-TW" }
 local function LocaleLanguage()
     local locale = type(GetLocale) == "function" and GetLocale() or ""
     return LOCALES[locale] or "en"
@@ -571,14 +706,16 @@ local function Resolve(id, result, why)
     return true
 end
 
--- "[[TF:12]]çeviri" ya da "[[TF:12:ru]]çeviri" biçimindeki yanıtı bekleyen isteğe teslim eder.
--- Dil kodu köprüde seçili "kendi dilim"dir; gelen mesajlardaki etiket onu gösterir ([RU] gibi).
+-- "[[TF:12]]çeviri", "[[TF:12:ru]]çeviri" ya da "[[TF:12L:tr>ru]]çeviri" biçimindeki yanıtı bekleyen isteğe
+-- teslim eder ("L": eklenti iki dili de istedi; yeni köprü "kendi dilim>oyun dili" yazar, eskisi yalnızca
+-- kendi dilimi). Kendi dilim gelen mesajlardaki etikette görünür ([RU] gibi).
 -- Artık beklenmeyen bir isteğin yanıtı (yinelenen kareyi eski bir köprü ikinci kez çevirdiyse) yok
 -- sayılır: yanıt olduğu için true döner, bekleyen başka istekler iptal edilmez.
 local function HandleReturn(text)
-    local id, lang, flag, result = text:match("%[%[TF:(%d+):?([%a%-]*)(:?s?)%]%](.*)$")
+    local id, lang, game, flag, result = text:match("%[%[TF:(%d+)L?:?([%a%-]*)>?([%a%-]*)(:?s?)%]%](.*)$")
     if not id then return false end
     if lang ~= "" and DB then DB.bridgeMy = lang end
+    if DB then ProgramLanguages(lang, game) end
     BridgeUp()
     Resolve(tonumber(id), result)
     return true
@@ -623,22 +760,23 @@ function TF.Request(target, meta, text, callback)
     pending[id] = callback
     pendingCount = pendingCount + 1
     local wait = RETURN_WAIT
+    local wid = id .. LANGS_FLAG                     -- yeni köprü yanıtta iki dili de yazar
     if target == "quest" then
-        local parts = SendLong(id, id .. "\nquest\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, LONG_LIMIT))
+        local parts = SendLong(id, wid .. "\nquest\n" .. Utf8Cut(meta, 90) .. "\n" .. Utf8Cut(text, LONG_LIMIT))
         wait = LONG_WAIT + parts * FrameTime()
     else
         -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
         local wire = target == "my" and "my:lang" or target
         local rest = "\n" .. Utf8Cut(text, 255)
         meta = Utf8Cut(meta, 90)
-        SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD)
+        SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD)
         -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir:
         -- tek kaçan kare köprüyü bir dakikalığına "kapalı" saydırmasın. Köprü çeviriyi yapıştırmaya
         -- başladıysa (alıcıda yazı var) ya da alıcı odağı kaybettiyse yinelenmez. İşaretli kareyi
         -- köprü, ilkini zaten aldıysa atlar.
         C_Timer.After(RETRY_AT, function()
             if pending[id] ~= callback or not receiver:HasFocus() or receiver:GetText() ~= "" then return end
-            SendToApp(KIND_REQUEST, id .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD)
+            SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD)
         end)
     end
     receiver:Show()
@@ -674,7 +812,8 @@ local MARKER = " |cff5fb4d6|H" .. LINK_TYPE .. ":" .. SESSION .. ":%d|h[%s]|h|r"
 TF.LinkSession = SESSION
 
 -- Etikette görünen dil: çevirinin yapılacağı "kendi dilim" ([TR], [RU], [DE]...). Köprü kullanılıyorsa
--- köprünün bildirdiği dil; çevrimdışı çeviride sözlüğün "benim dilim" ayarı.
+-- köprünün dili (oyunda seçilen ya da köprünün son yanıtta bildirdiği); çevrimdışı çeviride "benim dilim".
+-- Sohbette önceden yazılmış satırların etiketi değişmez: etiket satır gelirken metne eklenir.
 local function MyTag()
     local code = DB and ((not OfflineAlways() and DB.bridgeMy) or DB.offlineMy) or "tr"
     return (code:match("^%a+") or "tr"):upper()
@@ -736,6 +875,10 @@ end
 local function ShowOffline(m, chatFrame)
     if not TF.Offline then return end
     local my = DB.offlineMy
+    if not TF.Offline.IS_LANG[my] then
+        Print(TF.LanguageName(my) .. T(" çevrimdışı sözlükte yok; gelen mesajlar yalnızca masaüstü programıyla çevrilir."))
+        return
+    end
     local result, from, _, why, glosses, loose = TF.Offline.Incoming(m.text, my)
     local note = T("çevrimdışı")
     if result and not TF.Offline.Whole(loose) then
@@ -965,6 +1108,12 @@ end
 -- mesaj bildirilmez.
 local alwaysHintShown              -- "her zaman çevrimdışı" hatırlatması oturumda bir kez
 local function OfflineSend(box, text)
+    local IS_LANG = TF.Offline.IS_LANG
+    local missing = (not IS_LANG[DB.offlineMy] and DB.offlineMy) or (not IS_LANG[DB.offlineGame] and DB.offlineGame)
+    if missing then                                   -- sözlük o dili bilmiyor: yazıldığı gibi gider
+        Print(TF.LanguageName(missing) .. T(" çevrimdışı sözlükte yok; mesajınız yazıldığı gibi gönderildi."))
+        return
+    end
     local result, coverage, _, unknown, loose = OfflineToGame(text)
     if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then
         box:SetText(result)                           -- oyun kutudakini gönderir
@@ -1104,7 +1253,12 @@ local function OnPreSendText(_, box)
         OfflineSend(box, text)
         return
     end
-    box:SetText("")                                   -- köprü, kendi oyun diline çevirip yazar
+    local known = OutgoingShortcut(text)
+    if known then                                     -- daha önce çevrildi ya da sözlük cümlesi: hemen gider
+        box:SetText(known)
+        return
+    end
+    box:SetText("")
     passSource = text
     if DB.autosend and prefix then
         SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true)
@@ -1231,12 +1385,17 @@ function TF.PutInChat(text, keepTranslating)
     if not keepTranslating then pasteBox = box end
 end
 
--- Metni oyun diline çevirir: köprüyle (köprünün oyun diline); köprü yoksa ya da çevrimdışı seçiliyse
--- eklentinin sözlüğüyle (sözlüğün oyun diline). callback(çeviri, nasıl): nasıl = "offline" ise sözlükle
--- çevrildi (çeviri nil olabilir). Döner: "offline", true (köprüye gitti) ya da false ve neden.
+-- Metni oyun diline çevirir: köprüyle; köprü yoksa ya da çevrimdışı seçiliyse eklentinin sözlüğüyle.
+-- callback(çeviri, nasıl): nasıl = "offline" ise sözlükle ya da bellekten geldi (çeviri nil olabilir).
+-- Döner: "offline", true (köprüye gitti) ya da false ve neden.
 function TF.TranslateToGame(text, meta, callback)
     if UseOffline() then
         callback((OfflineToGame(text)), "offline")
+        return "offline"
+    end
+    local known = OutgoingShortcut(text)
+    if known then
+        callback(known, "offline")
         return "offline"
     end
     return TF.Request("game", meta, text, function(result, why)
@@ -1516,15 +1675,14 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
     elseif cmd == "etiket" or cmd == "tr" or cmd == "marker" then
         Toggle("marker", T("Mesajlardaki dil bağlantısı ([TR], [RU]...)"))
     elseif cmd == "offline" or cmd == "cevrimdisi" or cmd == "çevrimdışı" then
-        local my, game = (msg or ""):lower():match("^%s*%S+%s+(%a+)%s+(%a+)")
-        local valid = TF.Offline and TF.Offline.IS_LANG or {}
+        local first, second = (msg or ""):match("^%s*%S+%s+([%a%-]+)%s+([%a%-]+)")
+        local my, game = TF.LanguageCode(first), TF.LanguageCode(second)
         local extra = (msg or ""):match("^%s*%S+%s+(%S)")
-        if my and game and valid[my] and valid[game] then
-            TF.SetSetting("offlineMy", my)
-            TF.SetSetting("offlineGame", game)
-            Print(T("Çevrimdışı çeviri: ") .. TF.LanguageName(my) .. " > " .. TF.LanguageName(game))
+        if my and game then
+            TF.SetLanguages(my, game)
+            Print(T("Diller: ") .. TF.LanguageName(my) .. " > " .. TF.LanguageName(game))
         elseif extra then
-            Print(T("Kullanım: |cffffffff/tf offline tr en|r  (diller: en, tr, de, fr, es, it, pt, ru)"))
+            Print(T("Kullanım: |cffffffff/tf offline tr en|r  (benim dilim, oyun dili: tr, en, de, fr, es, it, pt, ru, pl, ja...)"))
         else
             Toggle("offlineAlways", T("Her zaman çevrimdışı çevir"))
         end
@@ -1542,7 +1700,7 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
         TF.ToggleApp()
     elseif cmd == "servis" or cmd == "service" then
         TF.ToggleApp("settings")
-        Print(T("Çeviri ayarları masaüstünde açıldı (Alt+Tab): diller, çeviri servisi ve anahtar."))
+        Print(T("Çeviri servisinin ayarları masaüstünde açıldı (Alt+Tab): servis ve anahtar. Diller oyunda seçilir: /tf ayar."))
     elseif cmd == "kilit" or cmd == "lock" then
         Toggle("chatBarLocked", T("Sohbet düğmeleri kilidi"))
     elseif cmd == "ayar" or cmd == "ayarlar" or cmd == "settings" or cmd == "options" then
@@ -1598,9 +1756,11 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.fixFont == nil then DB.fixFont = true end
         if DB.offlineAlways == nil then DB.offlineAlways = false end
         if DB.questAuto == nil then DB.questAuto = true end   -- görevler kendiliğinden çevrilir (ayarlardan kapatılır)
-        local offlineLanguages = TF.Offline and TF.Offline.IS_LANG or {}
-        if not offlineLanguages[DB.offlineMy] then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or LocaleLanguage() end
-        if not offlineLanguages[DB.offlineGame] then DB.offlineGame = "en" end
+        if not TF.IsLanguage(DB.offlineMy) then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or LocaleLanguage() end
+        if not TF.IsLanguage(DB.offlineGame) then DB.offlineGame = "en" end
+        -- Diller oyunda seçildiyse program onlara uyar: etiket, görev dili ve bellek baştan seçilen dille
+        -- başlar, programın ilk yanıtı beklenmez. Program eski sürümse (bridgeFollows false) onun dili kalır.
+        if DB.languagesSet and DB.bridgeFollows ~= false then DB.bridgeMy = DB.offlineMy end
         if TF.Offline and TF.Offline.SetUserPhrases then TF.Offline.SetUserPhrases(DB.userPhrases) end
         if type(DB.replies) ~= "table" then
             DB.replies = {}
@@ -1618,7 +1778,10 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         FixChatFonts()
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-        C_Timer.After(3, function() SendToApp(KIND_PING, "ping") end)
+        C_Timer.After(3, function()
+            SendToApp(KIND_PING, "ping")
+            SendLanguages()                              -- program dilleri oyundan alır (seçildiyse)
+        end)
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
     else
         Layout()

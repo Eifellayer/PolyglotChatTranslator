@@ -79,6 +79,9 @@ SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "ser
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
+# İstek numarasının sonundaki işaret: yeni eklenti (dilleri kendisi seçer) yanıtta iki dili de ister,
+# "[[TF:12L:tr>ru]]". Eski köprü numarayı olduğu gibi geri yazar ("12L:tr"); eski eklenti işareti koymaz.
+LANGS_FLAG = "L"
 AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazmasını 6 sn bekler
 # Eklenti geri dönüşü 6,5 sn bekler ve karesini 2,5 sn'de bir kez yineler (1.6.10 ve öncesi 4 sn, yinelemez):
 # çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
@@ -370,6 +373,7 @@ class App:
         self._parts: dict[str, dict] = {}                 # parçalı istekler (görev çevirisi), no -> parçalar
         self._last_auto: tuple[str, float] | None = None  # son giden mesaj (önek + metin) ve alındığı an
         self._recent_requests: dict[tuple, float] = {}   # yakında alınan istekler (no, hedef, metin) -> an
+        self.languages_from_game = False                 # bu oturumda eklenti dilleri gönderdi: ayarlarda kilitli
         self.collapsed = False
         self.hidden = False
         self._ticks = 0
@@ -944,7 +948,7 @@ class App:
             self._write([(tr("✔ Oyun bağlantısı çalışıyor."), "note")])
         elif frame.kind == bridge.KIND_APP_TOGGLE:
             command = frame.text.strip()
-            if command == "settings":                    # oyundaki "Çeviri servisi ve diller" düğmesi
+            if command == "settings":                    # oyundaki "Çeviri servisi" düğmesi
                 self.show()
                 self.open_settings()
                 return
@@ -969,6 +973,8 @@ class App:
             self._translate(text, game, f"[{label}] " + tr("sen"), "auto", prefix=prefix)
         elif frame.kind == bridge.KIND_TYPE:
             self._type_ready_line(frame.text.strip())
+        elif frame.kind == bridge.KIND_LANGS:
+            self._apply_game_languages(frame.text)
         elif frame.kind == bridge.KIND_PART:
             whole = self._collect_part(frame.text)
             if whole is not None:
@@ -987,7 +993,9 @@ class App:
                     trace.info("yinelenen istek atlandı (istek zaten alınmıştı)")
                     return
             recent[key] = now
-            if target in (LANGUAGE_TARGET, QUEST_TARGET):    # yeni eklenti: yanıtta "kendi dilim" de yazılsın
+            if request_id.endswith(LANGS_FLAG):          # dilleri seçen eklenti: iki dil de yazılsın
+                request_id = f"{request_id}:{my}>{game}"   # (yanlışsa dilleri yeniden gönderir)
+            elif target in (LANGUAGE_TARGET, QUEST_TARGET):  # yeni eklenti: yanıtta "kendi dilim" de yazılsın
                 request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
             if frame.strip:                              # eklenti şeridi kullanıyor: okunduğunu bildir
                 request_id += ":s" if ":" in request_id else "::s"
@@ -999,6 +1007,25 @@ class App:
                 self._submit(lambda: self._return_to_game(request_id, "ok", started))
                 return
             self._translate(text, game if target == "game" else my, meta, "return", request_id)
+
+    def _apply_game_languages(self, text: str):
+        """Eklentide seçilen diller ("benim dilim\noyun dili"). Diller oyundan seçilir: ayar buna göre
+        düzeltilip kaydedilir, ayar penceresindeki dil kutuları bu oturumda kilitlenir."""
+        my, game = (text.split("\n") + ["", ""])[:2]
+        if my not in translator.LANGUAGE_NAMES or game not in translator.LANGUAGE_NAMES:
+            trace.info("oyundan gelen diller tanınmadı: %r", text[:40])
+            return
+        self.languages_from_game = True
+        if (my, game) == (self.config["my_language"], self.config["game_language"]):
+            return
+        self.config["my_language"], self.config["game_language"] = my, game
+        trace.info("diller oyundan: %s > %s", my, game)
+        try:
+            save_config(self.config)
+            self._config_mtime = config_mtime()
+        except OSError:
+            logging.exception("Ayarlar kaydedilemedi")
+        self._write([(tr("Diller oyundaki eklentiden alındı."), "note"), self._provider_note()])
 
     def _collect_part(self, text: str) -> str | None:
         """Parçalı isteğin bir parçasını saklar; hepsi gelince birleşik isteği döndürür."""

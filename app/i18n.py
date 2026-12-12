@@ -82,6 +82,9 @@ EN = {
     "TranslateForever ayarları": "TranslateForever settings",
     "Arayüz dili": "Interface language",
     "Diller": "Languages",
+    "Diller (oyunda seçilir: TranslateForever penceresi > Ayarlar)":
+        "Languages (chosen in game: TranslateForever window > Settings)",
+    "Diller oyundaki eklentiden alındı.": "Languages taken from the game addon.",
     "Benim dilim (gelen mesajlar buna çevrilir)": "My language (incoming messages are translated into it)",
     "Oyunda yazılan dil (yazdıklarım buna çevrilir)": "Language used in game (what I type is translated into it)",
     "Çeviri servisi": "Translation service",

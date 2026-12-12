@@ -108,8 +108,8 @@ mesajlar sekmeleri.
 
 <img src="docs/screenshots/09-settings-chat-en.png" width="640" alt="Oyunun Options penceresinde TranslateForever ayar sayfasının Sohbet sekmesi: sohbet çevirisi, sohbet düğmeleri, çevrimdışı sözlük ve masaüstü programı bölümleri">
 
-**Çeviri ayarları.** Diller, çeviri servisi ve kendi API anahtarınız köprünün ayar penceresinden
-seçilir.
+**Çeviri ayarları.** Diller oyunda seçilir (TranslateForever penceresi > **Ayarlar**); masaüstü programı
+onlara uyar. Çeviri servisi ve kendi API anahtarınız köprünün ayar penceresinden seçilir.
 
 <img src="docs/screenshots/05-ceviri-ayarlari.png" width="420" alt="Çeviri ayarları penceresi: diller, servis, model, adres ve API anahtarı"> <img src="docs/screenshots/06-dil-secimi.png" width="420" alt="Dil seçimi listesi açık hâlde ayar penceresi">
 
@@ -217,7 +217,7 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 |---|---|
 | `/tf` | Pencereyi açar/kapatır |
 | `/tf ayar` | Ayar sayfası ve çark düzenleyicisi |
-| `/tf servis` | Köprünün çeviri ayarları (diller, servis, anahtar) |
+| `/tf servis` | Köprünün çeviri servisi ayarları (servis, anahtar) |
 | `/tf cark` | Hazır mesaj çarkı |
 | `/tf ekle <mesaj>` | Mesajı çevirip hazır mesajlara ekler |
 | `/tf auto` | Her mesajı çevir (Çevir düğmesi) |
@@ -228,7 +228,7 @@ penceresinden seçilir; ilk açılışta Windows'un diline göre gelir.
 | `/tf hata` | Eklentinin kaydettiği son hata |
 | `/tf lang en` / `/tf lang tr` | Arayüz dili: English / Türkçe |
 | `/tf offline` | Her zaman çevrimdışı çevir (açar/kapatır) |
-| `/tf offline tr en` | Çevrimdışı çeviri dilleri: benim dilim, oyun dili |
+| `/tf offline tr en` | Diller: benim dilim, oyun dili (35 dilden; masaüstü programı da kullanır) |
 | `/tf sözlük` ya da `/tf dict` | Çevrimdışı sözlük penceresini açar/kapatır |
 | `/tf sözlük <sözcük>` | Sözlük penceresini o sözcüğün aramasıyla açar (`/tf dict portal`) |
 | `/tf görev` ya da `/tf quest` | Açık görevi çevirir (görev penceresi ya da günlükte seçili görev) |
@@ -338,7 +338,7 @@ Nasıl kullanılır:
     göndermeden önce çevirmek için.
   - **Esc** ya da başka bir yere tıklamak pencereyi kapatır.
 - **Yön kendiliğinden seçilir:** metin kendi dilinizdeyse oyun diline (örneğin Türkçe → İngilizce),
-  başka bir dildeyse kendi dilinize çevrilir. Diller ve servis oyundakiyle aynıdır (**Ayarlar**). Oyun
+  başka bir dildeyse kendi dilinize çevrilir. Diller ve servis oyundakiyle aynıdır. Oyun
   sohbeti tarzı burada uygulanmaz; çeviri metnin kendi tonunu korur.
 - **Köprünün yazı kutusu:** yazıp **Ctrl+Enter**'a basarsanız oyuna gönderilmez; çevirisi pencerede
   görünür ve panoya kopyalanır.
@@ -362,14 +362,16 @@ bu sözlük yapar; internet ve API anahtarı gerekmez. Türkçe ve Rusça ekleri
 - **Ne zaman:** masaüstü programı yanıt vermediğinde kendiliğinden. Options > AddOns >
   TranslateForever sayfasında **Her zaman çevrimdışı çevir** işaretlenirse (ya da `/tf offline`)
   masaüstü programı hiç kullanılmaz.
-- **Diller:** aynı sayfadaki **Benim dilim** ve **Oyun dili** düğmeleri (tıklayınca dil listesi
-  açılır) ya da `/tf offline tr en`. Bu diller yalnızca çevrimdışı çeviri içindir; masaüstü
-  programının dilleri kendi Ayarlar penceresindedir. Sözlük 8 dilin her ikilisinde çalışır
-  (`/tf offline de en`: Almanca yazıp İngilizce gönderir).
+- **Diller:** **Benim dilim** ve **Oyun dili** düğmeleri (TranslateForever penceresinin Ayarlar
+  sekmesi ya da Options > AddOns > TranslateForever; tıklayınca dil listesi açılır) ya da
+  `/tf offline tr en`. Masaüstü programı da bu dilleri kullanır (bkz. Çeviri ayarları). Sözlük 8
+  dilin her ikilisinde çalışır (`/tf offline de en`: Almanca yazıp İngilizce gönderir); listede gri
+  görünen diller sözlükte yoktur, onları yalnızca masaüstü programı çevirir.
 - **Sözlük penceresi:** `/tf sözlük` (İngilizce arayüzde `/tf dict`) ya da ana penceredeki
   **Sözlük** düğmesi. Sol sütunda kendi dilinizdeki yazılış, sağda oyun dilindeki karşılığı;
-  İfadeler, İsimler, Kalıplar ve Kısaltmalar bölümleri; iki dilde arama; dilleri değiştirme.
-  Bir satıra tıklamak karşılığı sohbet kutusuna yazar.
+  İfadeler, İsimler, Kalıplar ve Kısaltmalar bölümleri; iki dilde arama; listelenen dilleri
+  değiştirme (yalnızca bu pencerede; çeviri dillerinize dokunmaz). Bir satıra tıklamak karşılığı
+  sohbet kutusuna yazar.
 - **Gelen mesaj:** `[TR]` bağlantısına tıklayınca mesajın dili tahmin edilir ve çevirisi sohbete
   `(çevrimdışı ES>TR)` notuyla yazılır. Cümlede sözlüğün bilmediği bir sözcük varsa (yer ve eşya
   adları sayılmaz: "where are the gnoll camps" → "gnoll kamp nerede") yanlış bir cümle yerine
@@ -383,12 +385,15 @@ bu sözlük yapar; internet ve API anahtarı gerekmez. Türkçe ve Rusça ekleri
   ("selam", "need tank for sm", "ty") çeviri servisine sorulmadan sözlükle çevrilir: anında gelir,
   token harcamaz. Çevirinin yanında `(sözlük)` yazar. Sözcük sözcük dizilecek ya da sözlükte olmayan
   sözcük içeren mesajlar yine servise gider.
-- **Giden mesajı, masaüstü programı açıkken hep program çevirir:** oyun dilini programın kendi
-  Ayarlar'ında seçersiniz (Rusça seçiliyse "selam" da Rusça gider). Eklentinin sözlük dilleri yalnızca
-  program kapalıyken ya da "Her zaman çevrimdışı" seçiliyken kullanılır.
+- **Giden mesajda da**, masaüstü programı oyunda seçtiğiniz dillere uyuyorsa (programın da güncel olması gerekir):
+  sözlük cümleleri ve daha önce çevrilmiş mesajlar servise sorulmadan, anında oyun diline gider.
+  Eski bir program kendi Ayarlar'ındaki oyun dilini kullanır; o zaman eklenti bir kez güncellemenizi
+  söyler ve giden mesajı hep programa bırakır (yoksa "selam" programda Rusça seçiliyken İngilizce
+  giderdi).
 - **Çeviri belleği:** masaüstü programının çevirdiği kısa mesajlar (bağlantısız, 120 bayta kadar, en
-  çok 600 tane) hesap genelinde saklanır. Aynı gelen mesaj başka bir satırda tıklanınca servise
-  sorulmadan bellekten gelir (`(bellek)`). Kayıtlı çeviri sayısı, **Sözlüğe ekle** ve **Belleği
+  çok 600 tane) hesap genelinde saklanır. Aynı gelen mesaj başka bir satırda tıklanınca, aynı giden
+  mesaj yeniden yazılınca servise sorulmadan bellekten gelir (`(bellek)`). Giden çeviri oyun diliyle
+  saklanır: oyun dilini değiştirince eski dildeki çeviri kullanılmaz. Kayıtlı çeviri sayısı, **Sözlüğe ekle** ve **Belleği
   temizle** düğmeleri oyun içi pencerenin Ayarlar sekmesindedir.
 
 Sözlük kelime kelime değil ifade ifade çevirir ve "tank lazım" ↔ "need tank" gibi kalıplarla
@@ -397,10 +402,13 @@ masaüstü programı (Google ya da yapay zekâ) çok daha iyi çevirir.
 
 ## Çeviri ayarları: diller, servis, anahtar
 
-Köprünün penceresinde **Ayarlar**'a tıklayın (ya da oyunda `/tf servis`).
-
-- **Diller:** kendi diliniz (gelen mesajlar buna çevrilir) ve oyunda yazılan dil (yazdıklarınız buna
-  çevrilir).
+- **Diller oyunda seçilir:** TranslateForever penceresinin **Ayarlar** sekmesinde (ya da Options >
+  AddOns > TranslateForever) **Benim dilim** (gelen mesajlar buna çevrilir) ve **Oyun dili**
+  (yazdıklarınız buna çevrilir); 35 dil. Eklenti dilleri masaüstü programına gönderir (girişte ve
+  değiştirince); program kendi ayarını buna göre düzeltir ve bu oturumda kendi Ayarlar penceresindeki
+  dil kutularını kilitler. Program dilleri bir an kaçırırsa eklenti yanıttaki dilden bunu anlar ve
+  yeniden gönderir. Önceki sürümden geçerken diller bir kez programdan alınır.
+- Servis ve anahtar için köprünün penceresinde **Ayarlar**'a tıklayın (ya da oyunda `/tf servis`).
 - **Çeviri servisi:** Google Translate (anahtarsız, varsayılan), Groq, Google Gemini, xAI Grok,
   bilgisayarınızdaki bir model (Ollama) ya da OpenAI uyumlu başka bir servis. Servis seçilince adres
   ve model hazır gelir.

@@ -98,11 +98,17 @@ def open_settings(app) -> None:
         ttk.Combobox(body, textvariable=ui_language, values=ui_names, state="readonly", width=34, style="TF.TCombobox"))
     ttk.Separator(body, style="TF.TSeparator").grid(row=1, column=0, columnspan=2, sticky="we", pady=10)
 
-    heading(2, tr("Diller"))
+    # Oyundaki eklenti dilleri kendisi seçip gönderdiyse (bu oturumda) diller orada değiştirilir: burada
+    # değiştirilen dil, eklentinin bir sonraki gönderiminde geri alınırdı.
+    from_game = getattr(app, "languages_from_game", False)
+    language_state = "disabled" if from_game else "readonly"
+    heading(2, tr("Diller (oyunda seçilir: TranslateForever penceresi > Ayarlar)") if from_game else tr("Diller"))
     row(3, tr("Benim dilim (gelen mesajlar buna çevrilir)"),
-        ttk.Combobox(body, textvariable=my_language, values=language_names, state="readonly", width=34, style="TF.TCombobox"))
+        ttk.Combobox(body, textvariable=my_language, values=language_names, state=language_state, width=34,
+                     style="TF.TCombobox"))
     row(4, tr("Oyunda yazılan dil (yazdıklarım buna çevrilir)"),
-        ttk.Combobox(body, textvariable=game_language, values=language_names, state="readonly", width=34, style="TF.TCombobox"))
+        ttk.Combobox(body, textvariable=game_language, values=language_names, state=language_state, width=34,
+                     style="TF.TCombobox"))
     hotkey_box = ttk.Combobox(body, textvariable=hotkey_choice, values=hotkey_labels, state="readonly", width=34,
                               style="TF.TCombobox")
     row(5, tr("Her yerde çeviri kısayolu"), hotkey_box)
@@ -204,8 +210,9 @@ def open_settings(app) -> None:
     def save() -> None:
         preset = chosen()
         config["ui_language"] = ui_code_of[ui_language.get()]
-        config["my_language"] = code_of[my_language.get()]
-        config["game_language"] = code_of[game_language.get()]
+        if not getattr(app, "languages_from_game", False):   # oyundan seçiliyorsa eklentinin gönderdiği kalır
+            config["my_language"] = code_of[my_language.get()]
+            config["game_language"] = code_of[game_language.get()]
         config["service"] = preset["id"]
         config["style"] = style_code_of[style.get()]
         config["hotkey"] = hotkey_code_of[hotkey_choice.get()]

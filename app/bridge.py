@@ -26,7 +26,8 @@ STRIP_ROW_CELLS = COLS * MAX_ROWS          # tek satırda bütün kare: 2048 pik
 STRIP_WIDTH, STRIP_HEIGHT = STRIP_ROW_CELLS * STRIP_CELL + 2, STRIP_ROWS * STRIP_CELL + 2   # 1 piksel kayma payı
 KIND_INCOMING, KIND_OUTGOING, KIND_PING, KIND_OUTGOING_AUTO, KIND_REQUEST, KIND_APP_TOGGLE, KIND_TYPE = range(1, 8)
 KIND_PART = 8            # "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin parçası (görev çevirisi)
-KINDS = tuple(range(1, 9))
+KIND_LANGS = 9           # "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna göre düzeltir
+KINDS = tuple(range(1, 10))   # eski köprü 9'u tanımaz: kareyi okumadan atlar
 
 POLL_SECONDS = 0.04
 MISSES_TO_RESET = 3

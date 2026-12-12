@@ -226,10 +226,11 @@ function ReceiverFocused() return FOCUS == TranslateForeverReceiver end
 """
 
 
-def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=False):
+def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=False, saved=""):
     """language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum.
     strip: geniş ekran (2560 piksel); testlerin çoğu dar ekranla çalışır. Kare her iki durumda da sol üstte.
-    secrets: gizli değerleri olan istemci (Forever, Retail); SECRET gizli bir değerdir."""
+    secrets: gizli değerleri olan istemci (Forever, Retail); SECRET gizli bir değerdir.
+    saved: önceki oturumdan kalan kayıt alanları (Lua), örneğin 'bridgeMy = "tr"'."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(WOW_STUBS)
     if secrets:
@@ -237,7 +238,7 @@ def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=Fa
     if not strip:
         lua.execute("function GetPhysicalScreenSize() return 1000, 1440 end")
     if language:
-        lua.execute('TranslateForeverDB = { uiLanguage = "%s" }' % language)
+        lua.execute('TranslateForeverDB = { uiLanguage = "%s", %s }' % (language, saved))
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
         with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
@@ -333,7 +334,7 @@ def test_long_utf8_message_is_cut_cleanly():
     g.Filter("CHAT_MSG_GUILD", text, "Uzun İsimli Oyuncu", 9, "Player-1-OTHER")
     g.Click(9)
     frame = bridge.decode(screen(g))
-    assert frame and frame.text == "1\nmy:lang\n[Guild] Uzun İsimli Oyuncu\n" + text, frame
+    assert frame and frame.text == "1L\nmy:lang\n[Guild] Uzun İsimli Oyuncu\n" + text, frame
     assert g.TranslateForeverBridge.h <= bridge.HEIGHT
     assert g.TranslateForever.Utf8Cut("ab" + "ş" * 10, 5) == "abş"   # 5. bayt bir 'ş'nin ortası
 
@@ -369,7 +370,7 @@ def test_incoming_click_round_trip():
 
     g.Click(4242)
     frame = bridge.decode(screen(g))
-    assert frame == bridge.Frame(bridge.KIND_REQUEST, 1, "1\nmy:lang\n[Party] Thrall-Realm\nneed [Thunderfury] pls |"), frame
+    assert frame == bridge.Frame(bridge.KIND_REQUEST, 1, "1L\nmy:lang\n[Party] Thrall-Realm\nneed [Thunderfury] pls |"), frame
     assert g.ReceiverFocused(), "çeviri beklenirken alıcı kutusu odakta olmalı"
 
     g.ReceiverPaste("[[TF:1]][Thunderfury] lazım | lütfen")
@@ -380,7 +381,7 @@ def test_incoming_click_round_trip():
     drain(g)
     g.Filter("CHAT_MSG_CHANNEL", "WTS [Arcanite Bar] x5", "Seller", 77, "Player-1-OTHER")
     g.Click(77)
-    assert bridge.decode(screen(g)).text == "2\nmy:lang\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
+    assert bridge.decode(screen(g)).text == "2L\nmy:lang\n[2. Trade - City] Seller\nWTS [Arcanite Bar] x5"
 
 
 def test_old_chat_history_line_is_translated_from_the_line_itself():
@@ -397,7 +398,7 @@ def test_old_chat_history_line_is_translated_from_the_line_itself():
     g.Filter("CHAT_MSG_SAY", "new message", "Bob", 12, "Player-1-OTHER")   # bu oturumda da 12 numaralı satır var
     g.LinkUtil.handlers.tforever("tforever:999:12", "[TR]", None, lua.eval("{ frame = CHAT_FRAME }"))
     frame = bridge.decode(screen(g))
-    assert frame and frame.text == "1\nmy:lang\n[Say] Yunoh Dedale\nno boss for me yet", frame
+    assert frame and frame.text == "1L\nmy:lang\n[Say] Yunoh Dedale\nno boss for me yet", frame
     assert not [n for n in lines(g.NOTES) if "bellekte" in n]
 
 
@@ -472,14 +473,14 @@ def test_unanswered_request_frame_is_shown_again_once():
     lua.execute("TIMERS = {}")                       # açılıştan kalan zamanlayıcılar
     g.Click(1)
     first = bridge.decode(screen(g))
-    assert first == bridge.Frame(bridge.KIND_REQUEST, 1, "1\nmy:lang\n[Say] Mauri\nzork me and tip what you want")
+    assert first == bridge.Frame(bridge.KIND_REQUEST, 1, "1L\nmy:lang\n[Say] Mauri\nzork me and tip what you want")
     advance(g, 0.5)
     assert bridge.decode(screen(g)) == first, "istek karesi giden mesajınki gibi 0,6 sn görünür"
     advance(g, 0.2)
     assert bridge.decode(screen(g)) is None
     run_first_timer()                                # 2,5 sn: yanıt yok, alıcı odakta ve boş
     again = bridge.decode(screen(g))
-    assert again == bridge.Frame(bridge.KIND_REQUEST, 2, "1\nmy:lang\n↻ [Say] Mauri\nzork me and tip what you want"), again
+    assert again == bridge.Frame(bridge.KIND_REQUEST, 2, "1L\nmy:lang\n↻ [Say] Mauri\nzork me and tip what you want"), again
     assert g.ReceiverFocused()
     g.ReceiverPaste("[[TF:1:tr]]bana yaz, ne istersen bahşiş ver")
     assert lines(g.CHATLINES) == ["|cff5fb4d6[TR]|r |cffffd100Mauri:|r bana yaz, ne istersen bahşiş ver"]
@@ -951,15 +952,17 @@ def test_offline_mode_translates_without_the_bridge():
     tabs[1].scripts.OnClick(tabs[1], "LeftButton")
     assert ("tank", "tank") in shown()
     swap = [f for f in g.FRAMES.values() if f.text == "Değiştir"][0]
-    swap.scripts.OnClick(swap, "LeftButton")             # diller yer değiştirir, liste yenilenir
-    assert tf.GetSetting("offlineMy") == "en" and tf.GetSetting("offlineGame") == "tr"
+    swap.scripts.OnClick(swap, "LeftButton")             # listelenen diller yer değiştirir, liste yenilenir
     assert window.myLanguage.text == "Benim dilim: İngilizce" and window.leftHeader.text == "İngilizce"
+    assert tf.GetSetting("offlineMy") == "tr" and tf.GetSetting("offlineGame") == "en", "çeviri dilleri değişmez"
     swap.scripts.OnClick(swap, "LeftButton")
 
     slash(g, "offline de en")
-    assert tf.GetSetting("offlineMy") == "de" and lines(g.NOTES)[-1] == "Çevrimdışı çeviri: Almanca > İngilizce"
+    assert tf.GetSetting("offlineMy") == "de" and lines(g.NOTES)[-1] == "Diller: Almanca > İngilizce"
+    slash(g, "offline zh-cn EN")                         # programın dilleri de, büyük/küçük harf fark etmez
+    assert tf.GetSetting("offlineMy") == "zh-CN" and tf.GetSetting("offlineGame") == "en"
     slash(g, "offline xx en")
-    assert lines(g.NOTES)[-1].startswith("Kullanım: ") and tf.GetSetting("offlineMy") == "de"
+    assert lines(g.NOTES)[-1].startswith("Kullanım: ") and tf.GetSetting("offlineMy") == "zh-CN"
 
 
 def test_offline_languages_can_be_changed_in_the_options():
@@ -970,10 +973,217 @@ def test_offline_languages_can_be_changed_in_the_options():
     assert len(buttons) == 1 and buttons[0].text == "Benim dilim: Türkçe"
     buttons[0].scripts.OnClick(buttons[0], "LeftButton")         # dil listesi açılır
     items = {f.code: f for f in g.FRAMES.values() if isinstance(f.code, str)}
-    assert len(items) == 8 and items["tr"].label.text.endswith("Türkçe|r"), "seçili dil işaretli"
+    assert len(items) == 35 and items["tr"].label.text.endswith("Türkçe|r"), "seçili dil işaretli"
+    assert "8c8c8c" in items["ja"].label.text and "8c8c8c" not in items["pt"].label.text, "sözlükte olmayan gri"
     items["pt"].scripts.OnClick(items["pt"], "LeftButton")
     assert g.TranslateForever.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen"), "masaüstü programına gider"
 
+
+
+def _frames_of(g, kind):
+    """Kuyruktaki karelerden bu türde olanların metinleri (kuyruk boşalana kadar)."""
+    return [f.text for f in _collect_frames(g) if f.kind == kind]
+
+
+def test_languages_are_chosen_in_the_addon_and_the_program_follows():
+    lua, g = boot()
+    tf, db = g.TranslateForever, g.TranslateForeverDB
+    assert db.languagesSet is None and (db.offlineMy, db.offlineGame) == ("tr", "en")
+    g.FireEvent("PLAYER_ENTERING_WORLD")
+    g.RunTimers()
+    assert _frames_of(g, bridge.KIND_LANGS) == [], "diller seçilmeden programa gönderilmez"
+
+    # Önceki sürümden gelen: diller ilk yanıtta masaüstü programından alınır
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    assert bridge.decode(screen(g)).text.startswith("1L\nmy:lang\n"), "istek iki dili de ister"
+    g.ReceiverPaste("[[TF:1L:ru>de]]привет")
+    drain(g)
+    assert (db.offlineMy, db.offlineGame, db.languagesSet, db.bridgeFollows) == ("ru", "de", True, True)
+    assert lines(g.NOTES)[-1] == ("Diller masaüstü programından alındı: Rusça > Almanca. Artık oyunda seçilir: "
+                                  "TranslateForever penceresi > Ayarlar.")
+
+    # Oyunda seçilen dil programa gider (kaçırılmasın diye bir kez daha)
+    tf.SetLanguages("tr", "en")
+    assert db.bridgeMy == "tr", "program yeni dile geçer: etiket de"
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    g.RunTimers()
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert tf.SetLanguages("tr", "xx") is False and db.offlineGame == "en"
+
+    # Program başka dille yanıt verdi (kareyi kaçırdı): diller yeniden gönderilir, en çok 10 sn'de bir
+    g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")
+    g.Click(2)
+    g.ReceiverPaste("[[TF:2L:ru>de]]пока")
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert (db.offlineMy, db.offlineGame) == ("tr", "en"), "oyundaki seçim geçerlidir"
+    g.Filter("CHAT_MSG_SAY", "see you at the old mill tomorrow", "Bob", 3, "Player-1-OTHER")
+    g.Click(3)
+    g.ReceiverPaste("[[TF:3L:ru>de]]до встречи")
+    assert _frames_of(g, bridge.KIND_LANGS) == []
+
+    # Girişte (ping'den sonra) programa gönderilir
+    _, again = boot()
+    again.TranslateForever.SetLanguages("de", "fr")
+    drain(again)
+    again.RunTimers()
+    drain(again)
+    again.FireEvent("PLAYER_ENTERING_WORLD")
+    again.RunTimers()
+    sent = _collect_frames(again)
+    assert [f.kind for f in sent] == [bridge.KIND_PING, bridge.KIND_LANGS] and sent[1].text == "de\nfr", sent
+
+
+def test_old_desktop_program_is_told_once_to_update():
+    _, g = boot()
+    tf, db = g.TranslateForever, g.TranslateForeverDB
+    tf.SetLanguages("tr", "ru")
+    drain(g)
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    g.ReceiverPaste("[[TF:1L:tr]]merhaba")               # eski program: numarayı olduğu gibi, yalnızca kendi dilim
+    assert db.bridgeFollows is False and lines(g.CHATLINES)[-1].endswith("merhaba")
+    assert lines(g.NOTES)[-1].startswith("Masaüstü programı eski sürüm: oyunda seçtiğiniz dilleri bilmiyor")
+    count = len(g.NOTES)
+    g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")
+    g.Click(2)
+    g.ReceiverPaste("[[TF:2L::s]]güle güle")               # eski program, şerit işaretiyle
+    assert len(g.NOTES) == count, "bir kez söylenir"
+    assert lines(g.CHATLINES)[-1].endswith("güle güle")
+
+    box = g.NewEditBox("SAY")                            # program uymuyor: giden mesaj sözlükten gitmez
+    box.text = "selam"
+    g.PreSend(box)
+    assert box.text == "" and _frames_of(g, bridge.KIND_OUTGOING_AUTO) == ["Say\n/s\nselam"]
+
+
+
+def test_chat_tag_follows_the_chosen_language_at_once():
+    _, g = boot()
+    tf, db = g.TranslateForever, g.TranslateForeverDB
+    db.bridgeMy, db.bridgeFollows = "tr", False           # eski programın son yanıtından kalan
+    tf.SetLanguages("bg", "el")
+    msg = g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")[1]
+    assert msg.endswith("[BG]|h|r"), msg
+    drain(g)
+    g.RunTimers()
+    drain(g)
+    g.Click(1)
+    g.ReceiverPaste("[[TF:1L:tr]]bugün hava tuhaf")       # program eski: kendi dilini bildirir, etiket düzelir
+    msg = g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")[1]
+    assert msg.endswith("[TR]|h|r"), msg
+
+    # Sonraki oturum: diller önceden seçilmişse etiket açılışta seçilen dille başlar
+    _, later = boot(saved='languagesSet = true, offlineMy = "bg", offlineGame = "el", bridgeMy = "tr"')
+    msg = later.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")[1]
+    assert msg.endswith("[BG]|h|r"), msg
+    _, old = boot(saved='languagesSet = true, offlineMy = "bg", bridgeMy = "tr", bridgeFollows = false')
+    msg = old.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")[1]
+    assert msg.endswith("[TR]|h|r"), "eski program kendi dilinde çevirir: " + msg
+
+def test_outgoing_shortcuts_when_the_program_follows_the_addon():
+    _, g = boot()
+    tf, db = g.TranslateForever, g.TranslateForeverDB
+    tf.SetLanguages("tr", "en")
+    drain(g)
+    g.RunTimers()
+    drain(g)
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    g.ReceiverPaste("[[TF:1L:tr>en]]merhaba")            # program eklentinin dillerine uyuyor
+    drain(g)
+    assert db.bridgeFollows is True
+
+    box = g.NewEditBox("PARTY")
+    box.text = "selam, tank lazım"                       # sözlük cümlesi: servise sorulmadan hemen gider
+    g.PreSend(box)
+    assert box.text == "hello, need tank" and bridge.decode(screen(g)) is None
+
+    box = g.NewEditBox("SAY")
+    box.text = "kale kapısında buluşalım"                # sözlükte yok: program çevirir
+    g.PreSend(box)
+    assert box.text == "" and bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO
+    box.text = "let's meet at the castle gate"           # program yazdı
+    g.PreSend(box)
+    drain(g)
+    assert db.memory.entries["out:tr>en:kale kapısında buluşalım"] == "let's meet at the castle gate"
+    box.text = "Kale kapısında buluşalım"                # aynı mesaj: bellekten
+    g.PreSend(box)
+    assert box.text == "let's meet at the castle gate" and bridge.decode(screen(g)) is None
+
+    got = []                                             # pencereden çevirmek de bellekten
+    assert tf.TranslateOutgoing("kale kapısında buluşalım", lambda result, *rest: got.append(result)) == "offline"
+    assert got == ["let's meet at the castle gate"]
+
+    tf.SetLanguages("tr", "ru")                          # oyun dili değişti: İngilizce çeviri kullanılmaz
+    drain(g)
+    g.RunTimers()
+    drain(g)
+    box.text = "kale kapısında buluşalım"
+    g.PreSend(box)
+    assert box.text == "" and bridge.decode(screen(g)).kind == bridge.KIND_OUTGOING_AUTO
+
+
+def test_language_missing_from_the_dictionary_is_explained():
+    _, g = boot()
+    tf = g.TranslateForever
+    tf.SetLanguages("ja", "en")
+    slash(g, "offline")                                  # her zaman çevrimdışı
+    box = g.NewEditBox("SAY")
+    box.text = "selam"
+    g.PreSend(box)
+    assert box.text == "selam", "yazıldığı gibi gider"
+    assert lines(g.NOTES)[-1] == "Japonca çevrimdışı sözlükte yok; mesajınız yazıldığı gibi gönderildi."
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    assert lines(g.NOTES)[-1] == ("Japonca çevrimdışı sözlükte yok; gelen mesajlar yalnızca masaüstü programıyla "
+                                  "çevrilir.")
+
+    slash(g, "dict")                                     # sözlük penceresi sözlükteki bir dille açılır
+    assert g.TranslateForeverDictionary.myLanguage.text == "Benim dilim: İngilizce"
+
+
+def test_addon_languages_match_the_desktop_program():
+    main = _bridge_main()
+    lua, g = boot()
+    tf = g.TranslateForever
+    count = lua.eval("#TranslateForever.LANGUAGES")
+    codes = [tf.LANGUAGES[i] for i in range(1, count + 1)]
+    assert codes == [code for code, _, _ in main.translator.LANGUAGES], "aynı diller, aynı sırada"
+    assert [tf.LanguageName(c) for c in codes] == [name for _, name, _ in main.translator.LANGUAGES]
+    g.TranslateForeverDB.uiLanguage = "en"
+    assert [tf.LanguageName(c) for c in codes] == [english for _, _, english in main.translator.LANGUAGES]
+    assert tf.LanguageCode("ZH-tw") == "zh-TW" and tf.LanguageCode("xx") is None
+
+
+def test_bridge_takes_the_languages_from_the_addon():
+    import types
+    main = _bridge_main()
+    main.i18n.set_language("tr")
+    saved, written, calls = [], [], []
+    main.save_config = lambda config: saved.append((config["my_language"], config["game_language"]))
+    main.config_mtime = lambda: 1
+    fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
+                                 _recent_requests={}, languages_from_game=False,
+                                 _translate=lambda *args: calls.append(args),
+                                 _write=lambda parts: written.extend(parts), _provider_note=lambda: ("çeviri", "note"))
+    for name in ("_on_frame", "_collect_part", "_apply_game_languages"):
+        setattr(fake, name, getattr(main.App, name).__get__(fake))
+
+    fake._on_frame(bridge.Frame(bridge.KIND_LANGS, 1, "ru\nde"))
+    assert (fake.config["my_language"], fake.config["game_language"]) == ("ru", "de") and fake.languages_from_game
+    assert saved == [("ru", "de")] and written == [("Diller oyundaki eklentiden alındı.", "note"), ("çeviri", "note")]
+    fake._on_frame(bridge.Frame(bridge.KIND_LANGS, 2, "ru\nde"))     # aynı diller: yeniden kaydedilmez
+    fake._on_frame(bridge.Frame(bridge.KIND_LANGS, 3, "xx\nen"))     # tanınmayan dil: alınmaz
+    assert saved == [("ru", "de")] and fake.config["my_language"] == "ru"
+
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 4, "5L\nmy:lang\n[x]\nhello", True))
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 5, "6L\ngame\n[x]\nhi"))
+    fake._on_frame(bridge.Frame(bridge.KIND_PART, 6, "7\n1\n1\n7L\nquest\n[q]\ntext"))
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 7, "8\nmy:lang\n[x]\nhey"))       # eski eklenti
+    assert [(c[1], c[-1]) for c in calls] == [("ru", "5L:ru>de:s"), ("de", "6L:ru>de"), ("ru", "7L:ru>de"),
+                                              ("ru", "8:ru")], calls
 
 def test_desktop_button_says_when_the_program_is_not_running():
     lua, g = boot()
@@ -1156,7 +1366,7 @@ def test_window_translate_and_put_in_chat():
     got = []
     how = g.TranslateForever.TranslateOutgoing("bir dakika bekleyin", lambda result: got.append(result))
     assert how == "request"
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 1, "1\ngame\n[pencere] sen\nbir dakika bekleyin")
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 1, "1L\ngame\n[pencere] sen\nbir dakika bekleyin")
     g.ReceiverPaste("[[TF:1]]wait a minute")
     assert got == ["wait a minute"]
 
@@ -1325,7 +1535,7 @@ def test_memory_can_be_added_to_the_dictionary():
 def test_test_command_and_app_toggle():
     _, g = boot()
     slash(g, "test")
-    assert bridge.decode(screen(g)).text == "1\nmy:lang\n[test]\nThe connection works."
+    assert bridge.decode(screen(g)).text == "1L\nmy:lang\n[test]\nThe connection works."
     g.ReceiverPaste("[[TF:1]]Bağlantı çalışıyor.")
     assert any("Bağlantı çalışıyor" in p for p in lines(g.NOTES))
 
@@ -1400,7 +1610,7 @@ def test_replies_can_be_added_and_removed():
     assert len(tf.GetReplies()) == 8 and tf.GetReplies()[2].text == "Ready!"
 
     slash(g, "ekle tank hazır mı?")                  # İngilizcesi köprüden gelir
-    assert bridge.decode(screen(g)).text == "1\ngame\n[hazır mesaj]\ntank hazır mı?"
+    assert bridge.decode(screen(g)).text == "1L\ngame\n[hazır mesaj]\ntank hazır mı?"
     g.ReceiverPaste("[[TF:1]]is the tank ready?")
     assert tf.GetReplies()[9].label == "tank hazır mı?" and tf.GetReplies()[9].text == "is the tank ready?"
 
@@ -1863,7 +2073,7 @@ def test_chat_tab_shows_desktop_window_while_selected():
     tab.scripts.OnClick(tab, "LeftButton")
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_APP_TOGGLE, 1, "show")
     advance(g, 0.35)
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 2, "1\nmy:lang\n[ping]\nok"), "köprü soruluyor"
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 2, "1L\nmy:lang\n[ping]\nok"), "köprü soruluyor"
     g.ReceiverPaste("[[TF:1]]ok")                    # köprü yanıt verdi: uyarı yok
     assert lines(g.NOTES) == []
     drain(g)
@@ -1898,12 +2108,12 @@ def test_frames_are_always_the_top_left_block_even_on_wide_screens():
     assert g.TranslateForeverStrip is None, "üst kenar şeridi yok"
     slash(g, "test")
     frame = bridge.decode(screen(g))
-    assert frame and frame.text == "1\nmy:lang\n[test]\nThe connection works."
+    assert frame and frame.text == "1L\nmy:lang\n[test]\nThe connection works."
     g.ReceiverPaste("[[TF:1:tr:s]]Bağlantı çalışıyor.")   # yeni köprünün şerit işareti bir şey değiştirmez
     assert any("Bağlantı çalışıyor" in p for p in lines(g.NOTES))
     drain(g)
     slash(g, "test")
-    assert bridge.decode(screen(g)).text.startswith("2\nmy:lang"), "ikinci istek de büyük kare"
+    assert bridge.decode(screen(g)).text.startswith("2L\nmy:lang"), "ikinci istek de büyük kare"
 
 
 def test_long_quest_parts_are_shown_as_blocks_one_after_another():
@@ -2074,7 +2284,7 @@ def test_quest_translation_replaces_the_quest_text_in_place():
     assert len(frames) == 3 and all(f.kind == bridge.KIND_PART for f in frames), frames
     main, fake, whole = _assemble(frames)
     request_id, target, meta, text = whole.split("\n", 3)
-    assert (request_id, target, meta) == ("1", "quest", "[görev]")
+    assert (request_id, target, meta) == ("1L", "quest", "[görev]")
     assert text.startswith("Wanted: Hogger\n\nHogger and his gnolls")
     assert text.endswith("\n\nBring me his claw, Sabri.\n\nKill Hogger."), text[-80:]
     assert fake._parts == {}, "tamamlanan istek unutulur"

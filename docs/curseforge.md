@@ -46,7 +46,7 @@ Not only for the game: while the desktop program is running (even hidden), selec
 - **Outgoing messages:** **Enter** sends what you typed as it is, **Shift+Enter** translates it and sends it to the same channel. `/1`, `/p`, `/g`, whispers and other channels are kept.
 - **Ready-message wheel:** bind a key, hold it, flick toward a message and release: "Ready", "Wait for mana", "Thanks" and your own messages. Icons, labels and texts are editable in Options > AddOns. Up to eight messages use the game's own radial wheel art.
 - **Quest translation:** the quest window and the quest log get a button with your language code (`[EN]`, `[TR]`, `[DE]`...). Click it and the quest title, text and objective are written in your language right in the quest window, on the parchment. In Turkish, Danish, Swedish, Croatian, Polish and Romanian almost every WoW Forever quest works offline with a free quest pack. See *Quest translation* below.
-- **35 languages**, chosen separately for "my language" and "the language used in game".
+- **35 languages**, chosen separately for "my language" and "the language used in game", right in the game (Settings tab of the TranslateForever window). The desktop program follows them.
 - **Outside the game, too:** with the desktop program running, select text in any Windows program (browser, Discord, Word...) and press **Ctrl+Shift+Space**. The translation opens in a small window; copy it or let it replace the selected text.
 - **Speaking style** for AI services: *Everyday* (casual gamer chat), *Plain* (short, simple sentences that non-native readers understand easily) or *Polite*. None of them changes the meaning.
 - **Translation service of your choice:** Google Translate works without any key. For natural, casual gamer-style translations you can use your own key for Groq, Google Gemini, xAI Grok, a local model (Ollama) or any OpenAI-compatible service.
@@ -98,14 +98,14 @@ For players who do not understand the quest texts: read the quest in your own la
 
 ## Offline translation
 
-The addon contains a game dictionary in 8 languages (greetings, group and LFG phrases, roles and classes, trading, city and dungeon names, common questions). It understands Turkish and Russian word endings, stretched spelling and abbreviations ("invvv", "lf2m", "sm", "zg"). It translates when the desktop program does not answer, or always if you tick **Always translate offline** in Options > AddOns (or type `/tf offline`). Choose the languages with the **My language** and **Game language** buttons on the same page, or with `/tf offline tr en`.
+The addon contains a game dictionary in 8 languages (greetings, group and LFG phrases, roles and classes, trading, city and dungeon names, common questions). It understands Turkish and Russian word endings, stretched spelling and abbreviations ("invvv", "lf2m", "sm", "zg"). It translates when the desktop program does not answer, or always if you tick **Always translate offline** in Options > AddOns (or type `/tf offline`). It uses your languages (the **My language** and **Game language** buttons on the Settings tab, or `/tf offline tr en`); languages shown grey in the list are not in the dictionary and are translated only by the desktop program.
 
 - Click `[TR]` on an incoming message: its language is detected and the translation is written into chat, marked `(offline ES>EN)`. If a word is not in the dictionary (place and item names aside: "where are the gnoll camps" -> "gnoll kamp nerede"), you get the meanings of the known words instead of a broken sentence (`dead = tot, quest = Quest`).
 - Shift+Enter: if at least 80% of the words are known and none is unknown, the message is sent translated. Otherwise it is sent as you typed it, so no half-translated mix goes out. Names do not count.
 - The dictionary knows phrases, not every word, and fixes word order with patterns ("need tank" <-> "tank lazım"). For free conversation the desktop program (Google or AI) translates much better.
-- **Fewer service calls:** even while the desktop program runs, short incoming sentences the dictionary fully knows ("ty", "inv pls", "need tank for sm") are translated by the dictionary, instantly and without using your AI tokens; they are marked `(dictionary)`. Short messages the desktop program translated are kept in a **translation memory** for your whole account, so the same incoming message is not sent to the service twice (`(memory)`). The memory can be cleared on the Settings tab of the TranslateForever window.
-- **Your outgoing messages follow the desktop program's game language:** while it runs, it translates everything you send, into the game language chosen in its own Settings (pick Russian there and "hi" goes out in Russian too). The addon's dictionary languages are used only when the program is closed or **Always translate offline** is ticked.
-- See everything it knows in the dictionary window: `/tf dict` or the **Dictionary** button in the TranslateForever window. Search in both languages, switch languages, click a row to put it in the chat box.
+- **Fewer service calls:** even while the desktop program runs, short incoming sentences the dictionary fully knows ("ty", "inv pls", "need tank for sm") are translated by the dictionary, instantly and without using your AI tokens; they are marked `(dictionary)`. Short messages the desktop program translated are kept in a **translation memory** for your whole account, so the same message is not sent to the service twice (`(memory)`). The memory can be cleared on the Settings tab of the TranslateForever window.
+- **Languages are chosen in the game, the desktop program follows:** the addon sends your languages to the program at login and whenever you change them, and the program corrects its own settings. With an up-to-date program, outgoing dictionary sentences and messages already translated go out instantly in the game language too. An older program keeps the game language of its own Settings; the addon then tells you once to update it and leaves every outgoing message to the program.
+- See everything it knows in the dictionary window: `/tf dict` or the **Dictionary** button in the TranslateForever window. Search in both languages, switch the listed languages (only in that window), click a row to put it in the chat box.
 
 ## Setup
 
@@ -130,7 +130,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 |---|---|
 | `/tf` | Open/close the window |
 | `/tf settings` | Options page and wheel editor |
-| `/tf service` | Translation settings of the bridge (languages, service, key) |
+| `/tf service` | Translation service settings of the bridge (service, key) |
 | `/tf wheel` | Ready-message wheel |
 | `/tf add <message>` | Translate a message and add it to the ready messages |
 | `/tf auto` | Translate every message (Translate button) |
@@ -140,7 +140,7 @@ The free plan has per-minute and per-day limits; your current limits are on the 
 | `/tf test` | End-to-end connection test |
 | `/tf lang en` / `/tf lang tr` | Interface language |
 | `/tf offline` | Always translate offline (on/off) |
-| `/tf offline tr en` | Offline languages: my language, game language |
+| `/tf offline en tr` | Languages: my language, game language (any of the 35; the desktop program uses them too) |
 | `/tf dict` | Offline dictionary window (search, sections, languages) |
 | `/tf dict <word>` | Open the dictionary window searching for a word |
 | `/tf quest` | Translate the open quest (quest window or the quest selected in the log) |
