@@ -471,30 +471,87 @@ end
 
 local function GsubSafe(s) return (s:gsub("%%", "%%%%")) end
 
--- Çevrimdışı görev metinlerindeki yer tutucuları ({name}, {class}, {race}, $N, $C, $R, $G...;) doldurur.
-local function ExpandTokens(value)
+-- Görev hedefi sayılarını ($1oa, $2oa, $3oa...) döndürür: önce oyunun görev hedefi API'si
+-- (C_QuestLog.GetQuestObjectives, ya da Classic'te seçili görev uyuşuyorsa GetQuestLogLeaderBoard),
+-- görev henüz alınmadıysa oyunun pencereye zaten doldurduğu özgün hedef metnindeki sayılar kullanılır.
+local function ObjectiveAmounts(questID, origText, template)
+    local amounts = {}
+    if questID and C_QuestLog and C_QuestLog.GetQuestObjectives then
+        local objs = Call(C_QuestLog.GetQuestObjectives, questID)
+        if type(objs) == "table" then
+            for i, obj in ipairs(objs) do
+                local n = type(obj) == "table" and tonumber(obj.numRequired)
+                if n and n > 0 then amounts[i] = tostring(n) end
+            end
+        end
+    end
+    if not amounts[1] and questID and GetQuestLogSelection and GetQuestLogTitle
+        and GetNumQuestLeaderBoards and GetQuestLogLeaderBoard then
+        local sel = tonumber(Call(GetQuestLogSelection))
+        if sel and sel > 0 then
+            local ok, _, _, _, _, _, _, _, logId = pcall(GetQuestLogTitle, sel)
+            if ok and tonumber(logId) == questID then
+                local count = tonumber(Call(GetNumQuestLeaderBoards)) or 0
+                for i = 1, count do
+                    local line = Call(GetQuestLogLeaderBoard, i)
+                    if type(line) == "string" then
+                        local _, need = line:match("(%d+)%s*/%s*(%d+)")
+                        if need and tonumber(need) and tonumber(need) > 0 then amounts[i] = need end
+                    end
+                end
+            end
+        end
+    end
+    if type(origText) == "string" and origText ~= "" then
+        -- Çeviri şablonunun kendisinde zaten geçen sabit sayılar ("Hazine Malası 3000" gibi) atlanır.
+        local fixed = {}
+        if type(template) == "string" then
+            for num in template:gsub("%$%d+oa", ""):gmatch("%d+") do fixed[num] = true end
+        end
+        local idx = 0
+        for num in origText:gmatch("%d+") do
+            if not fixed[num] then
+                idx = idx + 1
+                if not amounts[idx] then amounts[idx] = num end
+            end
+        end
+    end
+    return amounts
+end
+
+-- Çevrimdışı görev metinlerindeki yer tutucuları ({name}, {class}, {race}, $N, $C, $R, $B, $G...;,
+-- $1oa/$2oa...) doldurur. $N/$C/$R koşulsuz değiştirilir: Windows Türkçe yerel ayarında %a, UTF-8
+-- tırnak ve Türkçe harf baytlarıyla (0xE2/0xC3...) eşleşip "$N”" gibi yer tutucuları atlayabiliyor.
+local function ExpandTokens(value, questID, origText)
     if type(value) ~= "string" then return value end
+    if not value:find("[{$]") then return value end
     local name, class, race = PlayerName(), PlayerClass(), PlayerRace()
     local sex = PlayerSex()
     if name ~= "" then
         local rep = GsubSafe(name)
-        value = value:gsub("{name}", rep)
-        value = value:gsub("%$[Nn]([^%a])", rep .. "%1"):gsub("%$[Nn]$", rep)
+        value = value:gsub("{name}", rep):gsub("%$[Nn]", rep)
     end
     if class ~= "" then
         local rep = GsubSafe(class)
-        value = value:gsub("{class}", rep)
-        value = value:gsub("%$[Cc]([^%a])", rep .. "%1"):gsub("%$[Cc]$", rep)
+        value = value:gsub("{class}", rep):gsub("%$[Cc]", rep)
     end
     if race ~= "" then
         local rep = GsubSafe(race)
-        value = value:gsub("{race}", rep)
-        value = value:gsub("%$[Rr]([^%a])", rep .. "%1"):gsub("%$[Rr]$", rep)
+        value = value:gsub("{race}", rep):gsub("%$[Rr]", rep)
     end
+    value = value:gsub("%$[Bb]", "\n")
     value = value:gsub("%$[Gg]([^:;]+):([^;]+);", function(male, female)
         local word = sex == 3 and female or male
         return (word:gsub("^%s+", ""):gsub("%s+$", ""))   -- "$g efendim : hanımefendi;" boşluklu yazılmış olabilir
     end)
+    if value:find("%$%d+oa") then
+        local amounts = ObjectiveAmounts(questID, origText, value)
+        value = value:gsub("%$(%d+)oa(%s*)", function(index, space)
+            local num = amounts[tonumber(index)]
+            if num then return num .. space end
+            return ""
+        end)
+    end
     return value
 end
 
@@ -534,7 +591,7 @@ local function Lookup(source, items, text)
             end
             local value = packed and packed[item.role]
             if type(value) == "string" and value ~= "" then
-                out[item.role] = ExpandTokens(value)
+                out[item.role] = ExpandTokens(value, source.id, item.text)
             else
                 missing = missing + 1
             end

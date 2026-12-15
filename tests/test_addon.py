@@ -2935,6 +2935,75 @@ def test_offline_quest_pack_respects_user_library_and_retail_guard():
     assert g.TranslateForever.QuestPack("tr") is None
 
 
+def test_offline_quest_pack_expands_objective_amounts_and_unicode_tokens():
+    """$1oa/$2oa/$3oa sayıları, $N”/$rs/$nSavaşa gibi yer tutucular hiçbir zaman ham $ bırakmaz."""
+    lua, g = _quest_boot()
+    _load_quest_pack(lua, "TranslateForever_Quests_trTR")
+    lua.execute("""
+        PLAYER = "Sabri"
+        function UnitClass() return "Mage", "MAGE" end
+        function UnitRace() return "Human", "Human" end
+        function UnitSex() return 2 end
+        -- 1) Henüz alınmamış görev: sabit sayı (3000) atlanır, $1oa özgün hedef metninden alınır (Q91568)
+        QUEST_ID = 91568
+        function GetTitleText() return "Highborne Treasures" end
+        function GetQuestText() return "Dig them up." end
+        function GetObjectiveText()
+            return "Use the Treasure Trowel 3000 to dig up 8 Highborne Treasure Fragments for Izvi Glidfizz."
+        end
+        QuestInfo_Display()
+    """)
+    _fire(g, "QUEST_DETAIL")
+    g.RunTimers()
+    assert "$1oa" not in g.QuestInfoObjectivesText.text and "8 Highborne Hazine" in g.QuestInfoObjectivesText.text, (
+        g.QuestInfoObjectivesText.text
+    )
+
+    # 2) Alınmış görev: C_QuestLog.GetQuestObjectives doğrudan sayıları verir (Q86792: $1oa, $2oa, $3oa)
+    lua.execute("""
+        C_QuestLog = { GetQuestObjectives = function(id)
+            if id == 86792 then return { { numRequired = 12 }, { numRequired = 10 }, { numRequired = 6 } } end
+        end }
+        QUEST_ID = 86792
+        function GetTitleText() return "Legashi" end
+        function GetQuestText() return "Kill demons." end
+        function GetObjectiveText() return "Kill Legashi demons." end
+        QuestInfo_Display()
+    """)
+    g.RunTimers()
+    obj = g.QuestInfoObjectivesText.text
+    assert "$" not in obj and "12 Legashi" in obj and "10 Legashi" in obj and "6 Legashi" in obj, obj
+
+    # 3) $N” (UTF-8 tırnak, Q94242) ve $rs (Q1046): ham $ kalmaz
+    lua.execute("""
+        QUEST_ID = 94242
+        QuestInfoRewardText = QuestFrame:CreateFontString()
+        QuestInfoRewardText.font = { "Fonts\\\\FRIZQT__.TTF", 13, "" }
+        function QuestInfoRewardText:GetFont() return unpack(self.font) end
+        function QuestInfoRewardText:SetFont(f, s, fl) self.font = { f, s, fl } end
+        function GetTitleText() return "Syndicate" end
+        function GetRewardText() return "Good work." end
+        QuestInfoTitleHeader:SetText(GetTitleText())
+        QuestInfoRewardText:SetText(GetRewardText())
+    """)
+    _fire(g, "QUEST_COMPLETE")
+    g.RunTimers()
+    assert "$" not in g.QuestInfoRewardText.text and "Sendika üyesi Sabri" in g.QuestInfoRewardText.text, (
+        g.QuestInfoRewardText.text
+    )
+
+    lua.execute("""
+        QUEST_ID = 1046
+        function GetTitleText() return "Raene" end
+        function GetProgressText() return "Thanks to humans like you." end
+        QuestProgressTitleText:SetText(GetTitleText())
+        QuestProgressText:SetText(GetProgressText())
+    """)
+    _fire(g, "QUEST_PROGRESS")
+    g.RunTimers()
+    assert "$" not in g.QuestProgressText.text and "Human" in g.QuestProgressText.text, g.QuestProgressText.text
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
