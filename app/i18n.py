@@ -15,8 +15,17 @@ EN = {
     "Ayarlar": "Settings",
     "● oyun aranıyor": "● looking for the game",
     "● oyun bağlı": "● game connected",
-    "Yazmak için tıkla · kendi dilinde yaz, Enter → oyuna gönderilir (/1, /p, /w İsim)":
-        "Click to type · write in your language, Enter → sent to the game (/1, /p, /w Name)",
+    "Yazmak için tıkla · kendi dilinde yaz, Enter → soldaki kanala gider (ya da /p, /w İsim)":
+        "Click to type · write in your language, Enter → goes to the channel on the left (or /p, /w Name)",
+    # yazı kutusunun kanalı
+    "Oyundaki kanal": "Game's channel",
+    "Grup": "Party",
+    "Lonca": "Guild",
+    "Genel": "General",
+    "Fısıltı…": "Whisper…",
+    "Fısıltı: ": "Whisper: ",
+    "Kime?": "To whom?",
+    "Ad en çok iki kelime olabilir (Ad Soyad).": "A name can be at most two words (First Last).",
     "Ayarlar (diller, çeviri servisi, anahtar)...": "Settings (languages, translation service, key)...",
     "Temizle": "Clear",
     "Tanılama görüntüsü kaydet": "Save diagnostic image",

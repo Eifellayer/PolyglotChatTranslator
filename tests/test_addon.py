@@ -2227,6 +2227,133 @@ def _bridge_main():
     return module
 
 
+# ---- masaüstü penceresinin kanal seçicisi ------------------------------------------------
+class _FakeEntry:
+    def __init__(self):
+        self.text = ""
+
+    def get(self):
+        return self.text
+
+    def delete(self, *_):
+        self.text = ""
+
+    def insert(self, _index, text):
+        self.text = text
+
+    def configure(self, **_):
+        pass
+
+
+def _fake_window(main, **config):
+    """App'in yazı kutusu ve kanal yöntemleri, Tk olmadan: gönderilenler sent'e yazılır."""
+    import json
+    import types
+    fake = types.SimpleNamespace(config=json.loads(json.dumps(main.DEFAULT_CONFIG)), _asking_name=False,
+                                 entry=_FakeEntry(), sent=[], written=[], saves=[], typing=[], button={})
+    fake.config.update(config)
+    fake.channel_button = types.SimpleNamespace(configure=lambda **kw: fake.button.update(kw))
+    for name in ("_entry_submit", "_show_channel", "_set_channel", "_ask_recipient", "_recipient_entered",
+                 "_stop_typing"):
+        setattr(fake, name, getattr(main.App, name).__get__(fake))
+    fake._translate = lambda text, _target, meta, mode, prefix="": fake.sent.append((prefix, text, meta, mode))
+    fake._leave_typing = lambda: fake.typing.append("leave")
+    fake._start_typing = lambda: fake.typing.append("start")
+    fake._set_activatable = lambda _on: None
+    fake._write = lambda parts: fake.written.extend(parts)
+    fake._save_channel = lambda: fake.saves.append((fake.config["window_channel"], list(fake.config["recent_whispers"])))
+    return fake
+
+
+def _submit(fake, text):
+    fake.entry.text = text
+    return fake._entry_submit(None)
+
+
+def test_window_channel_helpers():
+    main = _bridge_main()
+    main.i18n.set_language("tr")
+    assert main.whisper_prefix("  Dark   Mage ") == "/cw Dark Mage", "iki kelimelik ad /cw ister"
+    assert main.whisper_prefix("Jaina") == "/w Jaina" and main.whisper_prefix("  ") == ""
+    assert main.whisper_name("/cw Dark Mage") == "Dark Mage" and main.whisper_name("/W Jaina") == "Jaina"
+    assert main.whisper_name("/p") == "" and main.whisper_name("/w") == "" and main.whisper_name("") == ""
+    assert main.recipient_from_text("/cw Yunoh Dedale") == "Yunoh Dedale"
+    assert main.recipient_from_text(" Yunoh  Dedale ") == "Yunoh Dedale"
+    assert main.channel_label("") == "Oyundaki kanal ▾" and main.channel_label("/p") == "Grup ▾"
+    assert main.channel_label("/cw Dark Mage") == "Fısıltı: Dark Mage ▾"
+    assert main.channel_label("/w Averyveryverylongname") == "Fısıltı: Averyveryveryl… ▾"
+    assert main.channel_label("/2") == "/2 ▾", "elle yazılmış başka kanal olduğu gibi gösterilir"
+    assert main.saved_channel({"window_channel": "/g"}) == "/g"
+    assert main.saved_channel({"window_channel": "hello"}) == "" and main.saved_channel({"window_channel": 3}) == ""
+    assert main.saved_channel({}) == ""
+    recent = main.remember_recipient(["Jaina", "dark mage", "A", "B", "C"], "Dark  Mage")
+    assert recent == ["Dark Mage", "Jaina", "A", "B", "C"], "aynı ad bir kez, en yenisi başta"
+    assert main.remember_recipient(recent, "Thrall") == ["Thrall", "Dark Mage", "Jaina", "A", "B"], "en fazla 5"
+    assert main.remember_recipient("bozuk", "") == [] and main.remember_recipient([3, " ", "Bob"], "") == ["Bob"]
+    main.i18n.set_language("en")
+    try:
+        assert main.channel_label("") == "Game's channel ▾" and main.channel_label("/g") == "Guild ▾"
+        assert main.channel_label("/w Jaina") == "Whisper: Jaina ▾"
+    finally:
+        main.i18n.set_language("tr")
+
+
+def test_window_sends_to_the_chosen_channel_and_remembers_it():
+    main = _bridge_main()
+    main.i18n.set_language("tr")
+    win = _fake_window(main)
+    win._show_channel()
+    assert win.button == {"text": "Oyundaki kanal ▾", "fg": main.GOLD}
+    _submit(win, "selam")                                # seçim yok: oyundaki kanal (önek yok), bugünkü gibi
+    assert win.sent[-1] == ("", "selam", "[elle] sen", "manual") and win.typing[-1] == "leave"
+
+    win._set_channel("/p")
+    assert win.button["text"] == "Grup ▾" and win.saves[-1] == ("/p", []), "seçim hemen kaydedilir"
+    _submit(win, "tank hazır mı")
+    assert win.sent[-1] == ("/p", "tank hazır mı", "[elle /p] sen", "manual")
+    _submit(win, "/1 grup arıyoruz")                     # elle yazılan önek yalnızca bu mesaj için
+    assert win.sent[-1][:2] == ("/1", "grup arıyoruz") and win.config["window_channel"] == "/p"
+    _submit(win, "/cw Yunoh Dedale merhaba")             # elle fısıltı: son alıcılara girer, seçim değişmez
+    assert win.sent[-1][:2] == ("/cw Yunoh Dedale", "merhaba")
+    assert win.config["recent_whispers"] == ["Yunoh Dedale"] and win.config["window_channel"] == "/p"
+
+    win._ask_recipient()                                 # menüde "Fısıltı…": kutu adı sorar
+    assert win._asking_name and win.button["text"] == "Kime?" and win.typing[-1] == "start"
+    sent = len(win.sent)
+    assert _submit(win, "Dark Mage") == "break"
+    assert len(win.sent) == sent, "ad yazılınca mesaj gönderilmez"
+    assert not win._asking_name and win.typing[-1] == "start", "yazma sürer: sıradaki mesaj bu kişiye"
+    assert win.config["window_channel"] == "/cw Dark Mage"
+    assert win.config["recent_whispers"] == ["Dark Mage", "Yunoh Dedale"]
+    assert win.button["text"] == "Fısıltı: Dark Mage ▾"
+    _submit(win, "nasılsın")
+    assert win.sent[-1][:2] == ("/cw Dark Mage", "nasılsın")
+
+    win._ask_recipient()
+    _submit(win, "Jaina")                                # tek kelimelik ad /w ile
+    _submit(win, "hi")
+    assert win.sent[-1][:2] == ("/w Jaina", "hi")
+
+    win._ask_recipient()
+    _submit(win, "Bir Iki Uc")                           # en çok iki kelime: alıcı değişmez
+    assert win.config["window_channel"] == "/w Jaina" and win.written[-1][1] == "error"
+    assert win.typing[-1] == "leave"
+    win._ask_recipient()
+    win._stop_typing()                                   # ad yazılmadan çıkıldı (Esc ya da oyuna tıklama)
+    assert not win._asking_name and win.button["text"] == "Fısıltı: Jaina ▾"
+
+    off = _fake_window(main, window_auto_send=False, window_channel="/g")
+    off._show_channel()                                  # yalnızca pano: kanal kullanılmaz, düğme sönük
+    assert off.button == {"text": "Lonca ▾", "fg": main.DIM}
+    _submit(off, "selam")
+    assert off.sent[-1][:3] == ("", "selam", "[elle] sen")
+
+    win._ask_recipient()                                 # Ctrl+Enter de adı kaydeder, çevirmez
+    win._entry_translate_only = main.App._entry_translate_only.__get__(win)
+    win.entry.text = "Thrall"
+    assert win._entry_translate_only(None) == "break" and win.config["window_channel"] == "/w Thrall"
+
+
 def _quest_boot():
     lua, g = boot()
     lua.execute(QUEST_SETUP)

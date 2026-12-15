@@ -67,6 +67,8 @@ DEFAULT_CONFIG = {
     "font_size": 11,
     "game_window_title": "World of Warcraft",
     "window_auto_send": True,
+    "window_channel": "",                            # pencereden yazılan mesajın kanalı ("" oyundaki kanal)
+    "recent_whispers": [],                           # kanal menüsündeki son fısıltı alıcıları
     "style": "everyday",                             # yapay zekâ çevirisinin tarzı: everyday · plain · polite
     "hotkey": hotkey.DEFAULT,                        # oyun dışı çeviri kısayolu; boşsa kapalı
     "update_check": True,                            # GitHub'da yeni sürüm çıkınca pencerede haber ver
@@ -156,7 +158,7 @@ def set_startup(on: bool) -> None:
 
 
 def placeholder() -> str:
-    return tr("Yazmak için tıkla · kendi dilinde yaz, Enter → oyuna gönderilir (/1, /p, /w İsim)")
+    return tr("Yazmak için tıkla · kendi dilinde yaz, Enter → soldaki kanala gider (ya da /p, /w İsim)")
 
 
 RAW_MARK = "[[TF>]]"                                 # eklenti bu işareti silip metni çevirmeden gönderir
@@ -194,6 +196,67 @@ def split_command(text: str) -> tuple[str, str]:
     if len(words) <= take:
         return "", text
     return " ".join(words[:take]), " ".join(words[take:])
+
+
+# Pencerenin yazı kutusundan giden mesajın kanalı (config.json: window_channel), menüdeki sırayla.
+# "" oyunun sohbet kutusunda o an seçili olan kanaldır. Fısıltı menüde ayrıca seçilir: "/w Ad" ya da
+# iki kelimelik adlarda "/cw Ad Soyad". Elle yazılan önek yalnızca o mesaj için geçerlidir.
+CHANNELS = (("", "Oyundaki kanal"), ("/s", "Say"), ("/p", "Grup"), ("/raid", "Raid"), ("/i", "Instance"),
+            ("/g", "Lonca"), ("/1", "Genel"))
+RECENT_WHISPERS = 5                                  # menüde gösterilen son fısıltı alıcıları
+CHANNEL_LABEL_CHARS = 24                             # kanal düğmesinde en çok bu kadar harf
+
+
+def whisper_prefix(name: str) -> str:
+    """Alıcının fısıltı öneki: WoW Forever'da iki kelimelik adlar /cw ister (eklenti de böyle seçer)."""
+    name = " ".join(name.split())
+    if not name:
+        return ""
+    return ("/cw " if " " in name else "/w ") + name
+
+
+def whisper_name(prefix: str) -> str:
+    """'/w Jaina' -> 'Jaina';  '/cw Dark Mage' -> 'Dark Mage';  fısıltı değilse ''."""
+    words = prefix.split()
+    if len(words) > 1 and words[0].lower() in WHISPER_NAME_WORDS:
+        return " ".join(words[1:])
+    return ""
+
+
+def recipient_from_text(text: str) -> str:
+    """"Kime?" sorusuna yazılan ad; başına alışkanlıkla /w ya da /cw yazıldıysa atılır."""
+    words = text.split()
+    if words and words[0].lower() in WHISPER_NAME_WORDS:
+        words = words[1:]
+    return " ".join(words)
+
+
+def channel_label(prefix: str) -> str:
+    """Kanal düğmesinin yazısı: 'Grup ▾', 'Fısıltı: Dark Mage ▾'."""
+    name = whisper_name(prefix)
+    if name:
+        label = tr("Fısıltı: ") + name
+    else:
+        label = next((tr(text) for value, text in CHANNELS if value == prefix), prefix)
+    if len(label) > CHANNEL_LABEL_CHARS:
+        label = label[:CHANNEL_LABEL_CHARS - 1] + "…"
+    return label + " ▾"
+
+
+def saved_channel(config: dict) -> str:
+    """Kaydedilmiş kanal; elle bozulmuşsa oyundaki kanal."""
+    prefix = config.get("window_channel")
+    if isinstance(prefix, str) and (prefix == "" or prefix.startswith("/")):
+        return " ".join(prefix.split())
+    return ""
+
+
+def remember_recipient(recent, name: str) -> list[str]:
+    """Son alıcılar: en yenisi başta, aynı ad (büyük-küçük harf farkı gözetilmez) bir kez, en fazla 5."""
+    name = " ".join(name.split())
+    rest = [n for n in (recent if isinstance(recent, list) else [])
+            if isinstance(n, str) and n.strip() and n.lower() != name.lower()]
+    return ([name] + rest if name else rest)[:RECENT_WHISPERS]
 
 
 imported_from = ""                                   # kurulu kopya eski zip kopyasının ayarlarını aldıysa yolu
@@ -378,6 +441,7 @@ class App:
         self.hidden = False
         self._ticks = 0
         self._config_mtime = config_mtime()
+        self._asking_name = False                        # yazı kutusu fısıltı alıcısının adını soruyor
 
         self.root = root = tk.Tk()
         root.title(f"TranslateForever {self.version}".strip())
@@ -439,8 +503,15 @@ class App:
         grip.pack(side="right", padx=(0, 2))
         grip.bind("<ButtonPress-1>", self._drag_start)
         grip.bind("<B1-Motion>", self._resize)
+        # Kanal düğmesi: yazı kutusundan giden mesajın kanalını gösterir, tıklanınca seçtirir.
+        self.channel_button = tk.Label(bottom, bg=PANEL, fg=GOLD, font=small, cursor="hand2")
+        self.channel_button.pack(side="left", padx=(8, 0), pady=6)
+        self.channel_button.bind("<Button-1>", self._open_channel_menu)
+        self.channel_menu = tk.Menu(root, tearoff=0)
+        self.channel_var = tk.StringVar(value=saved_channel(self.config))
+        self._show_channel()
         self.entry = tk.Entry(bottom, bg=PANEL, fg=DIM, insertbackground=FG, bd=0, font=font)
-        self.entry.pack(fill="x", padx=8, pady=6)
+        self.entry.pack(fill="x", padx=(6, 8), pady=6)
         self.entry.insert(0, placeholder())
         self.entry.bind("<Button-1>", self._start_typing)
         self.entry.bind("<FocusOut>", self._stop_typing)
@@ -798,6 +869,7 @@ class App:
         if self.entry.get() == old_placeholder:
             self.entry.delete(0, "end")
             self.entry.insert(0, placeholder())
+        self._show_channel()                             # dil ya da "oyuna gönder" ayarı değişmiş olabilir
 
     def open_settings(self):
         settings.open_settings(self)
@@ -916,6 +988,8 @@ class App:
     def _entry_translate_only(self, _event):
         """Yazı kutusunda Ctrl+Enter: oyuna göndermeden çevirir, sonucu panoya koyar."""
         text = self.entry.get().strip()
+        if self._asking_name:                            # "Kime?" sorusunda Ctrl+Enter de adı kaydeder
+            return self._recipient_entered(text)
         if not text or text == placeholder():
             return "break"
         self.entry.delete(0, "end")
@@ -1203,6 +1277,10 @@ class App:
 
     def _stop_typing(self, _event=None):
         self._set_activatable(False)
+        if self._asking_name:                            # ad yazılmadan çıkıldı: alıcı değişmez
+            self._asking_name = False
+            self.entry.delete(0, "end")
+            self._show_channel()
         if not self.entry.get():
             self.entry.insert(0, placeholder())
             self.entry.configure(fg=DIM)
@@ -1215,12 +1293,93 @@ class App:
 
     def _entry_submit(self, _event):
         text = self.entry.get().strip()
+        if self._asking_name:
+            return self._recipient_entered(text)
         if text and text != placeholder():
             self.entry.delete(0, "end")
-            prefix, message = split_command(text)
+            typed, message = split_command(text)
+            if whisper_name(typed):                      # elle yazılan fısıltı: son alıcılara girer
+                self.config["recent_whispers"] = remember_recipient(self.config.get("recent_whispers"),
+                                                                    whisper_name(typed))
+                self._save_channel()
+            chosen = saved_channel(self.config) if self.config.get("window_auto_send") else ""  # panoya: kanal yok
+            prefix = typed or chosen                     # elle yazılan önek yalnızca bu mesaj için
             meta = tr("[elle {}] sen").format(prefix) if prefix else tr("[elle] sen")
             self._translate(message, self.config["game_language"], meta, "manual", prefix=prefix)
         self._leave_typing()
+
+    # ---- yazı kutusunun kanalı -------------------------------------------------------
+    def _show_channel(self):
+        """Kanal düğmesi seçili kanalı yazar. Pencereden yazılan oyuna gönderilmiyorsa (yalnızca pano)
+        kanal kullanılmaz: düğme sönük görünür."""
+        if self._asking_name:
+            text, color = tr("Kime?"), GOLD
+        else:
+            text = channel_label(saved_channel(self.config))
+            color = GOLD if self.config.get("window_auto_send") else DIM
+        self.channel_button.configure(text=text, fg=color)
+
+    def _open_channel_menu(self, event):
+        menu = self.channel_menu
+        menu.delete(0, "end")
+        self.channel_var.set(saved_channel(self.config))
+        for prefix, label in CHANNELS:
+            menu.add_radiobutton(label=tr(label) + (f"   {prefix}" if prefix else ""), value=prefix,
+                                 variable=self.channel_var, command=lambda p=prefix: self._set_channel(p))
+        menu.add_separator()
+        menu.add_command(label=tr("Fısıltı…"), command=self._ask_recipient)
+        for name in remember_recipient(self.config.get("recent_whispers"), ""):
+            prefix = whisper_prefix(name)
+            menu.add_radiobutton(label=tr("Fısıltı: ") + name, value=prefix, variable=self.channel_var,
+                                 command=lambda p=prefix: self._set_channel(p))
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def _set_channel(self, prefix: str):
+        self.config["window_channel"] = prefix
+        if whisper_name(prefix):
+            self.config["recent_whispers"] = remember_recipient(self.config.get("recent_whispers"),
+                                                                whisper_name(prefix))
+        self._show_channel()
+        self._save_channel()
+
+    def _ask_recipient(self):
+        """Menüde "Fısıltı…": yazı kutusu alıcının adını sorar. Enter adı kaydeder, mesaj göndermez."""
+        self._start_typing()
+        self._asking_name = True
+        self.entry.delete(0, "end")
+        self.entry.configure(fg=FG)
+        self._show_channel()
+
+    def _recipient_entered(self, text: str):
+        self._asking_name = False
+        self.entry.delete(0, "end")
+        name = recipient_from_text(text)
+        if len(name.split()) > 2:
+            self._write([(tr("Ad en çok iki kelime olabilir (Ad Soyad)."), "error")])
+            name = ""
+        if name:
+            self._set_channel(whisper_prefix(name))      # yazma sürer: sıradaki mesaj bu kişiye gider
+            return "break"
+        self._show_channel()
+        self._leave_typing()
+        return "break"
+
+    def _save_channel(self):
+        """Kanal seçimini ve son alıcıları hemen kaydeder. config.json elle düzenlendiyse önce o alınır;
+        dosya bozuksa yazılmaz (seçim kapanışta kaydedilir)."""
+        if config_mtime() != self._config_mtime:
+            self._reload_config()
+        fresh = read_config()
+        if fresh is None:
+            return
+        fresh["window_channel"] = saved_channel(self.config)
+        fresh["recent_whispers"] = remember_recipient(self.config.get("recent_whispers"), "")
+        try:
+            save_config(fresh)
+        except OSError:
+            logging.exception("Kanal seçimi kaydedilemedi")
+            return
+        self._config_mtime = config_mtime()
 
 
 def watch_quit_event(app: App) -> None:

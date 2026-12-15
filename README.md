@@ -185,6 +185,14 @@ yazılır. Savaşta ya da siz bir şey yazarken çeviri oyuna yazılmaz, köprü
 - Sohbet sekmelerinin yanındaki **Çevir** düğmesi açılırsa tersine döner: Enter çevirir,
   Shift+Enter olduğu gibi gönderir.
 
+**Köprünün penceresinden yazmak:** masaüstü penceresinin altındaki kutuya kendi dilinizde yazın.
+
+- **Enter** çevirip kutunun solundaki düğmede yazan kanala gönderir (`Grup ▾`, `Fısıltı: Ad Soyad ▾`).
+- Düğmeye tıklayıp kanalı seçin: Oyundaki kanal, Say, Grup, Raid, Instance, Lonca, Genel ya da
+  **Fısıltı…**. Fısıltıda alıcının adını yazıp Enter'a basın; WoW Forever'ın iki kelimelik adları da
+  olur. Seçim ve son beş alıcı hatırlanır, her mesajda `/p` ya da `/cw Ad Soyad` yazmanız gerekmez.
+- Mesajın başına `/1`, `/p` ya da `/w Ad` yazarsanız yalnızca o mesaj oraya gider; seçim değişmez.
+
 **Hazır mesajlar:** pencereden çarka bir tuş atayın. Tuşa basılı tutup fareyi mesaja doğru çekin ve
 bırakın; ya da tuşa basıp bırakın, sonra tıklayın. Sağ tık ya da Esc vazgeçer. Mesajları
 Options > AddOns > TranslateForever sayfasından düzenleyin: simge, çarkta görünen yazı, gönderilecek
