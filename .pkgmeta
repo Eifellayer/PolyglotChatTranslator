@@ -14,6 +14,7 @@ ignore:
   - docs
   - tools
   - installer
+  - media
   - "addon/TranslateForever_Quests_*"
   - README.md
   - Baslat.bat

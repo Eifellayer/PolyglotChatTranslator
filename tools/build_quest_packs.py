@@ -32,7 +32,7 @@ KEEP_TOC_FIELDS = ("## X-Curse-Project-ID", "## X-Wago-ID")
 # Her paket CurseForge'da ayrı bir eklentidir. BigWigs paketleyicisi taşınan klasörü paketin köküyle
 # birleştirir, bu yüzden pakete girmemesi gereken her şey göz ardı edilir (nokta ile başlayanlar zaten
 # girmez). Ana eklentinin ayarı .pkgmeta'dır; her paketinki .pkgmeta-quests-<wowLocale>.
-PKGMETA_IGNORE = ["app", "data", "tests", "docs", "tools", "installer", "README.md", "Baslat.bat", "Derle.bat"]
+PKGMETA_IGNORE = ["app", "data", "tests", "docs", "tools", "installer", "media", "README.md", "Baslat.bat", "Derle.bat"]
 
 
 def write_pkgmeta_files() -> list[str]:

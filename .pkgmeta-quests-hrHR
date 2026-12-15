@@ -12,6 +12,7 @@ ignore:
   - docs
   - tools
   - installer
+  - media
   - README.md
   - Baslat.bat
   - Derle.bat
