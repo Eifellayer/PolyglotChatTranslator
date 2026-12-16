@@ -13,11 +13,18 @@ local TF = {}
 _G.TranslateForever = TF
 
 local DB                                         -- kayıtlı ayarlar (ADDON_LOADED ile gelir)
+local F = {}                                     -- fork: state and helpers of the added features (one local:
+                                                 -- a Lua file may have at most 200)
 
 -- Arayüz yazıları kaynakta Türkçedir; dil İngilizce seçiliyse Locale.lua'daki karşılığı gösterilir.
+-- Almanca (de) tabloda olmayan yazı İngilizce gösterilir. Bu çatalda eklenen yazıların kaynağı İngilizcedir.
 local EN = (TranslateForeverLocale and TranslateForeverLocale.en) or {}
+local DE = (TranslateForeverLocale and TranslateForeverLocale.de) or {}
+F.UI_LANGUAGES = { tr = true, en = true, de = true }
 local function T(text)
-    if DB and DB.uiLanguage == "en" then return EN[text] or text end
+    local ui = DB and DB.uiLanguage
+    if ui == "en" then return EN[text] or text end
+    if ui == "de" then return DE[text] or EN[text] or text end
     return text
 end
 TF.T = T
@@ -49,6 +56,8 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
                                  -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
+F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
+                                 -- (fısıltıda oyuncunun dili; oyun dilinden farklıysa kullanılır)
 local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
 
 local RETURN_MARK = "[[TF:"            -- "[[TF:no]]çeviri": alıcı kutusuna dönen yanıt
@@ -359,7 +368,7 @@ local appDownAt             -- uygulamanın yanıt vermediği an; APP_RETRY boyu
 
 -- Masaüstü köprüsü (TranslateForever.exe) çalışmıyorsa eklenti çeviri yapamaz ve sohbete yazamaz.
 -- Bunu kullanıcıya açıkça söyleriz: ilk seferde (ve NOTICE_GAP'te bir) indirme adresiyle birlikte.
-local DOWNLOAD_URL = "github.com/aktalaybilisim/TranslateForever"
+local DOWNLOAD_URL = "github.com/Eifellayer/TranslateForever"
 local NOTICE_GAP = 300
 local noticeAt
 
@@ -569,19 +578,19 @@ end
 -- karşılaştırır). { kod, Türkçe adı, İngilizce adı }. Çevrimdışı sözlük bunların sekizini bilir
 -- (Offline.LANGS); ötekiler yalnızca masaüstü programıyla çevrilir.
 local LANGUAGES = {
-    { "tr", "Türkçe", "Turkish" }, { "en", "İngilizce", "English" }, { "de", "Almanca", "German" },
-    { "fr", "Fransızca", "French" }, { "es", "İspanyolca", "Spanish" }, { "pt", "Portekizce", "Portuguese" },
-    { "it", "İtalyanca", "Italian" }, { "ru", "Rusça", "Russian" }, { "pl", "Lehçe", "Polish" },
-    { "nl", "Felemenkçe", "Dutch" }, { "sv", "İsveççe", "Swedish" }, { "da", "Danca", "Danish" },
-    { "no", "Norveççe", "Norwegian" }, { "fi", "Fince", "Finnish" }, { "cs", "Çekçe", "Czech" },
-    { "hu", "Macarca", "Hungarian" }, { "ro", "Rumence", "Romanian" }, { "bg", "Bulgarca", "Bulgarian" },
-    { "el", "Yunanca", "Greek" }, { "uk", "Ukraynaca", "Ukrainian" }, { "sr", "Sırpça", "Serbian" },
-    { "hr", "Hırvatça", "Croatian" }, { "az", "Azerice", "Azerbaijani" }, { "kk", "Kazakça", "Kazakh" },
-    { "ar", "Arapça", "Arabic" }, { "fa", "Farsça", "Persian" }, { "he", "İbranice", "Hebrew" },
-    { "hi", "Hintçe", "Hindi" }, { "id", "Endonezce", "Indonesian" }, { "vi", "Vietnamca", "Vietnamese" },
-    { "th", "Tayca", "Thai" }, { "zh-CN", "Çince (Basitleştirilmiş)", "Simplified Chinese" },
-    { "zh-TW", "Çince (Geleneksel)", "Traditional Chinese" }, { "ja", "Japonca", "Japanese" },
-    { "ko", "Korece", "Korean" },
+    { "tr", "Türkçe", "Turkish", "Türkisch" }, { "en", "İngilizce", "English", "Englisch" }, { "de", "Almanca", "German", "Deutsch" },
+    { "fr", "Fransızca", "French", "Französisch" }, { "es", "İspanyolca", "Spanish", "Spanisch" }, { "pt", "Portekizce", "Portuguese", "Portugiesisch" },
+    { "it", "İtalyanca", "Italian", "Italienisch" }, { "ru", "Rusça", "Russian", "Russisch" }, { "pl", "Lehçe", "Polish", "Polnisch" },
+    { "nl", "Felemenkçe", "Dutch", "Niederländisch" }, { "sv", "İsveççe", "Swedish", "Schwedisch" }, { "da", "Danca", "Danish", "Dänisch" },
+    { "no", "Norveççe", "Norwegian", "Norwegisch" }, { "fi", "Fince", "Finnish", "Finnisch" }, { "cs", "Çekçe", "Czech", "Tschechisch" },
+    { "hu", "Macarca", "Hungarian", "Ungarisch" }, { "ro", "Rumence", "Romanian", "Rumänisch" }, { "bg", "Bulgarca", "Bulgarian", "Bulgarisch" },
+    { "el", "Yunanca", "Greek", "Griechisch" }, { "uk", "Ukraynaca", "Ukrainian", "Ukrainisch" }, { "sr", "Sırpça", "Serbian", "Serbisch" },
+    { "hr", "Hırvatça", "Croatian", "Kroatisch" }, { "az", "Azerice", "Azerbaijani", "Aserbaidschanisch" }, { "kk", "Kazakça", "Kazakh", "Kasachisch" },
+    { "ar", "Arapça", "Arabic", "Arabisch" }, { "fa", "Farsça", "Persian", "Persisch" }, { "he", "İbranice", "Hebrew", "Hebräisch" },
+    { "hi", "Hintçe", "Hindi", "Hindi" }, { "id", "Endonezce", "Indonesian", "Indonesisch" }, { "vi", "Vietnamca", "Vietnamese", "Vietnamesisch" },
+    { "th", "Tayca", "Thai", "Thailändisch" }, { "zh-CN", "Çince (Basitleştirilmiş)", "Simplified Chinese", "Chinesisch (vereinfacht)" },
+    { "zh-TW", "Çince (Geleneksel)", "Traditional Chinese", "Chinesisch (traditionell)" }, { "ja", "Japonca", "Japanese", "Japanisch" },
+    { "ko", "Korece", "Korean", "Koreanisch" },
 }
 TF.LANGUAGES = {}                                -- kodlar, sırayla (dil listesi düğmeleri)
 local LANGUAGE_BY_CODE = {}
@@ -595,7 +604,8 @@ function TF.IsLanguage(code) return LANGUAGE_BY_CODE[code] ~= nil end
 function TF.LanguageName(code)
     local language = LANGUAGE_BY_CODE[code]
     if not language then return tostring(code) end
-    return (DB and DB.uiLanguage == "en") and language[3] or language[2]
+    local ui = DB and DB.uiLanguage
+    return (ui == "de" and language[4]) or (ui == "en" and language[3]) or language[2]
 end
 
 -- Yazılan dil kodunu tanır, büyük/küçük harf fark etmez ("zh-cn" -> "zh-CN"). Bilinmiyorsa nil.
@@ -681,6 +691,118 @@ local function ProgramLanguages(my, game)
     end
 end
 
+--------------------------------------------------------------------------------------------
+-- Fork: recognised languages (per player and in the recent chat), reply language, on/off switch
+--------------------------------------------------------------------------------------------
+-- DB.active: the translator's main switch (chat button). Off: nothing is translated on its own,
+--   neither incoming lines nor what you type; clicking a [DE] link still translates that line.
+-- DB.players: name -> { language, level, time }. level 2 = reported by the desktop program with a
+--   translation, 1 = clear guess of the built-in detector (Detect.lua). Whispers to a player whose
+--   language is known are translated into it.
+-- recent: languages seen in the chat during this session; they get a reply button next to the chat.
+F.Detect = TranslateForeverDetect
+F.PLAYERS_MAX, F.RECENT_KEEP, F.RECENT_BUTTONS = 400, 1800, 4
+local recent = {}
+
+function F.Active() return DB ~= nil and DB.active ~= false end
+TF.Active = F.Active
+
+function F.PlayerKey(name)
+    if type(name) ~= "string" or (type(issecretvalue) == "function" and issecretvalue(name)) then return nil end
+    name = name:gsub("%-[^%-]+$", "")                 -- "Name-Realm" -> "Name"
+    if name == "" then return nil end
+    return name
+end
+
+-- The language a player last wrote in, or nil.
+function TF.PlayerLanguage(name)
+    local key = F.PlayerKey(name)
+    local entry = key and DB and type(DB.players) == "table" and DB.players[key]
+    if type(entry) ~= "table" or not TF.IsLanguage(entry[1]) then return nil end
+    return entry[1]
+end
+
+-- Remembers that author wrote in language code. level: 2 = desktop program, 1 = clear built-in guess.
+function F.NoteLanguage(author, code, level)
+    if not (DB and TF.IsLanguage(code)) then return end
+    local now = type(time) == "function" and time() or 0
+    local key = F.PlayerKey(author)
+    if key then
+        if type(DB.players) ~= "table" then DB.players = {} end
+        local old = DB.players[key]
+        -- A guess does not replace what the desktop program reported a moment ago.
+        if type(old) ~= "table" or level >= (old[2] or 0) or now - (old[3] or 0) > 600 then
+            if old == nil then
+                local count, oldestKey, oldestAt = 0, nil, nil
+                for k, v in pairs(DB.players) do
+                    count = count + 1
+                    local at = type(v) == "table" and v[3] or 0
+                    if not oldestAt or at < oldestAt then oldestKey, oldestAt = k, at end
+                end
+                if count >= F.PLAYERS_MAX and oldestKey then DB.players[oldestKey] = nil end
+            end
+            DB.players[key] = { code, level, now }
+        end
+    end
+    if code ~= DB.offlineMy then
+        local known = recent[code] ~= nil
+        recent[code] = GetTime()
+        if not known then Fire("settings") end       -- a new reply button appears
+    end
+end
+TF.NoteLanguage = F.NoteLanguage
+
+-- The language your messages go out in: the game language while "translate" is on, otherwise your own.
+function TF.WriteLanguage()
+    if not DB then return nil end
+    return (F.Active() and DB.auto) and DB.offlineGame or DB.offlineMy
+end
+
+-- Reply buttons: your own language, English, then the languages seen in the chat (newest first).
+function TF.ReplyLanguages()
+    local list, seen = {}, {}
+    local function add(code)
+        if code and not seen[code] and TF.IsLanguage(code) then seen[code] = true; list[#list + 1] = code end
+    end
+    if not DB then return list end
+    add(DB.offlineMy)
+    add("en")
+    local now, others = GetTime(), {}
+    for code, at in pairs(recent) do
+        if now - at <= F.RECENT_KEEP then others[#others + 1] = code else recent[code] = nil end
+    end
+    table.sort(others, function(a, b)
+        if recent[a] ~= recent[b] then return recent[a] > recent[b] end
+        return a < b
+    end)
+    local write = TF.WriteLanguage()
+    if not seen[write] then add(write) end            -- the chosen language always keeps its button
+    for i = 1, #others do
+        if #list >= 2 + F.RECENT_BUTTONS then break end
+        add(others[i])
+    end
+    return list
+end
+
+-- Chooses the language your messages go out in (reply button). Your own language = send as typed.
+function TF.SetWriteLanguage(code)
+    if not (DB and TF.IsLanguage(code)) then return false end
+    DB.active = true
+    if code == DB.offlineMy then
+        TF.SetSetting("auto", false)
+        return true
+    end
+    DB.auto = true
+    if code ~= DB.offlineGame then return TF.SetLanguages(nil, code) end
+    TF.SetSetting("auto", true)
+    return true
+end
+
+function TF.SetActive(on)
+    if not DB then return end
+    TF.SetSetting("active", on and true or false)
+end
+
 local LOCALES = { trTR = "tr", deDE = "de", frFR = "fr", esES = "es", esMX = "es", itIT = "it", ptBR = "pt",
                   ptPT = "pt", ruRU = "ru", koKR = "ko", zhCN = "zh-CN", zhTW = "zh-TW" }
 local function LocaleLanguage()
@@ -696,13 +818,14 @@ local function ReleaseReceiver()
 end
 
 -- why: yanıt gelmediyse nedeni; "nobridge" = köprü hiç yanıt vermedi (kullanıcıya zaten söylendi).
-local function Resolve(id, result, why)
+-- source: çevrilen mesajın dili (yeni köprü yanıtta yazar: "@ru"); bilinmiyorsa nil.
+local function Resolve(id, result, why, source)
     local callback = pending[id]
     if not callback then return false end
     pending[id] = nil
     pendingCount = pendingCount - 1
     ReleaseReceiver()
-    if why then callback(result, why) else callback(result) end
+    if why or source then callback(result, why, source) else callback(result) end
     return true
 end
 
@@ -712,12 +835,20 @@ end
 -- Artık beklenmeyen bir isteğin yanıtı (yinelenen kareyi eski bir köprü ikinci kez çevirdiyse) yok
 -- sayılır: yanıt olduğu için true döner, bekleyen başka istekler iptal edilmez.
 local function HandleReturn(text)
-    local id, lang, game, flag, result = text:match("%[%[TF:(%d+)L?:?([%a%-]*)>?([%a%-]*)(:?s?)%]%](.*)$")
+    -- "@ru": mesajın köprünün algıladığı dili ("[[TF:12L:de>en@ru]]çeviri"); eski köprü yazmaz.
+    local id, lang, game, source, flag, result =
+        text:match("%[%[TF:(%d+)L?:?([%a%-]*)>?([%a%-]*)@?([%a%-]*)(:?s?)%]%](.*)$")
     if not id then return false end
     if lang ~= "" and DB then DB.bridgeMy = lang end
     if DB then ProgramLanguages(lang, game) end
+    -- Fork: only this fork's desktop program writes "@..." (its answer to "[ping]" says "@fork"). An
+    -- original program ignores the new frame with an explicit target language, so that frame is only
+    -- used once the program is known to be the fork's (DB.bridgeFork).
+    if DB then
+        if source ~= "" then DB.bridgeFork = true elseif result == "ok" then DB.bridgeFork = false end
+    end
     BridgeUp()
-    Resolve(tonumber(id), result)
+    Resolve(tonumber(id), result, nil, TF.LanguageCode(source))
     return true
 end
 
@@ -766,6 +897,7 @@ function TF.Request(target, meta, text, callback)
         wait = LONG_WAIT + parts * FrameTime()
     else
         -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
+        -- "to:da": açıkça yazılan hedef dil (oyun dilinden farklı bir dile çeviri; yeni köprü tanır).
         local wire = target == "my" and "my:lang" or target
         local rest = "\n" .. Utf8Cut(text, 255)
         meta = Utf8Cut(meta, 90)
@@ -823,6 +955,17 @@ local STORE_LIMIT = 300
 
 local store, order = {}, {}
 
+-- "(translated from Russian)": the grey note after a translation. code nil: language not known.
+function F.FromNote(code, extra)
+    local note = TF.IsLanguage(code) and T("translated from %s"):format(TF.LanguageName(code)) or T("translated")
+    return extra and (note .. ", " .. extra) or note
+end
+
+function F.SameText(a, b)
+    local function plain(text) return (text:gsub("[%s%p]+", " "):gsub("^ ", ""):gsub(" $", ""):gsub("[A-Z]", string.lower)) end
+    return plain(a) == plain(b)
+end
+
 local function Remember(lineID, event, msg, author, channelName, foreign)
     local kind = event:sub(10)                       -- "CHAT_MSG_" sonrası
     local label = LABELS[kind] or kind
@@ -834,9 +977,11 @@ local function Remember(lineID, event, msg, author, channelName, foreign)
         author = Utf8Cut(Clean(type(author) == "string" and author or ""), 40),
         text = Utf8Cut(Clean(msg), 255),
         foreign = foreign,
+        kind = kind,
     }
     order[#order + 1] = lineID
     if #order > STORE_LIMIT then store[table.remove(order, 1)] = nil end
+    return store[lineID]
 end
 
 -- Mesaj karakterin bilmediği bir oyun dilinde mi (karşı fraksiyonun Common ya da Orcish dili gibi)?
@@ -857,7 +1002,7 @@ local function UnknownLanguage(name, id)
 end
 
 -- Blizzard bu filtreyi yalnızca mesaj içeriği eklentilere açıkken çağırır.
-local function MessageFilter(_, event, msg, author, ...)
+local function MessageFilter(chatFrame, event, msg, author, ...)
     if not (DB and DB.marker) then return false end
     if type(msg) ~= "string" or msg == "" then return false end
     local language, channelName, languageID = select(1, ...), select(2, ...), select(8, ...)
@@ -866,7 +1011,8 @@ local function MessageFilter(_, event, msg, author, ...)
     if guid ~= nil and guid == playerGUID then return false end
     if OnlyLinks(msg) then return false end           -- yalnızca bağlantı: çevrilecek metin yok
     if not store[lineID] then
-        Remember(lineID, event, msg, author, channelName, UnknownLanguage(language, languageID))
+        local m = Remember(lineID, event, msg, author, channelName, UnknownLanguage(language, languageID))
+        TF.AutoIncoming(lineID, m, chatFrame)
     end
     return false, msg .. MARKER:format(lineID, MyTag()), author, ...
 end
@@ -879,7 +1025,15 @@ local function ShowOffline(m, chatFrame)
         Print(TF.LanguageName(my) .. T(" çevrimdışı sözlükte yok; gelen mesajlar yalnızca masaüstü programıyla çevrilir."))
         return
     end
+    local guess, sure = nil, false
+    if F.Detect then guess, sure = F.Detect.Language(m.text) end
+    if guess and sure and guess ~= my and not TF.Offline.IS_LANG[guess] then
+        -- The dictionary would call a Danish line "already your language": say what is really missing.
+        Print(T("This message looks like %s. The offline dictionary does not know that language; it is translated only while the desktop program runs."):format(TF.LanguageName(guess)))
+        return
+    end
     local result, from, _, why, glosses, loose = TF.Offline.Incoming(m.text, my)
+    if why == "same" and guess and sure and guess ~= my then why = "unknown" end
     local note = T("çevrimdışı")
     if result and not TF.Offline.Whole(loose) then
         -- Yarım çeviri yanlış anlaşılır: cümle yerine tanınan sözcüklerin anlamları gösterilir.
@@ -908,6 +1062,113 @@ local function ShowResult(m, result, chatFrame, note)
     local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
     target:AddMessage("|cff5fb4d6[" .. MyTag() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
         .. (note and (" |cff999999(" .. note .. ")|r") or ""))
+end
+
+--------------------------------------------------------------------------------------------
+-- Fork: foreign-language lines are translated on their own
+--------------------------------------------------------------------------------------------
+-- A line is translated without a click when the built-in guess (Detect.lua) says it is not in your
+-- language, the main switch and "translate incoming" are on and the desktop program answered in this
+-- session. One request runs at a time. Each answer comes back through the hidden receiver box, which
+-- holds the keyboard for a moment; so nothing is asked while you type, move or wait for your own
+-- translation (the line waits up to F.AUTO_KEEP seconds, after that its [DE] link is still there).
+-- In combat the translation is shown in the desktop window instead.
+F.AUTO_KEEP, F.AUTO_MAX, F.AUTO_TICK = 30, 6, 1
+F.AUTO_KINDS = {
+    SAY = true, PARTY = true, PARTY_LEADER = true, RAID = true, RAID_LEADER = true, RAID_WARNING = true,
+    INSTANCE_CHAT = true, INSTANCE_CHAT_LEADER = true, GUILD = true, OFFICER = true, WHISPER = true,
+    BN_WHISPER = true,
+}
+F.PUBLIC_KINDS = { YELL = true, CHANNEL = true, EMOTE = true }     -- only with "also public channels"
+F.autoQueue, F.autoBusy, F.autoTimer, F.autoSame = {}, false, false, {}
+F.autoSameCount = 0
+
+function F.AutoLater()
+    if F.autoTimer then return end
+    F.autoTimer = true
+    C_Timer.After(F.AUTO_TICK, function()
+        F.autoTimer = false
+        F.PumpAuto()
+    end)
+end
+
+function F.Moving()
+    if type(GetUnitSpeed) ~= "function" then return false end
+    local ok, speed = pcall(GetUnitSpeed, "player")
+    return ok and type(speed) == "number" and speed > 0
+end
+
+function F.PumpAuto()
+    while not F.autoBusy and #F.autoQueue > 0 do
+        local entry = F.autoQueue[1]
+        local m = store[entry.line]
+        if not m or GetTime() - entry.at > F.AUTO_KEEP or not (F.Active() and DB.autoIn) then
+            table.remove(F.autoQueue, 1)
+        else
+            local known = MemoryGet("in", m.text)
+            local note = known and T("bellek")
+            if not known then
+                known = PhraseToMine(m.text)
+                note = known and T("sözlük")
+            end
+            if known then
+                table.remove(F.autoQueue, 1)
+                ShowResult(m, known, m.frame, F.FromNote(m.guess, note))
+            elseif not TF.BridgeAlive() then
+                table.remove(F.autoQueue, 1)               -- no desktop program: the link stays for a click
+            elseif InCombatLockdown and InCombatLockdown() then
+                table.remove(F.autoQueue, 1)
+                if DB.autoInCombat then SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text) end
+            elseif TF.ChatPending() or F.Moving() then
+                F.AutoLater()
+                return
+            else
+                local sent = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, _, source)
+                    F.autoBusy = false
+                    if result then
+                        if source then
+                            F.NoteLanguage(m.author, source, 2)
+                        elseif m.guess and m.sure then
+                            F.NoteLanguage(m.author, m.guess, 1)
+                        end
+                        if source == DB.offlineMy or F.SameText(result, m.text) then
+                            if F.autoSameCount > 300 then F.autoSame, F.autoSameCount = {}, 0 end
+                            if not F.autoSame[m.text] then F.autoSame[m.text] = true; F.autoSameCount = F.autoSameCount + 1 end
+                        else
+                            MemoryPut("in", m.text, result)
+                            ShowResult(m, result, m.frame, F.FromNote(source or m.guess))
+                        end
+                    end
+                    F.PumpAuto()
+                end)
+                if not sent then                         -- a text box is open: try again in a moment
+                    F.AutoLater()
+                    return
+                end
+                table.remove(F.autoQueue, 1)
+                F.autoBusy = true
+            end
+        end
+    end
+end
+
+-- Called once for each new chat line (MessageFilter). m: the remembered line.
+function TF.AutoIncoming(lineID, m, chatFrame)
+    if not (DB and m and F.Detect) or m.foreign then return end
+    local lang, sure, words = F.Detect.Language(m.text)
+    m.guess, m.sure = lang, sure
+    m.frame = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or nil
+    if lang and sure then F.NoteLanguage(m.author, lang, 1) end
+    if not (F.Active() and DB.autoIn) then return end
+    if not (F.AUTO_KINDS[m.kind] or (DB.autoInPublic and F.PUBLIC_KINDS[m.kind])) then return end
+    if lang == DB.offlineMy then return end
+    if lang == "en" and not DB.autoInEnglish then return end
+    if not lang and words < 3 then return end            -- "gz", "inv pls": nothing to translate
+    if lang and not sure and words < 2 then return end   -- a single word is too little to go by
+    if F.autoSame[m.text] then return end                  -- the program already said: this is your language
+    if #F.autoQueue >= F.AUTO_MAX then table.remove(F.autoQueue, 1) end
+    F.autoQueue[#F.autoQueue + 1] = { line = lineID, at = GetTime() }
+    F.PumpAuto()
 end
 
 -- Sohbet satırından mesaj: yazanın adı oyuncu bağlantısından, metin ondan sonraki ": " işaretinden
@@ -980,7 +1241,7 @@ local function OnLinkClicked(link, chatFrame)
         return true
     end
 
-    local sent, reason, code = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, why)
+    local sent, reason, code = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, why, source)
         if not result then
             if why == "nobridge" then        -- köprü hiç yok (bu söylendi): sözlükle çevrilir
                 ShowOffline(m, chatFrame)
@@ -990,7 +1251,8 @@ local function OnLinkClicked(link, chatFrame)
             return
         end
         MemoryPut("in", m.text, result)
-        ShowResult(m, result, chatFrame)
+        if source then F.NoteLanguage(m.author, source, 2) end
+        ShowResult(m, result, chatFrame, source and F.FromNote(source) or nil)
     end)
     if not sent then
         -- Geri dönüş kanalı şu an kullanılamıyor: çeviri masaüstü penceresinde gösterilir.
@@ -1141,16 +1403,20 @@ end
 
 -- Giden mesajı köprüye yollar ve köprünün çeviriyi sohbete yazmasını bekler. again: köprü yazarken
 -- araya Enter girip mesaj gitmezse bir kez kendiliğinden yeniden yollanır.
-local function SendAuto(text, label, body, again)
-    SendToApp(KIND_OUTGOING_AUTO, Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
+-- target: language other than the game language (the whisper recipient's): it is written in the frame.
+local function SendAuto(text, label, body, again, target)
+    local kind, head = KIND_OUTGOING_AUTO, ""
+    if target then kind, head = F.KIND_OUTGOING_TO, target .. "\n" end
+    SendToApp(kind, head .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     local deadline = GetTime() + TYPE_WAIT
     passUntil, passSource = deadline, text
+    F.passTarget = target
     passSentAt, passTouched = GetTime(), false
     -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir.
     -- İşaretli kareyi köprü, ilkini zaten aldıysa atlar.
     C_Timer.After(RETRY_AT, function()
         if passUntil ~= deadline then return end
-        SendToApp(KIND_OUTGOING_AUTO, RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
+        SendToApp(kind, head .. RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     end)
     C_Timer.After(TYPE_WAIT, function()
         if passUntil ~= deadline then return end      -- çeviri geldi ya da yeni bir mesaj yazıldı
@@ -1159,7 +1425,7 @@ local function SendAuto(text, label, body, again)
             passTouched = nil
             local free = CloseEmptyChatBox()
             if again and free then                    -- köprü bir kez daha yazar
-                SendAuto(text, label, body, false)
+                SendAuto(text, label, body, false, target)
                 return
             end
             if free then
@@ -1228,7 +1494,8 @@ local function OnPreSendText(_, box)
                 local restored = RestoreLinks(text, source)
                 if restored ~= text then box:SetText(restored) end
             end
-            if source and text ~= source then MemoryPut("out", source, text) end
+            if source and text ~= source and not F.passTarget then MemoryPut("out", source, text) end
+            F.passTarget = nil
             return
         end
     end
@@ -1236,8 +1503,25 @@ local function OnPreSendText(_, box)
     -- Çevrilsin mi? "Çevir" kapalıyken (varsayılan) Enter olduğu gibi gönderir, Shift+Enter çevirir.
     -- "Çevir" açıkken tersi: Enter çevirir, Shift+Enter olduğu gibi gönderir.
     if not TRANSLATABLE[chatType] then return end
+    if not F.Active() then return end                   -- main switch off: everything goes as typed
     local shift = (IsShiftKeyDown and IsShiftKeyDown()) and true or false
-    if (DB.auto and true or false) == shift then return end
+    -- Whisper to a player whose language is known: translated into it (or sent as typed when it is
+    -- your own language), whatever the reply button says. Shift+Enter turns it around as usual.
+    local target, translate = nil, DB.auto and true or false
+    if chatType == "WHISPER" and DB.perPlayer then
+        local theirs = TF.PlayerLanguage(box:GetAttribute("tellTarget"))
+        if theirs and theirs ~= DB.offlineMy and theirs ~= DB.offlineGame and not DB.bridgeFork then
+            -- An original desktop program cannot translate into a language other than the game language.
+            if not F.forkHint then
+                F.forkHint = true
+                Print(T("Whispers in the recipient's language need the desktop program of this fork (TranslateForever (DE)). Until then the language button decides."))
+            end
+        elseif theirs then
+            translate = theirs ~= DB.offlineMy
+            if translate and theirs ~= DB.offlineGame then target = theirs end
+        end
+    end
+    if translate == shift then return end
     if text:sub(1, 1) == "!" then                     -- "!" ile başlayan mesaj hiçbir zaman çevrilmez
         box:SetText(text:sub(2))
         return
@@ -1250,18 +1534,20 @@ local function OnPreSendText(_, box)
 
     if UseOffline() then                              -- köprü yok ya da çevrimdışı seçili: sözlükle
         if not OfflineAlways() then BridgeNotice() end
-        OfflineSend(box, text)
+        if not target then OfflineSend(box, text) end -- the dictionary only knows the game language
         return
     end
-    local known = OutgoingShortcut(text)
+    local known = not target and OutgoingShortcut(text)
     if known then                                     -- daha önce çevrildi ya da sözlük cümlesi: hemen gider
         box:SetText(known)
         return
     end
+    if target and not (DB.autosend and prefix) then return end   -- clipboard mode has no per-player language
     box:SetText("")
     passSource = text
     if DB.autosend and prefix then
-        SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true)
+        if target then label = label .. " (" .. target:upper() .. ")" end
+        SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true, target)
     else
         SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
         passUntil = GetTime() + PASTE_WAIT
@@ -1617,7 +1903,7 @@ function TF.GetSetting(key) return DB and DB[key] end
 -- etiketleri de yeni dile çevrilir. Yazılar kurulurken okunduğu için arayüz yeniden yüklenir.
 function TF.SetLanguage(language)
     DB.askLanguage = nil
-    if language ~= "tr" and language ~= "en" or language == DB.uiLanguage then
+    if not F.UI_LANGUAGES[language] or language == DB.uiLanguage then
         Fire("settings")
         return
     end
@@ -1657,8 +1943,27 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
     local cmd = (msg or ""):match("^%s*(%S*)"):gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end)
     if cmd == "lang" or cmd == "dil" or cmd == "language" then
         local language = (msg or ""):lower():match("^%s*%S+%s+(%a+)")
-        language = ({ tr = "tr", turkce = "tr", ["türkçe"] = "tr", en = "en", english = "en", ingilizce = "en" })[language]
-        if language then TF.SetLanguage(language) else Print(T("Kullanım: |cffffffff/tf lang tr|r ya da |cffffffff/tf lang en|r")) end
+        language = ({ tr = "tr", turkce = "tr", ["türkçe"] = "tr", en = "en", english = "en", ingilizce = "en",
+                      de = "de", deutsch = "de", german = "de", almanca = "de" })[language]
+        if language then TF.SetLanguage(language) else Print(T("Usage: |cffffffff/tf lang de|r, |cffffffff/tf lang en|r or |cffffffff/tf lang tr|r")) end
+        return
+    end
+    if cmd == "on" or cmd == "an" or cmd == "off" or cmd == "aus" then
+        TF.SetActive(cmd == "on" or cmd == "an")
+        Print(T("Translator") .. ": " .. OnOff(F.Active()))
+        return
+    end
+    if cmd == "to" or cmd == "nach" then               -- /tf to da: the language your messages go out in
+        local code = TF.LanguageCode((msg or ""):match("^%s*%S+%s+([%a%-]+)"))
+        if code and TF.SetWriteLanguage(code) then
+            Print(T("You now write in: ") .. TF.LanguageName(code))
+        else
+            Print(T("Usage: |cffffffff/tf to en|r  (de, en, da, ru, fr, es, pl ...)"))
+        end
+        return
+    end
+    if cmd == "incoming" or cmd == "eingehend" then
+        Toggle("autoIn", T("Translate foreign-language messages on their own"))
         return
     end
     if cmd == "hata" or cmd == "errors" then
@@ -1740,11 +2045,29 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         TranslateForeverDB = TranslateForeverDB or {}
         DB = TranslateForeverDB
         DB.stripOK = nil                                 -- önceki sürümün şerit kaydı (artık kullanılmıyor)
-        if DB.uiLanguage ~= "tr" and DB.uiLanguage ~= "en" then
-            local fresh = next(DB) == nil
-            DB.uiLanguage = fresh and "en" or "tr"       -- önceki sürümden gelenler Türkçe kalır
-            DB.askLanguage = fresh or nil                -- yeni kurulumda ilk girişte dil sorulur
+        -- Fork: German is the default. On the first start of this fork the interface becomes German and,
+        -- unless the game client itself is Turkish, a Turkish "my language" (the original's default)
+        -- becomes German too; the desktop program follows the addon's languages. Everything can still be
+        -- changed afterwards (/tf lang en, settings).
+        if not DB.forkDefaults then
+            DB.forkDefaults = 1
+            DB.uiLanguage, DB.askLanguage = "de", nil
+            local client = LocaleLanguage()
+            if not TF.IsLanguage(DB.offlineMy) or (DB.offlineMy == "tr" and client ~= "tr") then
+                DB.offlineMy = "de"
+                DB.bridgeMy = nil
+            end
+            if not TF.IsLanguage(DB.offlineGame) or DB.offlineGame == DB.offlineMy then DB.offlineGame = "en" end
+            DB.languagesSet = true
         end
+        if not F.UI_LANGUAGES[DB.uiLanguage] then DB.uiLanguage = "de" end
+        if DB.active == nil then DB.active = true end
+        if DB.autoIn == nil then DB.autoIn = true end               -- foreign lines are translated on their own
+        if DB.autoInEnglish == nil then DB.autoInEnglish = true end -- ... English ones too
+        if DB.autoInPublic == nil then DB.autoInPublic = false end  -- ... but not public channels and yells
+        if DB.autoInCombat == nil then DB.autoInCombat = false end  -- in combat: show in the desktop window
+        if DB.perPlayer == nil then DB.perPlayer = true end         -- whispers go out in the recipient's language
+        if type(DB.players) ~= "table" then DB.players = {} end
         if not DB.shiftEnterTranslates then           -- Enter olduğu gibi, Shift+Enter çevirerek gönderir
             DB.shiftEnterTranslates = true
             DB.auto = false
@@ -1756,7 +2079,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.fixFont == nil then DB.fixFont = true end
         if DB.offlineAlways == nil then DB.offlineAlways = false end
         if DB.questAuto == nil then DB.questAuto = true end   -- görevler kendiliğinden çevrilir (ayarlardan kapatılır)
-        if not TF.IsLanguage(DB.offlineMy) then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or LocaleLanguage() end
+        if not TF.IsLanguage(DB.offlineMy) then DB.offlineMy = DB.uiLanguage == "tr" and "tr" or "de" end
         if not TF.IsLanguage(DB.offlineGame) then DB.offlineGame = "en" end
         -- Diller oyunda seçildiyse program onlara uyar: etiket, görev dili ve bellek baştan seçilen dille
         -- başlar, programın ilk yanıtı beklenmez. Program eski sürümse (bridgeFollows false) onun dili kalır.
@@ -1782,6 +2105,13 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
             SendToApp(KIND_PING, "ping")
             SendLanguages()                              -- program dilleri oyundan alır (seçildiyse)
         end)
+        -- Fork: lines are only translated on their own once the desktop program has answered in this
+        -- session. Ask it once after login (it answers without translating).
+        C_Timer.After(6, Safe(function()
+            if not (F.Active() and DB.autoIn) or OfflineAlways() or TF.BridgeAlive() then return end
+            if TF.ChatPending() or F.Moving() then return end
+            TF.Request("my", "[ping]", "ping", function() end)
+        end))
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
     else
         Layout()

@@ -238,7 +238,10 @@ def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=Fa
     if not strip:
         lua.execute("function GetPhysicalScreenSize() return 1000, 1440 end")
     if language:
-        lua.execute('TranslateForeverDB = { uiLanguage = "%s", %s }' % (language, saved))
+        # forkDefaults: the fork's one-time switch to German is already done; autoIn off: the older tests
+        # were written for lines that are only translated on a click.
+        fork = "" if "forkDefaults" in saved else "forkDefaults = 1, autoIn = false, "
+        lua.execute('TranslateForeverDB = { uiLanguage = "%s", %s%s }' % (language, fork, saved))
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
         with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
@@ -583,7 +586,7 @@ def test_unanswered_request_times_out_and_app_is_not_retried_for_a_while():
     assert not g.ReceiverFocused(), "zaman aşımında klavye geri verilmeli"
     notes = lines(g.NOTES)
     assert "Masaüstü programı yanıt vermiyor" in notes[0], notes
-    assert "github.com/aktalaybilisim/TranslateForever" in notes[0], "nereden indirileceği yazmalı"
+    assert "github.com/Eifellayer/TranslateForever" in notes[0], "nereden indirileceği yazmalı"
     assert notes[1:] == ["Çevrimdışı sözlükte bu mesajın karşılığı yok."], "sözlük denendi, karşılık yok"
     assert lines(g.PRINTS) == [], "bilgi mesajları sohbete yazılmamalı"
 
@@ -1822,7 +1825,7 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
 def test_by_default_enter_sends_as_typed_and_shift_enter_translates():
     lua, g = boot(translate_all=False)
     assert g.TranslateForever.GetSetting("auto") is False
-    assert g.TranslateForeverChatBar.autoToggle.label.text == "Çevir: kapalı"
+    assert g.TranslateForeverChatBar.autoToggle.label.text == "Translator: on"   # fork: main switch
     box = g.NewEditBox("PARTY")
     box.text = "kale kapısında buluşalım"
     g.PreSend(box)                                   # Enter: olduğu gibi gider
@@ -1874,17 +1877,20 @@ def test_shift_enter_sends_untranslated():
 
 def test_chat_bar_translate_toggle():
     _, g = boot()
+    # Fork: the first chat button is the translator's main switch (the language buttons choose
+    # whether and into what your messages are translated).
     toggle = g.TranslateForeverChatBar.autoToggle
-    assert toggle.label.text == "Çevir: açık"
+    assert toggle.label.text == "Translator: on"
     toggle.scripts.OnClick(toggle, "LeftButton")
-    assert g.TranslateForever.GetSetting("auto") is False and toggle.label.text == "Çevir: kapalı"
+    assert g.TranslateForever.Active() is False and toggle.label.text == "Translator: off"
+    assert g.TranslateForever.GetSetting("auto") is True, "the chosen reply language is kept"
     box = g.NewEditBox("SAY")
     box.text = "kale kapısında buluşalım"
     g.PreSend(box)
     assert box.text == "kale kapısında buluşalım", "kapalıyken ne yazılırsa o gider"
     toggle.scripts.OnClick(toggle, "LeftButton")
     g.PreSend(box)
-    assert box.text == "" and toggle.label.text == "Çevir: açık"
+    assert box.text == "" and toggle.label.text == "Translator: on"
 
 
 def test_chat_buttons_can_be_unlocked_moved_and_reset():
@@ -1927,7 +1933,7 @@ def test_chat_buttons_snap_to_the_chat_tabs_like_a_magnet():
     lua.execute(WOW_STUBS)
     # gerçek bir sohbet sekmesi: sağ alt köşesi (400, 300), sohbet penceresi %80 ölçekte
     lua.execute("""
-        TranslateForeverDB = { uiLanguage = "tr" }
+        TranslateForeverDB = { uiLanguage = "tr", forkDefaults = 1 }
         ChatFrame1 = { isDocked = true }
         local tab = CreateFrame("Button", "ChatFrame1Tab")
         tab.cx, tab.cy, tab.w, tab.scale = 380, 300, 20, 0.8
@@ -1964,7 +1970,7 @@ TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
 
 
 def test_english_interface_has_no_untranslated_text():
-    lua, g = boot(language="en", translate_all=False)
+    lua, g = boot(language="en", translate_all=False, saved='offlineMy = "en"')
     tf = g.TranslateForever
 
     # arayüzün her parçasını kur ve her ipucunu aç
@@ -2015,14 +2021,21 @@ def test_english_interface_has_no_untranslated_text():
                         if isinstance(text, str) and TURKISH_LETTERS & set(text.replace("Türkçe", ""))})
     assert not leftovers, leftovers
     assert len([s for s in shown if isinstance(s, str) and s.strip()]) > 120, "yeterince yazı toplanmadı"
-    assert bar.autoToggle.label.text == "Translate: off" and tf.GetReplies()[1].label == "Ready"
+    assert bar.autoToggle.label.text == "Translator: on" and tf.GetReplies()[1].label == "Ready"
 
 
 def test_language_default_and_switch():
     lua, g = boot(language=None, translate_all=False)                # yeni kurulum
     tf = g.TranslateForever
-    assert tf.GetSetting("uiLanguage") == "en" and tf.GetSetting("askLanguage") is True
-    assert tf.GetReplies()[1].label == "Hello" and tf.GetReplies()[1].text == "Hello!"
+    # Fork: a new installation is German (interface and "my language") and does not ask.
+    assert tf.GetSetting("uiLanguage") == "de" and not tf.GetSetting("askLanguage")
+    assert tf.GetSetting("offlineMy") == "de" and tf.GetSetting("offlineGame") == "en"
+    assert tf.GetReplies()[1].label == "Hallo" and tf.GetReplies()[1].text == "Hello!"
+    assert tf.T("Çevir") == "Übersetzen" and tf.LanguageName("ru") == "Russisch"
+    tf.SetLanguage("en")
+    assert tf.GetSetting("uiLanguage") == "en" and g.RELOADS == 1
+    lua.execute("RELOADS = 0")
+    tf.GetReplies()[1].label = "Hello"               # (the German label is not switched back; set it for the checks below)
 
     tf.UpdateReply(2, "label", "My own label")
     tf.SetLanguage("tr")                             # dil değişir, arayüz yeniden yüklenir
@@ -2035,7 +2048,7 @@ def test_language_default_and_switch():
     slash(g, "lang en")
     assert tf.GetSetting("uiLanguage") == "en" and g.RELOADS == 2 and tf.GetReplies()[1].label == "Hello"
 
-    _, old = boot(language=None, translate_all=False)                 # (karşılaştırma için ikinci yeni kurulum)
+    _, old = boot(language="en", translate_all=False)
     assert old.TranslateForever.T("Çevir") == "Translate"
     _, turkish = boot()                              # önceki sürümden gelen kayıt: Türkçe kalır
     assert turkish.TranslateForever.GetSetting("uiLanguage") == "tr" and turkish.TranslateForever.T("Çevir") == "Çevir"
@@ -2171,9 +2184,9 @@ def test_bridge_skips_a_repeated_request_it_already_took():
     request = bridge.KIND_REQUEST
     main.App._on_frame(fake, bridge.Frame(request, 1, "5\nmy:lang\n[Say] Bob\nhello"))
     main.App._on_frame(fake, bridge.Frame(request, 2, "5\nmy:lang\n↻ [Say] Bob\nhello"))   # ilki alınmıştı
-    assert calls == [("hello", "tr", "[Say] Bob", "return", "5:tr")], calls
+    assert calls == [("hello", "tr", "[Say] Bob", "detect", "5:tr")], calls
     main.App._on_frame(fake, bridge.Frame(request, 3, "6\nmy:lang\n↻ [Say] Bob\nhi"))      # ilki kaçırılmıştı
-    assert calls[-1] == ("hi", "tr", "[Say] Bob", "return", "6:tr"), "işaret çeviriye ve pencereye gitmez"
+    assert calls[-1] == ("hi", "tr", "[Say] Bob", "detect", "6:tr"), "işaret çeviriye ve pencereye gitmez"
     main.App._on_frame(fake, bridge.Frame(request, 4, "7\nmy:lang\n↻ [ping]\nok"))         # yinelenen "[ping]"
     assert len(pings) == 1 and len(calls) == 2, "ping çevrilmeden yanıtlanır"
     for key in fake._recent_requests:                # 15 sn geçti: aynı no ve metin yeni bir istektir
@@ -3129,6 +3142,268 @@ def test_offline_quest_pack_expands_objective_amounts_and_unicode_tokens():
     _fire(g, "QUEST_PROGRESS")
     g.RunTimers()
     assert "$" not in g.QuestProgressText.text and "Human" in g.QuestProgressText.text, g.QuestProgressText.text
+
+# ---- fork: German default, recognised languages, automatic translation, reply languages -----------
+FORK = 'forkDefaults = 1, offlineMy = "de", offlineGame = "en", languagesSet = true'
+
+
+def _alive(g):
+    """The desktop program answers once, so lines may be translated on their own."""
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en]]ok")
+    drain(g)
+    g.NOTES, g.PRINTS, g.CHATLINES = g.lua_table(), g.lua_table(), g.lua_table()
+
+
+def _fork_boot(extra=""):
+    lua, g = boot(language="de", translate_all=False, saved=FORK + extra)
+    g.lua_table = lua.table
+    return lua, g
+
+
+def _shown(g):
+    return lines(g.CHATLINES) + lines(g.PRINTS)
+
+
+def test_fork_first_start_makes_a_turkish_installation_german():
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(WOW_STUBS)
+    lua.execute('TranslateForeverDB = { uiLanguage = "tr", offlineMy = "tr", offlineGame = "en", bridgeMy = "tr", marker = true }')
+    load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
+    for name in ADDON_FILES:
+        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
+            load(f.read(), "@" + name)("TranslateForever", lua.table())
+    g = lua.globals()
+    for event in ("ADDON_LOADED", "PLAYER_LOGIN"):
+        for frame in list(g.FRAMES.values()):
+            if frame.scripts.OnEvent:
+                frame.scripts.OnEvent(frame, event, "TranslateForever")
+    tf = g.TranslateForever
+    assert tf.GetSetting("uiLanguage") == "de" and tf.GetSetting("offlineMy") == "de"
+    assert tf.GetSetting("languagesSet") is True and tf.MyTag() == "DE"
+    assert tf.Active() and tf.GetSetting("autoIn") is True and tf.GetSetting("perPlayer") is True
+    tf.SetLanguage("tr")                             # Turkish can still be chosen, and it stays
+    assert tf.GetSetting("uiLanguage") == "tr"
+
+
+def test_fork_language_guess():
+    lua, g = _fork_boot()
+    guess = g.TranslateForeverDetect.Language
+    for text, want in (("Hallo, hat jemand Lust auf Kloster?", "de"), ("suche heiler für dm", "de"),
+                       ("anyone need a healer?", "en"), ("hej er der nogen der vil med", "da"),
+                       ("кто нибудь идет в мк", "ru"), ("Є хто з України?", "uk"), ("tack så mycket", "sv"),
+                       ("szukam tanka do dm", "pl"), ("necesito un sanador para hoy", "es")):
+        assert guess(text)[0] == want, (text, guess(text)[0])
+    for text in ("ty", "lol gz", "inv pls", "wts |cffa335ee|Hitem:1|h[Arcanite Bar]|h|r 20g"):
+        assert guess(text)[0] is None, text
+    assert guess("кто идет")[1] is True and guess("moin")[1] is False
+
+
+def test_fork_foreign_lines_are_translated_on_their_own():
+    lua, g = _fork_boot(", autoIn = true")
+    tf = g.TranslateForever
+    g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan", 5, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None, "nothing is asked before the desktop program answered once"
+    _alive(g)
+
+    g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan-Realm", 10, "Player-1-OTHER")
+    frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_REQUEST and frame.text == "2L\nmy:lang\n[Party] Ivan-Realm\nкто нибудь идет в мк"
+    g.ReceiverPaste("[[TF:2L:de>en@ru]]geht jemand nach mc")
+    assert any("geht jemand nach mc" in line and "(aus Russisch übersetzt)" in line for line in _shown(g)), _shown(g)
+    assert tf.PlayerLanguage("Ivan") == "ru" and tf.PlayerLanguage("Ivan-Realm") == "ru"
+    assert lines(tf.ReplyLanguages()) == ["de", "en", "ru"], "a reply button for the recognised language"
+    drain(g)
+
+    g.Filter("CHAT_MSG_PARTY", "Hallo, hat jemand Lust auf Kloster?", "Hans", 11, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None, "German lines are left alone"
+    g.Filter("CHAT_MSG_PARTY", "gz", "Hans", 12, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None, "game shorthand is left alone"
+    g.Filter("CHAT_MSG_CHANNEL", "привет всем как дела", "Olga", 13, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None, "public channels only when asked for"
+    assert tf.PlayerLanguage("Olga") == "ru", "... but the language is noted"
+
+    # the same line again comes from the memory, with the note
+    count = len(_shown(g))
+    g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan", 14, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None and len(_shown(g)) == count + 1
+    assert "aus Russisch übersetzt" in _shown(g)[-1]
+
+    # the program says the line is German after all: nothing is shown, and it is not asked again
+    g.Filter("CHAT_MSG_SAY", "na dann mal los ihr zwei", "Hans", 15, "Player-1-OTHER")
+    frame = bridge.decode(screen(g))
+    count = len(_shown(g))
+    if frame is not None:
+        g.ReceiverPaste("[[TF:%sL:de>en@de]]na dann mal los ihr zwei" % frame.text.split("L")[0])
+    assert len(_shown(g)) == count
+    drain(g)
+
+    # English lines: translated too, unless switched off
+    g.Filter("CHAT_MSG_SAY", "can you help me with this quest please", "Bob", 16, "Player-1-OTHER")
+    frame = bridge.decode(screen(g))
+    assert frame is not None and frame.text.endswith("can you help me with this quest please")
+    g.ReceiverPaste("[[TF:%sL:de>en@en]]kannst du mir bitte bei dieser quest helfen" % frame.text.split("L")[0])
+    assert "aus Englisch übersetzt" in _shown(g)[-1]
+    drain(g)
+    tf.SetSetting("autoInEnglish", False)
+    g.Filter("CHAT_MSG_SAY", "where are you going now my friend", "Bob", 17, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None
+
+    # main switch off: nothing on its own, a click still works
+    tf.SetActive(False)
+    g.Filter("CHAT_MSG_PARTY", "я уже иду к вам", "Ivan", 18, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None
+    assert lines(tf.ReplyLanguages()) and not g.TranslateForeverChatBar.languages[1].shown, "language buttons hide"
+    g.Click(18)
+    assert bridge.decode(screen(g)).text.endswith("я уже иду к вам")
+
+
+def test_fork_lines_wait_while_typing_and_go_to_the_window_in_combat():
+    lua, g = _fork_boot(", autoIn = true, autoInCombat = true")
+    _alive(g)
+    lua.execute("FOCUS = {}")                        # a text box is open
+    g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan", 10, "Player-1-OTHER")
+    assert bridge.decode(screen(g)) is None
+    lua.execute("FOCUS = nil")
+    g.RunTimers()                                    # tried again a moment later
+    assert bridge.decode(screen(g)).kind == bridge.KIND_REQUEST
+    g.ReceiverPaste("[[TF:2L:de>en@ru]]geht jemand nach mc")
+    drain(g)
+
+    lua.execute("COMBAT = true")
+    g.Filter("CHAT_MSG_PARTY", "я уже иду к вам", "Ivan", 11, "Player-1-OTHER")
+    frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_INCOMING and frame.text == "Party\nIvan\nя уже иду к вам"
+
+
+def test_fork_reply_language_buttons_and_whispers_in_the_players_language():
+    lua, g = _fork_boot()
+    tf, bar = g.TranslateForever, g.TranslateForeverChatBar
+    assert tf.WriteLanguage() == "de" and lines(tf.ReplyLanguages()) == ["de", "en"]
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN"]
+
+    tf.NoteLanguage("Søren", "da", 2)
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "DA"]
+    danish = bar.languages[3]
+    danish.scripts.OnClick(danish, "LeftButton")
+    assert tf.WriteLanguage() == "da" and tf.GetSetting("auto") is True and tf.GetSetting("offlineGame") == "da"
+    assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda" for f in _frames_until_idle(g))
+    box = g.NewEditBox("PARTY")
+    box.text = "ich bin gleich da"
+    g.PreSend(box)
+    assert box.text == ""
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_OUTGOING_AUTO, bridge.decode(screen(g)).seq,
+                                                    "Party\n/p\nich bin gleich da")
+    box.text = "jeg er der straks"                   # the program typed the translation
+    g.PreSend(box)
+    drain(g)
+
+    german = bar.languages[1]
+    german.scripts.OnClick(german, "LeftButton")
+    assert tf.WriteLanguage() == "de" and tf.GetSetting("auto") is False
+    box.text = "ich bin gleich da"
+    g.PreSend(box)
+    assert box.text == "ich bin gleich da", "your own language goes out as typed"
+
+    # whisper: the recipient's language wins over the button
+    tf.NoteLanguage("Ivan-Realm", "ru", 2)
+    whisper = g.NewEditBox("WHISPER", "Ivan")
+    whisper.text = "hallo wie gehts"
+    g.PreSend(whisper)                               # an original desktop program: the button decides (as typed)
+    assert whisper.text == "hallo wie gehts" and any("Fork" in n for n in lines(g.NOTES))
+    slash(g, "test")
+    drain(g)
+    g.ReceiverPaste("[[TF:1L:de>da@fork]]ok")        # this fork's program answered
+    assert tf.GetSetting("bridgeFork") is True
+    drain(g)
+    g.PreSend(whisper)
+    frame = bridge.decode(screen(g))
+    assert whisper.text == "" and frame.kind == bridge.KIND_OUTGOING_TO, frame
+    assert frame.text == "ru\nWhisper > Ivan (RU)\n/w Ivan\nhallo wie gehts", frame.text
+    whisper.text = "/w Ivan привет как дела"
+    whisper.text = "привет как дела"
+    g.PreSend(whisper)
+    assert whisper.text == "привет как дела"
+    drain(g)
+
+    tf.NoteLanguage("Hans", "de", 2)                 # a German player: as typed, even while "EN" is chosen
+    english = bar.languages[2]
+    english.scripts.OnClick(english, "LeftButton")
+    drain(g)
+    whisper = g.NewEditBox("WHISPER", "Hans")
+    whisper.text = "hallo wie gehts"
+    g.PreSend(whisper)
+    assert whisper.text == "hallo wie gehts"
+
+    slash(g, "to ru")
+    assert tf.WriteLanguage() == "ru"
+    slash(g, "off")
+    assert not tf.Active() and tf.WriteLanguage() == "de"
+    slash(g, "on")
+    assert tf.Active() and tf.WriteLanguage() == "ru"
+
+
+def test_fork_offline_does_not_call_a_danish_line_your_language():
+    lua, g = _fork_boot(", offlineAlways = true")
+    g.Filter("CHAT_MSG_PARTY", "hej er der nogen der vil med i deadmines", "Søren", 10, "Player-1-OTHER")
+    g.Click(10)
+    notes = lines(g.NOTES)
+    assert any("Dänisch" in n and "Windows-Programm" in n for n in notes), notes
+    assert not any("schon in deiner Sprache" in n for n in notes)
+
+
+def test_fork_program_reports_the_language_and_takes_an_explicit_target():
+    import types
+    main = _bridge_main()
+    tr = main.translator
+    assert [tr.language_code(c) for c in ("ru", "iw", "zh-CN", "zh-cn", "pt-PT", "nb", "xx", "")] == [
+        "ru", "he", "zh-CN", "zh-CN", "pt", "no", "", ""]
+
+    asked = []
+    original = tr.google_detect
+    tr.google_detect = lambda text, target, timeout=8: (asked.append((text, target)) or ("übersetzt", "ru"))
+    try:
+        t = tr.Translator({"provider": "google"})
+        assert t.translate_detect("привет", "de") == ("übersetzt", "ru")
+        tr.google_detect = lambda text, target, timeout=8: (text, "de")
+        llm = tr.Translator({"provider": "openai", "openai": {"base_url": "http://localhost:1/v1", "model": "m"}})
+        llm.translate = lambda text, target: 1 / 0     # must not be asked: the line is German already
+        assert llm.translate_detect("hallo zusammen", "de") == ("hallo zusammen", "de")
+    finally:
+        tr.google_detect = original
+
+    calls = []
+    fake = types.SimpleNamespace(config={"my_language": "de", "game_language": "en"}, _parts={}, _recent_requests={},
+                                 _last_auto=None, _translate=lambda *args, **kw: calls.append((args, kw)))
+    fake._on_frame = main.App._on_frame.__get__(fake)
+    fake._on_frame(bridge.Frame(bridge.KIND_OUTGOING_TO, 1, "ru\nWhisper > Ivan (RU)\n/w Ivan\nhallo"))
+    fake._on_frame(bridge.Frame(bridge.KIND_OUTGOING_TO, 2, "ru\n" + main.RETRY_MARK + "Whisper > Ivan (RU)\n/w Ivan\nhallo"))
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 3, "7L\nto:da\n[x]\nhallo"))
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 4, "8L\nmy:lang\n[x]\nhej"))
+    assert len(calls) == 3, "the repeated frame is skipped"
+    assert calls[0][0][:2] == ("hallo", "ru") and calls[0][0][3] == "auto" and calls[0][1] == {"prefix": "/w Ivan", "outgoing": True}
+    assert calls[1][0] == ("hallo", "da", "[x]", "return", "7L:de>en") and calls[1][1] == {"outgoing": True}
+    assert calls[2][0] == ("hej", "de", "[x]", "detect", "8L:de>en")
+    assert main.with_source("8L:de>en", "da") == "8L:de>en@da" and main.with_source("8L:de>en:s", "da") == "8L:de>en@da:s"
+    assert main.with_source("8", "da") == "8" and main.with_source("8::s", "da") == "8::s"
+    assert main.with_source("8:de", "da") == "8:de@da" and main.with_source("8L:de>en", "") == "8L:de>en"
+    answers = []
+    fake._submit = lambda work: work()
+    fake._return_to_game = lambda request_id, answer, started: answers.append((request_id, answer))
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 5, "9L\nmy:lang\n[ping]\nping"))
+    assert answers == [("9L:de>en@fork", "ok")], answers
+
+
+def test_fork_german_interface_covers_every_english_text():
+    lua, g = _fork_boot()
+    missing = lua.eval("""(function()
+        local list = {}
+        for key in pairs(TranslateForeverLocale.en) do
+            if TranslateForeverLocale.de[key] == nil then list[#list + 1] = key end
+        end
+        return #list
+    end)()""")
+    assert missing == 0
 
 
 if __name__ == "__main__":

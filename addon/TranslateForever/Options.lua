@@ -371,6 +371,29 @@ local function BuildChat(page)
     Note(page, T("Masaüstü programı (TranslateForever.exe) sohbeti ve paketlerde olmayan görevleri çevirir. Penceresi oyunun sol üst köşesini örtmemeli."), -330)
 end
 
+-- Fork: what is translated on its own
+local function BuildAuto(page)
+    Section(page, T("Translator"), 0)
+    Checks(page, {
+        { "active", T("Translator on (main switch, also the first chat button)"), T("Off: nothing is translated on its own and nothing runs in the background; your messages go out as typed. A click on a [DE] link still translates that line.") },
+    }, -26, 1)
+
+    Section(page, T("Incoming messages"), -66, T("read everything in your language"))
+    Checks(page, {
+        { "autoIn", T("Translate foreign-language messages on their own"), T("Say, party, raid, instance, guild and whispers: a line that is not in your language is followed by its translation and the language it came from. Needs the desktop program.") },
+        { "autoInEnglish", T("... English ones too"), T("Off: English lines are left alone (click their [DE] link when you want one translated).") },
+        { "autoInPublic", T("... also public channels, yells and emotes"), T("Trade, General, LookingForGroup and yells. These can be busy: every translation takes about a second and one runs at a time.") },
+        { "autoInCombat", T("In combat: show in the desktop window"), T("During combat the game does not let the translation be written into the chat. On: it is shown in the desktop window instead. Off: the line keeps its [DE] link for later.") },
+    }, -92, 1)
+    Note(page, T("While a translation is fetched the game's keyboard is held for a moment (about a second). Nothing is fetched while you type or move; such lines wait up to 30 seconds and otherwise keep their link."), -208)
+
+    Section(page, T("Your replies"), -262, T("language buttons next to the chat"))
+    Checks(page, {
+        { "perPlayer", T("Whispers go out in the recipient's language"), T("The addon remembers the language each player last wrote in. A whisper to that player is translated into it, whatever language button is chosen. Shift+Enter sends as typed.") },
+    }, -288, 1)
+    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /tf to ru, /tf on, /tf off."), -320)
+end
+
 local function BuildQuests(page)
     Section(page, T("Görev çevirisi"), 0)
     Checks(page, {
@@ -453,7 +476,10 @@ local function Build()
     ui.Label(panel, TF.VERSION, 13, GREY):SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
     -- Arayüz dili: seçili olan pasif görünür; değişince arayüz yeniden yüklenir.
-    ui.Label(panel, T("Arayüz dili:"), 13, GREY):SetPoint("TOPLEFT", LEFT + 300, -19)
+    ui.Label(panel, T("Arayüz dili:"), 13, GREY):SetPoint("TOPLEFT", LEFT + 215, -19)
+    local german = ui.Button(panel, "Deutsch", 84, function() TF.SetLanguage("de") end)
+    german:SetPoint("TOPLEFT", LEFT + 332, -12)
+    german:SetOn(TF.GetSetting("uiLanguage") ~= "de")
     local turkish = ui.Button(panel, "Türkçe", 84, function() TF.SetLanguage("tr") end)
     turkish:SetPoint("TOPLEFT", LEFT + 420, -12)
     turkish:SetOn(TF.GetSetting("uiLanguage") ~= "tr")
@@ -465,6 +491,8 @@ local function Build()
     Tab("chat", T("Sohbet"), LEFT)
     Tab("quests", T("Görevler"), LEFT + 156)
     Tab("replies", T("Hazır mesajlar"), LEFT + 312)
+    Tab("auto", T("Automatic"), LEFT + 468)
+    BuildAuto(Page("auto"))
     BuildChat(Page("chat"))
     BuildQuests(Page("quests"))
     BuildReplies(Page("replies"))

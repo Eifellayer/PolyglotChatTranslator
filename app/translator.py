@@ -145,6 +145,24 @@ def google_detect(text: str, target: str, timeout: float = TIMEOUT) -> tuple[str
     return translated, source
 
 
+# Google'ın dil kodları -> bu programın kodları (LANGUAGES). Bilinmeyen kod boş döner.
+_SOURCE_ALIASES = {"iw": "he", "zh": "zh-CN", "zh-cn": "zh-CN", "zh-tw": "zh-TW", "nb": "no", "nn": "no",
+                   "sh": "sr", "bs": "hr", "jw": "id", "fil": "", "tl": ""}
+
+
+def language_code(code: str) -> str:
+    """Algılanan dilin bu programdaki kodu ("pt-PT" -> "pt"); listede yoksa boş."""
+    code = (code or "").strip()
+    low = code.lower()
+    if low in _SOURCE_ALIASES:
+        return _SOURCE_ALIASES[low]
+    for known in LANGUAGE_NAMES:
+        if known.lower() == low:
+            return known
+    base = low.split("-")[0]
+    return base if base in LANGUAGE_NAMES else ""
+
+
 def google(text: str, target: str, timeout: float = TIMEOUT) -> str:
     return google_detect(text, target, timeout)[0]
 
@@ -217,6 +235,30 @@ class Translator:
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result
+        return self._cache[key]
+
+    def translate_detect(self, text: str, target: str) -> tuple[str, str]:
+        """Gelen mesaj: çeviri ve mesajın algılanan dili (bilinmiyorsa boş). Dil Google'dan öğrenilir
+        (anahtar gerekmez, tek kısa istek). Mesaj zaten hedef dildeyse yapay zekâ servisine hiç
+        sorulmaz: metin olduğu gibi döner."""
+        key = ("detect:" + target, text)
+        if key not in self._cache:
+            guess, source = "", ""
+            try:
+                guess, source = google_detect(text, target)
+                source = language_code(source)
+            except TranslationError:
+                if not self.uses_llm():
+                    raise
+            if source and same_language(source, target):
+                result = text
+            elif self.uses_llm():
+                result = self.translate(text, target)
+            else:
+                result = guess or text
+            if len(self._cache) > 500:
+                self._cache.clear()
+            self._cache[key] = (result, source)
         return self._cache[key]
 
     def translate_quest(self, text: str, target: str) -> str:

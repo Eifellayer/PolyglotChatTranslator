@@ -11,7 +11,7 @@ import sys
 import urllib.request
 from ctypes import wintypes
 
-REPO = "aktalaybilisim/TranslateForever"
+REPO = "Eifellayer/TranslateForever"              # fork: yeni sürümler çatalın kendi sayfasından
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
 TIMEOUT = 10

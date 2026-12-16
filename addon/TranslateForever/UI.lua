@@ -1543,12 +1543,77 @@ end
 
 -- Simgeleri yan yana dizer; kilit en sağdadır. Simgeler sekme yazısının hizasında durur.
 local BAR_GAP, BAR_BASE = 4, 4
+local LANG_W = 28
+
+-- Fork: a reply language button. Gold with a line under it = the language you write in right now.
+local function LanguageButton(index)
+    local button = chatBar.languages[index]
+    if button then return button end
+    button = CreateFrame("Button", nil, chatBar)
+    button:SetSize(LANG_W, BAR_ICON)
+    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    button.label = Label(button, "", FONT_SMALL, GREY, "OUTLINE")
+    button.label:SetPoint("CENTER", 0, 0)
+    button.mark = button:CreateTexture(nil, "OVERLAY")
+    button.mark:SetColorTexture(1, 0.82, 0, 0.9)
+    button.mark:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 3, 1)
+    button.mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, -1)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
+    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button:SetScript("OnClick", TF.Safe(function(self)
+        if not self.code then return end
+        TF.SetWriteLanguage(self.code)
+        if self.code == TF.GetSetting("offlineMy") then
+            TF.Print(T("You write in %s: messages go out as typed."):format(TF.LanguageName(self.code)))
+        else
+            TF.Print(T("You write in %s: Enter translates and sends, Shift+Enter sends as typed."):format(TF.LanguageName(self.code)))
+        end
+    end))
+    button:HookScript("OnEnter", function() ShowLock(true) end)
+    button:HookScript("OnLeave", function() ShowLock(false) end)
+    AddTip(button, function(self)
+        local name = TF.LanguageName(self.code)
+        if self.code == TF.GetSetting("offlineMy") then
+            return { name, T("Click: send what you type as it is (your own language).") }
+        end
+        return { name, T("Click: from now on your messages are translated into this language."),
+                 T("Buttons appear for the languages seen in the chat.") }
+    end)
+    chatBar.languages[index] = button
+    return button
+end
+
+local function RefreshLanguageButtons()
+    local codes = (TF.Active() and TF.ReplyLanguages) and TF.ReplyLanguages() or {}
+    local write = TF.WriteLanguage and TF.WriteLanguage()
+    for i, code in ipairs(codes) do
+        local button = LanguageButton(i)
+        button.code = code
+        button.label:SetText((code:match("^%a+") or code):upper())
+        local on = code == write
+        local color = on and GOLD or GREY
+        button.label:SetTextColor(color[1], color[2], color[3])
+        button.mark:SetShown(on)
+        button:Show()
+    end
+    for i = #codes + 1, #chatBar.languages do chatBar.languages[i]:Hide() end
+end
 local function FitTabs()
     local x = 4
     for _, tab in ipairs(chatBar.tabs) do
         tab:ClearAllPoints()
         tab:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
         x = x + BAR_ICON + BAR_GAP
+    end
+    -- Fork: reply language buttons ("DE", "EN", "RU"...) after the icons
+    for _, button in ipairs(chatBar.languages) do
+        if button:IsShown() then
+            button:ClearAllPoints()
+            button:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
+            x = x + LANG_W + 2
+        end
     end
     chatBar.lock:ClearAllPoints()
     chatBar.lock:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE + 2)
@@ -1591,6 +1656,7 @@ local function BuildChatBar()
     chatBar:SetMovable(true)
     chatBar:SetClampedToScreen(true)
     chatBar.selected, chatBar.moving, chatBar.tabs = false, false, {}
+    chatBar.languages = {}                           -- fork: reply language buttons
 
     -- Kilit: tıklayınca kilitler/açar. Kilit açıkken düğmeler sürüklenerek taşınır.
     local lock = CreateFrame("Button", nil, chatBar)
@@ -1629,15 +1695,17 @@ local function BuildChatBar()
             TF.ToggleWindow()
             return
         end
-        local on = not TF.GetSetting("auto")
-        TF.SetSetting("auto", on)
-        TF.Print(on and T("Çevir |cff66dd66açık|r: Enter çevirip gönderir, Shift+Enter olduğu gibi gönderir.")
-            or T("Çevir |cffdd6666kapalı|r: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."))
+        -- Fork: this button is the translator's main switch; the language buttons choose the reply language.
+        local on = not TF.Active()
+        TF.SetActive(on)
+        TF.Print(on and T("Translator |cff66dd66on|r: foreign messages are translated, the language buttons choose your reply language.")
+            or T("Translator |cffdd6666off|r: nothing is translated on its own, your messages go out as typed."))
     end))
     AddTip(chatBar.autoToggle, function(self)
         return {
-            self.label:GetText(), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."),
-            T("Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir."), T("Sağ tık: TranslateForever penceresi"),
+            self.label:GetText(), T("On: foreign messages are translated on their own; the language buttons choose what you write in."),
+            T("Off: nothing runs in the background. A click on a [DE] link still translates that line."),
+            T("Sağ tık: TranslateForever penceresi"),
         }
     end)
 
@@ -1669,9 +1737,10 @@ end
 local function RefreshChatBar()
     if TF.GetSetting("chatBar") then
         if not chatBar then BuildChatBar() end
-        local on = TF.GetSetting("auto") and true or false
-        chatBar.autoToggle.label:SetText(on and T("Çevir: açık") or T("Çevir: kapalı"))
+        local on = TF.Active()
+        chatBar.autoToggle.label:SetText(on and T("Translator: on") or T("Translator: off"))
         TabLook(chatBar.autoToggle, on)
+        RefreshLanguageButtons()
         local locked = TF.GetSetting("chatBarLocked") and true or false
         chatBar.lock.icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
         ShowLock(false)

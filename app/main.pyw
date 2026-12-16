@@ -56,7 +56,7 @@ MUTEX_NAME = "TranslateForeverBridgeSingleInstance"
 # Kurulum programı bu olayı işaretleyince köprü ayarlarını kaydedip kapanır (güncelleme ve kaldırma).
 QUIT_EVENT_NAME = "TranslateForeverBridgeQuit"
 DEFAULT_CONFIG = {
-    "my_language": "tr",
+    "my_language": "de",                             # fork: Almanca (özgün programda "tr")
     "game_language": "en",
     "ui_language": "",                               # "tr" / "en"; boşsa Windows'un diline göre
     "provider": "google",
@@ -88,6 +88,8 @@ AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazma
 # Eklenti geri dönüşü 6,5 sn bekler ve karesini 2,5 sn'de bir kez yineler (1.6.10 ve öncesi 4 sn, yinelemez):
 # çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
+FORK_MARK = "fork"                                   # "[ping]" yanıtında dil yerine: program bu çatalın sürümü
+TO_TARGET = "to:"                                    # fork: "to:da" = bu dile çevir (oyun dilinden bağımsız)
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
 PART_KEEP_SECONDS = 30                               # tamamlanmayan parçalı istek bu kadar sonra unutulur
@@ -177,6 +179,18 @@ def setup_trace() -> None:
     trace.addHandler(handler)
     trace.setLevel(logging.INFO)
     trace.propagate = False
+
+
+def with_source(request_id: str, source: str) -> str:
+    """Fork: mesajın algılanan dilini yanıtın başlığına ekler: "12L:de>en" -> "12L:de>en@ru" (":s" sonda
+    kalır). Dil yazılmayan başlığa (eski eklenti) dokunulmaz."""
+    if not source:
+        return request_id
+    strip = request_id.endswith(":s")
+    base = request_id[:-2] if strip else request_id
+    if ":" not in base or not base.split(":", 1)[1]:
+        return request_id
+    return base + "@" + source + (":s" if strip else "")
 
 
 def quest_line(text: str) -> str:
@@ -1045,6 +1059,19 @@ class App:
                     return
             self._last_auto = (key, now)
             self._translate(text, game, f"[{label}] " + tr("sen"), "auto", prefix=prefix)
+        elif frame.kind == bridge.KIND_OUTGOING_TO:
+            # Fork: hedef dil karede yazar (fısıltıda oyuncunun dili). Gerisi KIND_OUTGOING_AUTO gibidir.
+            to, label, prefix, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
+            to = translator.language_code(to) or game
+            now, key = time.monotonic(), to + "\n" + prefix + "\n" + text
+            if label.startswith(RETRY_MARK):
+                label = label[len(RETRY_MARK):]
+                last = self._last_auto
+                if last and last[0] == key and now - last[1] < RETRY_KEEP_SECONDS:
+                    trace.info("yinelenen kare atlandı (mesaj zaten alınmıştı)")
+                    return
+            self._last_auto = (key, now)
+            self._translate(text, to, f"[{label}] " + tr("sen"), "auto", prefix=prefix, outgoing=True)
         elif frame.kind == bridge.KIND_TYPE:
             self._type_ready_line(frame.text.strip())
         elif frame.kind == bridge.KIND_LANGS:
@@ -1077,10 +1104,19 @@ class App:
                 self._translate(text, my, meta, "quest", request_id)
                 return
             if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
+                request_id = with_source(request_id, FORK_MARK)   # fork: bu programın yeni kareleri tanıdığını bildirir
                 started = time.monotonic()
                 self._submit(lambda: self._return_to_game(request_id, "ok", started))
                 return
-            self._translate(text, game if target == "game" else my, meta, "return", request_id)
+            if target.startswith(TO_TARGET):             # fork: açıkça yazılan hedef dil ("to:da")
+                to = translator.language_code(target[len(TO_TARGET):]) or game
+                self._translate(text, to, meta, "return", request_id, outgoing=True)
+                return
+            # Fork: kendi dilime çevrilen mesajın algılanan dili de yanıta yazılır ("@ru")
+            if target == "game":
+                self._translate(text, game, meta, "return", request_id)
+            else:
+                self._translate(text, my, meta, "detect", request_id)
 
     def _apply_game_languages(self, text: str):
         """Eklentide seçilen diller ("benim dilim\noyun dili"). Diller oyundan seçilir: ayar buna göre
@@ -1123,21 +1159,28 @@ class App:
         del self._parts[request_id]
         return "".join(entry["pieces"][i] for i in range(1, total + 1))
 
-    def _translate(self, text: str, target: str, meta: str, mode: str, request_id: str = "", prefix: str = ""):
+    def _translate(self, text: str, target: str, meta: str, mode: str, request_id: str = "", prefix: str = "",
+                   outgoing: bool | None = None):
         """mode: incoming (yalnızca burada göster) · clipboard (panoya koy) · auto (sohbet kutusuna
         yapıştırıp gönder) · manual (bu pencereden yazıldı) · return (çeviriyi eklentiye geri yaz) ·
+        detect (return gibi; mesajın algılanan dili de yanıta yazılır: "@ru") ·
         quest (görev metni: paragraflar korunur, eklentiye geri yazılır)."""
         text = text.strip()
         if not text:
             return
         started = time.monotonic()
-        outgoing = target == self.config["game_language"]
+        if outgoing is None:
+            outgoing = target == self.config["game_language"]
 
         def work():
+            nonlocal request_id
             result = error = delivery = None
             try:
                 if mode == "quest":
                     result = self.translator.translate_quest(text, target)
+                elif mode == "detect":
+                    result, source = self.translator.translate_detect(text, target)
+                    request_id = with_source(request_id, source)
                 else:
                     result = self.translator.translate(text, target)
             except TranslationError as exc:
@@ -1153,7 +1196,7 @@ class App:
                 trace.info("yapay zekâ servisi hatası, Google'a dönüldü: %s", reason)
                 self.events.put(("done", lambda: self._write(
                     [(tr("Yapay zekâ servisi yanıt vermedi, Google kullanıldı: ") + reason, "error")])))
-            if mode == "return":
+            if mode in ("return", "detect"):
                 answer = result if result else tr("(çeviri yapılamadı: {})").format(error[:120])
                 delivery = self._return_to_game(request_id, answer, started)
             elif mode == "quest":

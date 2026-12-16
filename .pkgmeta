@@ -17,5 +17,8 @@ ignore:
   - media
   - "addon/TranslateForever_Quests_*"
   - README.md
+  - README.original.md
+  - CHANGELOG.md
+  - CLAUDE.md
   - Baslat.bat
   - Derle.bat

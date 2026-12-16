@@ -27,7 +27,8 @@ STRIP_WIDTH, STRIP_HEIGHT = STRIP_ROW_CELLS * STRIP_CELL + 2, STRIP_ROWS * STRIP
 KIND_INCOMING, KIND_OUTGOING, KIND_PING, KIND_OUTGOING_AUTO, KIND_REQUEST, KIND_APP_TOGGLE, KIND_TYPE = range(1, 8)
 KIND_PART = 8            # "no\nsıra\ntoplam\nparça": tek kareye sığmayan isteğin parçası (görev çevirisi)
 KIND_LANGS = 9           # "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna göre düzeltir
-KINDS = tuple(range(1, 10))   # eski köprü 9'u tanımaz: kareyi okumadan atlar
+KIND_OUTGOING_TO = 10    # "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, hedef dil karede yazar (fork)
+KINDS = tuple(range(1, 11))   # eski köprü 9 ve 10'u tanımaz: kareyi okumadan atlar
 
 POLL_SECONDS = 0.04
 MISSES_TO_RESET = 3

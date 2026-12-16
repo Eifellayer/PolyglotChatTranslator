@@ -7,7 +7,7 @@
 #      Program Files'a ya da kullanıcının klasörüne kurar, Başlat menüsüne ve Uygulamalar listesine kaldırma ekler.
 #   3. Eklenti zip'ini (TranslateForever-addon-<sürüm>.zip) ve her görev paketinin zip'ini (TranslateForever-quests-<dil>-<sürüm>.zip) oluşturur ve dosyaların SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
 #   4. Derleme kanıtı (build provenance attestation) ekler: "bu dosya şu commit'ten, bu iş akışıyla
-#      derlendi". Doğrulamak için: gh attestation verify TranslateForever-windows-<sürüm>.zip -R aktalaybilisim/TranslateForever
+#      derlendi". Doğrulamak için: gh attestation verify TranslateForever-windows-<sürüm>.zip -R Eifellayer/TranslateForever
 #   5. Dosyaları sürüme yükler (README'deki indirme bağlantıları bunları verir).
 #   6. VT_API_KEY gizli değeri varsa zip'i ve kurulumu VirusTotal'da taratır ve sonuç bağlantısını sürüm
 #      notunun sonuna ekler. Gizli değer yoksa bu adım atlanır.
