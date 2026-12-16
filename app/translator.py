@@ -107,6 +107,24 @@ def everyday_prompt(mine: str, other: str) -> str:
     return EVERYDAY_PROMPT.format(mine=LANGUAGE_NAMES.get(mine, mine), other=LANGUAGE_NAMES.get(other, other))
 
 
+# Fork, nur lokal: Das Modell nennt in der ersten Zeile die Sprache der Nachricht, darunter die Übersetzung.
+# So braucht die Spracherkennung keine Anfrage ins Internet.
+DETECT_SUFFIX = (
+    " Start your reply with one line that contains only the ISO 639-1 code of the language the message "
+    "is written in (for example en, de, da, ru), then the translation on the following lines."
+)
+
+
+def split_detected(reply: str) -> tuple[str, str]:
+    """Antwort des Modells auf DETECT_SUFFIX -> (Übersetzung, Sprachcode). Hält sich das Modell nicht an
+    die Form, gilt die ganze Antwort als Übersetzung und die Sprache als unbekannt."""
+    first, _, rest = (reply or "").strip().partition("\n")
+    code = first.strip().strip(".:`*[]()").lower()
+    if rest.strip() and 2 <= len(code) <= 5 and code.replace("-", "").isalpha():
+        return rest.strip(), language_code(code)
+    return (reply or "").strip(), ""
+
+
 def same_language(a: str, b: str) -> bool:
     """'tr' ile 'tr', 'zh-CN' ile 'zh-CN' aynı; 'zh-CN' ile 'zh-TW' aynı sayılmaz, 'pt' ile 'pt-PT' sayılır."""
     a, b = (a or "").lower(), (b or "").lower()
@@ -212,6 +230,18 @@ class Translator:
     def uses_llm(self) -> bool:
         return self.config.get("provider") == "openai" and llm_ready(self.config.get("openai") or {})
 
+    def offline(self) -> bool:
+        """Fork: „Nur lokal“ ist gewählt und ein Modell eingerichtet. Dann geht keine Anfrage ins Internet:
+        kein Google als Ersatz und keine Spracherkennung über Google."""
+        return bool(self.config.get("offline")) and self.uses_llm()
+
+    def _google(self, text: str, target: str, timeout: float = TIMEOUT) -> str:
+        """Google als Ersatz; im Modus „Nur lokal“ stattdessen der Fehler des lokalen Modells."""
+        if self.offline():
+            reason, self.last_fallback = self.last_fallback, ""
+            raise TranslationError(reason or tr("Boş çeviri döndü"))
+        return google(text, target, timeout)
+
     def clear_cache(self) -> None:
         self._cache.clear()
 
@@ -224,10 +254,10 @@ class Translator:
                                                self.config.get("style") or DEFAULT_STYLE)
                 except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
                     self.last_fallback = str(exc)
-                    result = google(text, target)
+                    result = self._google(text, target)
                 if not result:                           # yapay zekâ anlamsız sözcüğe boş yanıt verebilir
                     self.last_fallback = tr("Boş çeviri döndü")
-                    result = google(text, target)
+                    result = self._google(text, target)
             else:
                 result = google(text, target)
             if not result:                               # çevrilecek bir şey yok: mesaj yazıldığı gibi gider
@@ -244,6 +274,17 @@ class Translator:
         key = ("detect:" + target, text)
         if key not in self._cache:
             guess, source = "", ""
+            if self.offline():
+                reply = openai_compatible(
+                    text, target, self.config.get("openai") or {},
+                    prompt=system_prompt(target, self.config.get("style") or DEFAULT_STYLE) + DETECT_SUFFIX)
+                result, source = split_detected(reply)
+                if not result or (source and same_language(source, target)):
+                    result = text
+                if len(self._cache) > 500:
+                    self._cache.clear()
+                self._cache[key] = (result, source)
+                return self._cache[key]
             try:
                 guess, source = google_detect(text, target)
                 source = language_code(source)
@@ -275,7 +316,7 @@ class Translator:
                 if not result and not self.last_fallback:
                     self.last_fallback = tr("Boş çeviri döndü")
             if not result:
-                result = google(text, target, QUEST_TIMEOUT)
+                result = self._google(text, target, QUEST_TIMEOUT)
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result or text
@@ -295,6 +336,9 @@ class Translator:
                     self.last_fallback = str(exc)
                 if not result and not self.last_fallback:
                     self.last_fallback = tr("Boş çeviri döndü")
+            if not result and self.offline():
+                reason, self.last_fallback = self.last_fallback, ""
+                raise TranslationError(reason or tr("Boş çeviri döndü"))
             if not result:
                 result, source = google_detect(text, mine)
                 if same_language(source, mine) or result.strip().lower() == text.strip().lower():

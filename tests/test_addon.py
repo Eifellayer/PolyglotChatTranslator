@@ -3431,6 +3431,52 @@ def test_fork_desktop_program_speaks_german():
     assert main.apply_fork_defaults(config, "en") and config["ui_language"] == "en"
 
 
+
+def test_fork_local_only_never_asks_google():
+    main = _bridge_main()
+    tm = main.translator
+    assert tm.split_detected("ru\nHallo zusammen") == ("Hallo zusammen", "ru")
+    assert tm.split_detected("`DA`\nwie gehts") == ("wie gehts", "da")
+    assert tm.split_detected("Hallo zusammen") == ("Hallo zusammen", "")
+    assert tm.split_detected("Hallo\nzusammen") == ("Hallo\nzusammen", "") or tm.split_detected("Hallo\nzusammen")[1] == ""
+    local = {"base_url": "http://localhost:11434/v1", "model": "m", "api_key": "", "extra": {}}
+    t = tm.Translator({"provider": "openai", "openai": local, "offline": True})
+    assert t.offline()
+    assert not tm.Translator({"provider": "google", "offline": True}).offline()
+    asked, replies = [], []
+    real_llm, real_google, real_detect = tm.openai_compatible, tm.google, tm.google_detect
+
+    def no_google(*_a, **_k):
+        raise AssertionError("Google darf im Modus Nur lokal nicht gefragt werden")
+
+    def llm(text, target, settings, style=None, prompt="", timeout=None):
+        asked.append(prompt)
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    tm.openai_compatible, tm.google, tm.google_detect = llm, no_google, no_google
+    try:
+        replies[:] = ["ru\nHallo zusammen"]
+        assert t.translate_detect("привет всем", "de") == ("Hallo zusammen", "ru")
+        assert tm.DETECT_SUFFIX in asked[-1]
+        replies[:] = ["de\nHallo zusammen"]
+        assert t.translate_detect("Hallo zusammen", "de") == ("Hallo zusammen", "de")
+        replies[:] = [tm.TranslationError("aus")]
+        try:
+            t.translate("hello there", "de")
+            raise AssertionError("Fehler des lokalen Modells muss sichtbar werden")
+        except tm.TranslationError as exc:
+            assert str(exc) == "aus"
+        replies[:] = [tm.TranslationError("aus")]
+        try:
+            t.translate_either("guten tag", "de", "en")
+            raise AssertionError("kein Google bei Übersetzen überall")
+        except tm.TranslationError:
+            pass
+    finally:
+        tm.openai_compatible, tm.google, tm.google_detect = real_llm, real_google, real_detect
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

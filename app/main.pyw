@@ -59,6 +59,7 @@ DEFAULT_CONFIG = {
     "my_language": "de",                             # fork: Almanca (özgün programda "tr")
     "game_language": "en",
     "ui_language": "",                               # "de" / "en" / "tr"; boşsa Windows'un diline göre
+    "offline": False,                                # fork: nur lokal übersetzen, nichts ins Internet
     "provider": "google",
     "service": "google",
     "openai": {"base_url": "", "model": "", "api_key": "", "extra": {}},
@@ -77,7 +78,7 @@ DEFAULT_CONFIG = {
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
-                 "window_auto_send", "style", "hotkey", "update_check")
+                 "window_auto_send", "style", "hotkey", "update_check", "offline")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -883,6 +884,8 @@ class App:
         pair = f"{self.config['my_language']} ↔ {self.config['game_language']}"
         if self.translator.uses_llm():
             model = self.config["openai"].get("model")
+            if self.translator.offline():
+                return tr("Translation ({}): local model ({}), no internet.").format(pair, model), "note"
             return tr("Çeviri ({}): yapay zekâ ({}); yanıt vermezse Google.").format(pair, model), "note"
         if self.config.get("provider") == "openai":
             return tr("Çeviri ({}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.").format(pair), "note"

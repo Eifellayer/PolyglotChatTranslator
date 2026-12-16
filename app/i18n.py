@@ -293,6 +293,11 @@ DE = {
     "Oyun dışında da çevirir: herhangi bir programda metni seçip {} tuşlarına basın.":
         "Übersetzt auch außerhalb des Spiels: in einem beliebigen Programm Text markieren und {} drücken.",
 }
+# Texte, die dieser Fork ergänzt hat: Quelltext ist Englisch (wird auch bei Türkisch so gezeigt).
+DE.update({
+    "Translate locally only (no internet, no Google fallback)": "Nur lokal übersetzen (kein Internet, kein Ersatz durch Google)",
+    "Translation ({}): local model ({}), no internet.": "Übersetzung ({}): lokales Modell ({}), ohne Internet.",
+})
 LANGUAGE_NAMES_DE = {
     "tr": "Türkisch", "en": "Englisch", "de": "Deutsch", "fr": "Französisch", "es": "Spanisch", "pt": "Portugiesisch",
     "it": "Italienisch", "ru": "Russisch", "pl": "Polnisch", "nl": "Niederländisch", "sv": "Schwedisch",

@@ -77,6 +77,7 @@ def open_settings(app) -> None:
     base_url = tk.StringVar(value=saved.get("base_url") or "")
     api_key = tk.StringVar(value=saved.get("api_key") or "")
     show_key = tk.BooleanVar(value=False)
+    offline = tk.BooleanVar(value=bool(config.get("offline")))
     sample = tk.StringVar(value=SAMPLES.get(config.get("my_language"), SAMPLES["en"]))
     result = tk.StringVar(value="")
     hotkeys = [(code, tr(text)) for code, text in hotkey.CHOICES]
@@ -131,7 +132,10 @@ def open_settings(app) -> None:
     key_link = ttk.Label(body, text="", style="TF.Link.TLabel", cursor="hand2")
     key_link.grid(row=13, column=1, sticky="w")
     hint = ttk.Label(body, text="", wraplength=470, style="TF.Hint.TLabel")
-    hint.grid(row=14, column=0, columnspan=2, sticky="w", pady=(6, 0))
+    # Fork: „Nur lokal“ gilt für ein Modell auf dem eigenen Rechner; bei Google ist das Feld gesperrt.
+    offline_box = ttk.Checkbutton(body, text=tr("Translate locally only (no internet, no Google fallback)"), variable=offline, style="TF.TCheckbutton")
+    offline_box.grid(row=14, column=0, columnspan=2, sticky="w", pady=(6, 0))
+    hint.grid(row=15, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
     def chosen() -> dict:
         return service_of[service.get()]
@@ -146,6 +150,7 @@ def open_settings(app) -> None:
         for entry in (model_entry, url_entry, key_entry):
             entry.configure(state="disabled" if is_google else "normal")
         style_box.configure(state="disabled" if is_google else "readonly")
+        offline_box.configure(state="disabled" if is_google else "normal")
         key_link.configure(text=tr("Anahtar al: ") + preset["key_url"] if preset["key_url"] else "")
         if is_google:
             hint.configure(text=tr("Google Translate anahtar istemez. Kelime kelime çevirir; günlük konuşma dili için "
@@ -167,14 +172,14 @@ def open_settings(app) -> None:
                 "api_key": api_key.get().strip(), "extra": extra}
 
     # ---- deneme ----
-    ttk.Separator(body, style="TF.TSeparator").grid(row=15, column=0, columnspan=2, sticky="we", pady=10)
+    ttk.Separator(body, style="TF.TSeparator").grid(row=16, column=0, columnspan=2, sticky="we", pady=10)
     test_frame = ttk.Frame(body, style="TF.TFrame")
     ttk.Entry(test_frame, textvariable=sample, width=40, style="TF.TEntry").pack(side="left")
     test_button = ttk.Button(test_frame, text=tr("Dene"), style="TF.TButton")
     test_button.pack(side="left", padx=6)
-    row(16, tr("Deneme cümlesi"), test_frame)
+    row(17, tr("Deneme cümlesi"), test_frame)
     ttk.Label(body, textvariable=result, wraplength=470, style="TF.Result.TLabel").grid(
-        row=17, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        row=18, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
     def test() -> None:
         text, target = sample.get().strip(), code_of[game_language.get()]
@@ -215,6 +220,7 @@ def open_settings(app) -> None:
         config["service"] = preset["id"]
         config["style"] = style_code_of[style.get()]
         config["hotkey"] = hotkey_code_of[hotkey_choice.get()]
+        config["offline"] = bool(offline.get()) and preset["id"] != "google"
         if preset["id"] == "google":
             config["provider"] = "google"
         else:
@@ -224,7 +230,7 @@ def open_settings(app) -> None:
         win.destroy()
 
     buttons = ttk.Frame(body, style="TF.TFrame")
-    buttons.grid(row=18, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    buttons.grid(row=19, column=0, columnspan=2, sticky="e", pady=(14, 0))
     ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right")
     ttk.Button(buttons, text=tr("Kaydet"), command=save, style="TF.Accent.TButton").pack(side="right", padx=6)
 
