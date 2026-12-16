@@ -11,13 +11,19 @@
 #   5. Dosyaları sürüme yükler (README'deki indirme bağlantıları bunları verir).
 #   6. VT_API_KEY gizli değeri varsa zip'i ve kurulumu VirusTotal'da taratır ve sonuç bağlantısını sürüm
 #      notunun sonuna ekler. Gizli değer yoksa bu adım atlanır.
-# Elle çalıştırılırsa (workflow_dispatch) sürüme dokunmaz; dosyalar iş akışının çıktısı olarak kalır.
+# Von Hand gestartet (workflow_dispatch) ohne Angabe: Das Release bleibt unberührt, die Dateien hängen nur am Lauf.
+# Von Hand gestartet mit Angabe eines Tags (z. B. v1.7.1.1): Die Dateien werden an dieses bestehende Release gehängt.
 name: Build
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag eines bestehenden Releases, an das die Dateien gehängt werden (leer = nur bauen)"
+        required: false
+        default: ""
 
 permissions:
   contents: write          # sürüme dosya yüklemek ve sürüm notunu güncellemek için
@@ -78,13 +84,14 @@ jobs:
             dist/SHA256SUMS.txt
 
       - name: Dosyaları sürüme yükle
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.tag != ''
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           $files = @(Get-ChildItem dist/*.zip, dist/*.exe | ForEach-Object { $_.FullName }) + "dist/SHA256SUMS.txt"
-          gh release upload "${{ github.event.release.tag_name }}" @files --clobber --repo "${{ github.repository }}"
+          gh release upload "$env:RELEASE_TAG" @files --clobber --repo "${{ github.repository }}"
 
       - name: VirusTotal taraması
         if: github.event_name == 'release' && env.VT_API_KEY != ''
