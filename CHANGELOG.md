@@ -9,6 +9,7 @@ Grundlage: TranslateForever 1.7.1.
 - Oberfläche im Spiel auf Deutsch; Deutsch ist Voreinstellung für Oberfläche und „Meine Sprache“. Eine türkische Voreinstellung wird beim ersten Start einmalig umgestellt.
 - Fremdsprachige Zeilen in Gruppe, Schlachtzug, Instanz, Gilde, „Sagen“ und Flüstern werden von selbst übersetzt, mit Hinweis auf die Herkunftssprache. Englische Zeilen und öffentliche Kanäle sind einzeln schaltbar.
 - Eingebaute Spracherkennung für Chatzeilen (Schriftsysteme und häufige Wörter); das Windows-Programm meldet die genaue Sprache mit der Übersetzung zurück.
+- Windows-Programm und Setup auf Deutsch (nachgereicht, gleiche Versionsnummer). Wer Windows auf Deutsch nutzt, bekommt die deutsche Oberfläche beim ersten Start von selbst; die Sprache lässt sich in den Einstellungen des Programms ändern.
 - Sprachknöpfe neben dem Chat für die eigene Sprache, Englisch und die im Chat erkannten Sprachen.
 - Sprache je Spieler: Flüstern geht in der Sprache des Empfängers raus.
 - Der erste Chatknopf ist der Hauptschalter des Übersetzers; Umschalt+Klick auf den Minikarten-Knopf schaltet ebenfalls.

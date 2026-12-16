@@ -51,8 +51,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 
 [Languages]
-Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
+; Reihenfolge: Die erste Sprache gilt, wenn Windows keine der angebotenen spricht.
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [CustomMessages]
 turkish.DeleteSettings=Ayarlar da silinsin mi?%n%nDiller, çeviri servisi ve API anahtarınız şu klasörde duruyor:%n%1%n%nYeniden kuracaksanız Hayır'ı seçin.
@@ -62,6 +64,10 @@ turkish.StartupGroup=Başlangıç:
 turkish.StartupTask=Windows açılınca arka planda başlat (oyun açılınca görünür, Ctrl+Shift+Space her yerde çevirir)
 english.StartupGroup=Startup:
 english.StartupTask=Start in the background with Windows (shows up with the game, Ctrl+Shift+Space translates anywhere)
+german.BridgeRunning=TranslateForever ließ sich nicht schließen. Bitte mit der rechten Maustaste auf das Programmfenster klicken, „Beenden“ wählen und es noch einmal versuchen.
+german.StartupGroup=Autostart:
+german.StartupTask=Mit Windows im Hintergrund starten (erscheint mit dem Spiel, Strg+Umschalt+Leertaste übersetzt überall)
+german.DeleteSettings=Sollen auch die Einstellungen gelöscht werden?%n%nSprachen, Übersetzungsdienst und API-Schlüssel liegen in diesem Ordner:%n%1%n%nBei einer geplanten Neuinstallation bitte Nein wählen.
 english.DeleteSettings=Delete the settings as well?%n%nYour languages, translation service and API key are in this folder:%n%1%n%nChoose No if you are going to install again.
 
 [Tasks]

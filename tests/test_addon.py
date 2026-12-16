@@ -3406,6 +3406,31 @@ def test_fork_german_interface_covers_every_english_text():
     assert missing == 0
 
 
+
+def test_fork_desktop_program_speaks_german():
+    main = _bridge_main()
+    i18n = main.i18n
+    try:
+        assert i18n.set_language("de") == "de"
+        assert i18n.tr("Ayarlar") == "Einstellungen" and main.channel_label("/g") == "Gilde ▾"
+        assert i18n.tr("kein Eintrag") == "kein Eintrag"
+        assert not set(i18n.EN) - set(i18n.DE), "jeder englische Eintrag hat einen deutschen"
+        assert all(key.count("{}") == text.count("{}") for key, text in i18n.DE.items())
+        assert i18n.language_name("da", "Danca", "Danish") == "Dänisch"
+        i18n.set_language("en")
+        assert i18n.language_name("da", "Danca", "Danish") == "Danish"
+    finally:
+        i18n.set_language("tr")
+    config = {"ui_language": "en"}
+    assert main.apply_fork_defaults(config, "de") and config["ui_language"] == "de"
+    config["ui_language"] = "en"                         # später selbst gewählt: bleibt
+    assert not main.apply_fork_defaults(config, "de") and config["ui_language"] == "en"
+    config = {"ui_language": "tr"}
+    assert main.apply_fork_defaults(config, "de") and config["ui_language"] == "tr"
+    config = {"ui_language": "en"}
+    assert main.apply_fork_defaults(config, "en") and config["ui_language"] == "en"
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

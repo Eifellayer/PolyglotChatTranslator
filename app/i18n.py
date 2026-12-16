@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ctypes
 
-LANGUAGES = (("tr", "Türkçe"), ("en", "English"))
+LANGUAGES = (("de", "Deutsch"), ("en", "English"), ("tr", "Türkçe"))
 _language = "tr"
 
 EN = {
@@ -152,19 +152,171 @@ EN = {
 }
 
 
+# Fork: deutsche Oberfläche. Schlüssel sind wie bei EN die türkischen Quelltexte; fehlt ein Eintrag,
+# wird der englische gezeigt.
+DE = {
+    "Ayarlar": "Einstellungen",
+    "● oyun aranıyor": "● Spiel wird gesucht",
+    "● oyun bağlı": "● Spiel verbunden",
+    "Yazmak için tıkla · kendi dilinde yaz, Enter → soldaki kanala gider (ya da /p, /w İsim)":
+        "Zum Schreiben klicken · in deiner Sprache schreiben, Enter → geht in den Kanal links (oder /p, /w Name)",
+    "Oyundaki kanal": "Kanal im Spiel",
+    "Grup": "Gruppe",
+    "Lonca": "Gilde",
+    "Genel": "Allgemein",
+    "Fısıltı…": "Flüstern…",
+    "Fısıltı: ": "Flüstern: ",
+    "Kime?": "An wen?",
+    "Ad en çok iki kelime olabilir (Ad Soyad).": "Ein Name darf höchstens zwei Wörter haben (Vorname Nachname).",
+    "Ayarlar (diller, çeviri servisi, anahtar)...": "Einstellungen (Sprachen, Übersetzungsdienst, Schlüssel)...",
+    "Temizle": "Leeren",
+    "Tanılama görüntüsü kaydet": "Diagnosebild speichern",
+    "Ayar dosyasını aç": "Einstellungsdatei öffnen",
+    "Gizle (arka planda çalışır)": "Ausblenden (läuft im Hintergrund weiter)",
+    "Tamamen kapat": "Beenden",
+    "Windows açılınca başlat (oyun açılınca görünür)": "Mit Windows starten (erscheint, wenn das Spiel startet)",
+    "Windows açılınca başlayacak; oyun açılınca pencere görünür.":
+        "Startet künftig mit Windows; das Fenster erscheint, wenn das Spiel startet.",
+    "Windows açılışından kaldırıldı.": "Aus dem Windows-Autostart entfernt.",
+    "Yeni sürüm çıkınca haber ver": "Bescheid geben, wenn es eine neue Version gibt",
+    "Pencere oyunun sol üst köşesini örtüyordu; eklentinin istekleri orada okunduğu için biraz aşağı alındı.":
+        "Das Fenster verdeckte die linke obere Ecke des Spiels. Dort werden die Anfragen des Addons gelesen, "
+        "deshalb wurde es etwas nach unten geschoben.",
+    "Yeni sürüm çıkınca burada haber verilecek.": "Eine neue Version wird hier gemeldet.",
+    "Yeni sürüm denetimi kapatıldı.": "Die Suche nach neuen Versionen ist ausgeschaltet.",
+    "Yeni sürüm var: {} (sizdeki {}). Kurulumu indirip çalıştırın; köprüyü kapatmanız gerekmez, ayarlar korunur.":
+        "Neue Version verfügbar: {} (installiert: {}). Setup herunterladen und starten; das Programm muss nicht "
+        "geschlossen werden, die Einstellungen bleiben erhalten.",
+    "İndirme sayfasını açmak için tıklayın": "Klicken, um die Download-Seite zu öffnen",
+    "Windows başlangıç ayarı değiştirilemedi.": "Die Autostart-Einstellung von Windows ließ sich nicht ändern.",
+    "Masaüstüne ve Başlat menüsüne kısayol ekle": "Verknüpfungen auf dem Desktop und im Startmenü anlegen",
+    "Kısayol oluşturulamadı.": "Die Verknüpfungen ließen sich nicht anlegen.",
+    "Kısayol eklendi: masaüstünde ve Başlat menüsünde TranslateForever. Programı kapattıktan sonra oradan açabilirsiniz.":
+        "Verknüpfungen angelegt: TranslateForever auf dem Desktop und im Startmenü. Von dort lässt sich das "
+        "Programm nach dem Schließen wieder öffnen.",
+    "Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
+    "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
+    "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Ctrl+Enter yalnızca "
+    "çevirip panoya koyar, Esc vazgeçer.":
+        "Dieses Fenster muss im Hintergrund offen bleiben; die Übersetzungen erscheinen im Spiel.\n"
+        "✕ blendet es aus, — klappt es ein. Der Desktop-Knopf im Chat oder ein Rechtsklick auf den "
+        "Minikarten-Knopf holt es zurück. Zum Schreiben unten ins Feld klicken; Enter sendet, Strg+Enter "
+        "übersetzt nur und kopiert, Esc bricht ab.",
+    "Oyun penceresi bulunamadı.": "Spielfenster nicht gefunden.",
+    "Ekran görüntüsü alınamadı.": "Der Bildschirm ließ sich nicht aufnehmen.",
+    "Kaydedildi: {}": "Gespeichert: {}",
+    "Eski kopyanın ayarları alındı: {}": "Einstellungen der alten Kopie übernommen: {}",
+    "Çeviri ({}): yapay zekâ ({}); yanıt vermezse Google.": "Übersetzung ({}): KI ({}); Google, falls sie nicht antwortet.",
+    "Çeviri ({}): Google Translate. Yapay zekâ için Ayarlar'dan anahtar girin.":
+        "Übersetzung ({}): Google Translate. Für einen KI-Dienst in den Einstellungen einen Schlüssel eintragen.",
+    "Çeviri ({}): Google Translate.": "Übersetzung ({}): Google Translate.",
+    "Ayarlar kaydedildi.": "Einstellungen gespeichert.",
+    "Ayarlar kaydedilemedi (config.json yazılamadı).":
+        "Die Einstellungen ließen sich nicht speichern (config.json ist nicht beschreibbar).",
+    "config.json okunamadı (yazım hatası olabilir); eski ayarlar kullanılıyor.":
+        "config.json ließ sich nicht lesen (vielleicht ein Tippfehler); die bisherigen Einstellungen bleiben.",
+    "Ayarlar yeniden yüklendi.": "Einstellungen neu geladen.",
+    "✔ Oyun bağlantısı çalışıyor.": "✔ Verbindung zum Spiel steht.",
+    "Yapay zekâ servisi yanıt vermedi, Google kullanıldı: ": "Der KI-Dienst hat nicht geantwortet, Google wurde verwendet: ",
+    "(çeviri yapılamadı: {})": "(Übersetzung fehlgeschlagen: {})",
+    "Köprü hatası: ": "Programmfehler: ",
+    "✔ gönderildi": "✔ gesendet",
+    "Oyuna yazılamadı; panoda — oyunda Enter, Ctrl+V, Enter":
+        "Ließ sich nicht ins Spiel schreiben; liegt in der Zwischenablage — im Spiel Enter, Strg+V, Enter",
+    "[hazır mesaj]": "[fertige Nachricht]",
+    "Çeviri yapılamadı: ": "Übersetzung fehlgeschlagen: ",
+    "✔ oyuna yazıldı": "✔ ins Spiel geschrieben",
+    "✔ panoda — oyunda Enter, Ctrl+V, Enter": "✔ in der Zwischenablage — im Spiel Enter, Strg+V, Enter",
+    "  (uyarı: sohbet sınırı olan 255 karakterden uzun)": "  (Achtung: länger als die 255 Zeichen, die der Chat erlaubt)",
+    "Panoya kopyalanamadı; elle kopyalayın.": "Ließ sich nicht in die Zwischenablage kopieren; bitte von Hand kopieren.",
+    "sen": "du",
+    "[elle] sen": "[getippt] du",
+    "[elle {}] sen": "[getippt {}] du",
+    "TranslateForever ayarları": "TranslateForever-Einstellungen",
+    "Arayüz dili": "Sprache der Oberfläche",
+    "Diller": "Sprachen",
+    "Diller (oyunda seçilir: TranslateForever penceresi > Ayarlar)":
+        "Sprachen (werden im Spiel gewählt: TranslateForever-Fenster > Einstellungen)",
+    "Diller oyundaki eklentiden alındı.": "Sprachen vom Addon im Spiel übernommen.",
+    "Benim dilim (gelen mesajlar buna çevrilir)": "Meine Sprache (eingehende Nachrichten werden in sie übersetzt)",
+    "Oyunda yazılan dil (yazdıklarım buna çevrilir)": "Sprache im Spiel (was ich schreibe, wird in sie übersetzt)",
+    "Çeviri servisi": "Übersetzungsdienst",
+    "Servis": "Dienst",
+    "Konuşma tarzı": "Sprachstil",
+    "Günlük (oyuncu dili)": "Alltäglich (Spielersprache)",
+    "Sade (kolay anlaşılır)": "Schlicht (leicht verständlich)",
+    "Kibar": "Höflich",
+    "Konuşma tarzı yalnızca yapay zekâ servislerinde geçerlidir.": "Der Sprachstil gilt nur für KI-Dienste.",
+    "Model": "Modell",
+    "Adres": "Adresse",
+    "göster": "anzeigen",
+    "API anahtarı (kendi anahtarınız)": "API-Schlüssel (dein eigener)",
+    "Anahtar al: ": "Schlüssel holen: ",
+    "Google Translate anahtar istemez. Kelime kelime çevirir; günlük konuşma dili için "
+    "bir yapay zekâ servisi seçin.":
+        "Google Translate braucht keinen Schlüssel. Es übersetzt Wort für Wort; für lockere Chatsprache einen "
+        "KI-Dienst wählen.",
+    "Bilgisayarınızda çalışan bir model (Ollama gibi). Anahtar gerekmez; model adını siz yazın.":
+        "Ein Modell, das auf deinem Rechner läuft (etwa Ollama). Kein Schlüssel nötig; den Modellnamen selbst eintragen.",
+    "Anahtar yalnızca bu bilgisayardaki config.json dosyasına yazılır. Anahtar boşsa ya da "
+    "servis yanıt vermezse çeviriyi Google Translate yapar.":
+        "Der Schlüssel wird nur in config.json auf diesem Rechner gespeichert. Ist er leer oder antwortet der "
+        "Dienst nicht, übersetzt Google Translate.",
+    "Deneme cümlesi": "Testsatz",
+    "Dene": "Testen",
+    "deneniyor...": "wird getestet...",
+    " (anahtar girilmedi)": " (kein Schlüssel eingetragen)",
+    "Hata: ": "Fehler: ",
+    "Kaydet": "Speichern",
+    "Vazgeç": "Abbrechen",
+    "Arayüz dili değişti.": "Sprache der Oberfläche geändert.",
+    "Google Translate (anahtarsız)": "Google Translate (ohne Schlüssel)",
+    "Bilgisayarımdaki model (Ollama)": "Ein Modell auf meinem Rechner (Ollama)",
+    "Başka bir servis (OpenAI uyumlu)": "Ein anderer Dienst (OpenAI-kompatibel)",
+    "Google beklenmeyen bir yanıt döndürdü": "Google hat eine unerwartete Antwort geliefert",
+    "Ayarlar'da adres ve model doldurulmalı": "In den Einstellungen müssen Adresse und Modell ausgefüllt sein",
+    "API beklenmeyen bir yanıt döndürdü": "Die API hat eine unerwartete Antwort geliefert",
+    "Boş çeviri döndü": "Die Übersetzung kam leer zurück",
+    "Her yerde çeviri kısayolu": "Tastenkürzel für Übersetzen überall",
+    "Kapalı": "Aus",
+    "Kapat": "Schließen",
+    "Kopyala": "Kopieren",
+    "Yerine yaz": "Ersetzen",
+    "✔ panoya kopyalandı (Ctrl+V ile yapıştırın)": "✔ kopiert (mit Strg+V einfügen)",
+    "✔ panoda (Ctrl+V ile yapıştırın)": "✔ in der Zwischenablage (mit Strg+V einfügen)",
+    "[çeviri] sen": "[Übersetzung] du",
+    "Önce bir metin seçin, sonra kısayola basın.": "Erst einen Text markieren, dann das Tastenkürzel drücken.",
+    "Yerine yazılamadı; çeviri panoda, Ctrl+V ile yapıştırın.":
+        "Der Text ließ sich nicht ersetzen; die Übersetzung liegt in der Zwischenablage, mit Strg+V einfügen.",
+    "{} kısayolu başka bir program tarafından kullanılıyor; Ayarlar'dan başka bir kısayol seçin.":
+        "Das Tastenkürzel {} wird von einem anderen Programm benutzt; in den Einstellungen ein anderes wählen.",
+    "Oyun dışında da çevirir: herhangi bir programda metni seçip {} tuşlarına basın.":
+        "Übersetzt auch außerhalb des Spiels: in einem beliebigen Programm Text markieren und {} drücken.",
+}
+LANGUAGE_NAMES_DE = {
+    "tr": "Türkisch", "en": "Englisch", "de": "Deutsch", "fr": "Französisch", "es": "Spanisch", "pt": "Portugiesisch",
+    "it": "Italienisch", "ru": "Russisch", "pl": "Polnisch", "nl": "Niederländisch", "sv": "Schwedisch",
+    "da": "Dänisch", "no": "Norwegisch", "fi": "Finnisch", "cs": "Tschechisch", "hu": "Ungarisch",
+    "ro": "Rumänisch", "bg": "Bulgarisch", "el": "Griechisch", "uk": "Ukrainisch", "sr": "Serbisch",
+    "hr": "Kroatisch", "az": "Aserbaidschanisch", "kk": "Kasachisch", "ar": "Arabisch", "fa": "Persisch",
+    "he": "Hebräisch", "hi": "Hindi", "id": "Indonesisch", "vi": "Vietnamesisch", "th": "Thailändisch",
+    "zh-CN": "Chinesisch (vereinfacht)", "zh-TW": "Chinesisch (traditionell)", "ja": "Japanisch", "ko": "Koreanisch",
+}
+
+
 def system_language() -> str:
-    """Windows arayüz dili Türkçeyse "tr", değilse "en"."""
+    """Windows arayüz dili Türkçeyse "tr", Almancaysa "de", değilse "en"."""
     try:
         primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
     except (AttributeError, OSError):
         return "en"
-    return "tr" if primary == 0x1F else "en"
+    return {0x1F: "tr", 0x07: "de"}.get(primary, "en")
 
 
 def set_language(code: str | None) -> str:
     """Arayüz dilini ayarlar; tanınmayan ya da boş değer için sistem dili kullanılır."""
     global _language
-    _language = code if code in ("tr", "en") else system_language()
+    _language = code if code in ("tr", "en", "de") else system_language()
     return _language
 
 
@@ -173,4 +325,13 @@ def language() -> str:
 
 
 def tr(text: str) -> str:
+    if _language == "de":
+        return DE.get(text) or EN.get(text, text)
     return EN.get(text, text) if _language == "en" else text
+
+
+def language_name(code: str, turkish: str, english: str) -> str:
+    """Name einer Übersetzungssprache in der Sprache der Oberfläche."""
+    if _language == "de":
+        return LANGUAGE_NAMES_DE.get(code, english)
+    return english if _language == "en" else turkish

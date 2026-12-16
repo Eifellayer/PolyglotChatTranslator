@@ -58,7 +58,7 @@ QUIT_EVENT_NAME = "TranslateForeverBridgeQuit"
 DEFAULT_CONFIG = {
     "my_language": "de",                             # fork: Almanca (özgün programda "tr")
     "game_language": "en",
-    "ui_language": "",                               # "tr" / "en"; boşsa Windows'un diline göre
+    "ui_language": "",                               # "de" / "en" / "tr"; boşsa Windows'un diline göre
     "provider": "google",
     "service": "google",
     "openai": {"base_url": "", "model": "", "api_key": "", "extra": {}},
@@ -354,6 +354,18 @@ def load_config() -> dict:
     return config
 
 
+def apply_fork_defaults(config: dict, system: str) -> bool:
+    """Fork: einmalig beim ersten Start mit deutscher Oberfläche. Wer Windows auf Deutsch nutzt und die
+    Oberfläche bisher englisch hatte (Deutsch gab es nicht), bekommt Deutsch; danach gilt die eigene Wahl.
+    Gibt True zurück, wenn die Einstellungen geändert wurden."""
+    if config.get("fork_ui"):
+        return False
+    config["fork_ui"] = True
+    if system == "de" and config.get("ui_language") in ("", "en", None):
+        config["ui_language"] = "de"
+    return True
+
+
 def config_mtime() -> float:
     try:
         return os.path.getmtime(CONFIG_PATH)
@@ -440,6 +452,11 @@ class App:
         self.with_game = with_game                       # Windows açılışından: oyunla birlikte görün/gizlen
         self._shown_for_game = False
         self.config = load_config()
+        if apply_fork_defaults(self.config, i18n.system_language()):
+            try:
+                save_config(self.config)
+            except OSError:
+                pass
         self.version = updates.current_version()         # pencere başlığında ve sürüm denetiminde kullanılır
         i18n.set_language(self.config.get("ui_language"))
         self.translator = Translator(self.config)

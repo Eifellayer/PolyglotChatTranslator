@@ -53,8 +53,7 @@ def open_settings(app) -> None:
     body.grid(padx=1, pady=1)
 
     # Çeviri dilleri, arayüz diline göre adlandırılır.
-    english_ui = i18n.language() == "en"
-    languages = [(code, english if english_ui else turkish) for code, turkish, english in translator.LANGUAGES]
+    languages = [(code, i18n.language_name(code, turkish, english)) for code, turkish, english in translator.LANGUAGES]
     language_names = [name for _code, name in languages]
     code_of = {name: code for code, name in languages}
     name_of = {code: name for code, name in languages}
