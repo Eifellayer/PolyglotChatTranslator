@@ -2,7 +2,7 @@
 
 Änderungen dieses Forks gegenüber dem Original. Die Versionsnummer hängt an die des Originals eine vierte Stelle an.
 
-## Unveröffentlicht
+## 1.7.1.1 – Nachträge (Dateien am selben Release ersetzt)
 
 - Addon: Der Link hinter einer Chatzeile zeigt jetzt die erkannte Sprache der Zeile: „[DE]“ für eine deutsche Zeile, „[EN>DE]“ für eine englische (Klick übersetzt), „[>DE]“ wenn unklar. Vorher stand dort immer die eigene Sprache, was wie „diese Zeile ist deutsch“ aussah.
 - Addon: Kurze fremdsprachige Zeilen werden ebenfalls von selbst übersetzt, besonders von Spielern, deren Sprache schon bekannt ist. Zeilen warten bis zu 90 Sekunden (vorher 30), wenn gerade gelaufen wird.
