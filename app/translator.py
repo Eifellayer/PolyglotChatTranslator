@@ -44,7 +44,7 @@ SERVICES = [
      "key_url": "", "extra": {}},
     # Fork: llama.cpp with a small model on this computer, set up with one click (localai.py).
     {"id": "builtin", "label": "Built-in local AI (no internet, about 3 GB RAM)", "base_url": localai.BASE_URL,
-     "model": localai.MODEL_NAME, "key_url": "", "extra": {"temperature": 0.2}},
+     "model": localai.MODEL_NAME, "key_url": "", "extra": {"temperature": 0}},
     {"id": "custom", "label": "Başka bir servis (OpenAI uyumlu)", "base_url": "", "model": "", "key_url": "", "extra": {}},
 ]
 SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
@@ -113,22 +113,19 @@ def everyday_prompt(mine: str, other: str) -> str:
     return EVERYDAY_PROMPT.format(mine=LANGUAGE_NAMES.get(mine, mine), other=LANGUAGE_NAMES.get(other, other))
 
 
-# Fork, local only: the model names the language of the message on the first line, the translation below.
-# So language detection needs no request to the internet.
-DETECT_SUFFIX = (
-    " Start your reply with one line that contains only the ISO 639-1 code of the language the message "
-    "is written in (for example en, de, da, ru), then the translation on the following lines."
+# Fork, local only: a short separate question tells the language of a message, so detection needs no
+# request to the internet. Asking for detection and translation in one reply confused small models.
+DETECT_PROMPT = (
+    "Which language is this World of Warcraft chat message written in? Game jargon and abbreviations "
+    "(LFM, LFG, pst, tank, heal) do not count. Answer with the ISO 639-1 code only, for example de, en, "
+    "da, ru, fr. If you cannot tell, answer xx."
 )
 
 
-def split_detected(reply: str) -> tuple[str, str]:
-    """Model reply to DETECT_SUFFIX -> (translation, language code). If the model ignores the format,
-    the whole reply is the translation and the language is unknown."""
-    first, _, rest = (reply or "").strip().partition("\n")
-    code = first.strip().strip(".:`*[]()").lower()
-    if rest.strip() and 2 <= len(code) <= 5 and code.replace("-", "").isalpha():
-        return rest.strip(), language_code(code)
-    return (reply or "").strip(), ""
+def parse_language(reply: str) -> str:
+    """First word of the model's reply as a language code of this program ("" if unknown)."""
+    words = (reply or "").strip().split()
+    return language_code(words[0].strip(".:,`*[]()\"'").lower()) if words else ""
 
 
 def same_language(a: str, b: str) -> bool:
@@ -283,12 +280,10 @@ class Translator:
         if key not in self._cache:
             guess, source = "", ""
             if self.offline():
-                reply = openai_compatible(
-                    text, target, self.config.get("openai") or {},
-                    prompt=system_prompt(target, self.config.get("style") or DEFAULT_STYLE) + DETECT_SUFFIX)
-                result, source = split_detected(reply)
-                if not result or (source and same_language(source, target)):
-                    result = text
+                settings = dict(self.config.get("openai") or {})
+                settings["extra"] = {**(settings.get("extra") or {}), "max_tokens": 4}
+                source = parse_language(openai_compatible(text, target, settings, prompt=DETECT_PROMPT))
+                result = text if source and same_language(source, target) else self.translate(text, target)
                 if len(self._cache) > 500:
                     self._cache.clear()
                 self._cache[key] = (result, source)

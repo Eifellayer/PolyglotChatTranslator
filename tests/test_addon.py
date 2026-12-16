@@ -3435,10 +3435,8 @@ def test_fork_desktop_program_speaks_german():
 def test_fork_local_only_never_asks_google():
     main = _bridge_main()
     tm = main.translator
-    assert tm.split_detected("ru\nHallo zusammen") == ("Hallo zusammen", "ru")
-    assert tm.split_detected("`DA`\nwie gehts") == ("wie gehts", "da")
-    assert tm.split_detected("Hallo zusammen") == ("Hallo zusammen", "")
-    assert tm.split_detected("Hallo\nzusammen") == ("Hallo\nzusammen", "") or tm.split_detected("Hallo\nzusammen")[1] == ""
+    assert tm.parse_language("ru") == "ru" and tm.parse_language(" `DA`.") == "da"
+    assert tm.parse_language("xx") == "" and tm.parse_language("") == ""
     local = {"base_url": "http://localhost:11434/v1", "model": "m", "api_key": "", "extra": {}}
     t = tm.Translator({"provider": "openai", "openai": local, "offline": True})
     assert t.offline()
@@ -3457,11 +3455,13 @@ def test_fork_local_only_never_asks_google():
         return reply
     tm.openai_compatible, tm.google, tm.google_detect = llm, no_google, no_google
     try:
-        replies[:] = ["ru\nHallo zusammen"]
+        replies[:] = ["ru", "Hallo zusammen"]
         assert t.translate_detect("привет всем", "de") == ("Hallo zusammen", "ru")
-        assert tm.DETECT_SUFFIX in asked[-1]
-        replies[:] = ["de\nHallo zusammen"]
-        assert t.translate_detect("Hallo zusammen", "de") == ("Hallo zusammen", "de")
+        assert asked[-2] == tm.DETECT_PROMPT and asked[-1] == ""
+        replies[:] = ["de"]
+        assert t.translate_detect("Hallo zusammen", "de") == ("Hallo zusammen", "de"), "eigene Sprache: keine Übersetzung"
+        replies[:] = ["xx", "Hallo"]
+        assert t.translate_detect("hallo?", "de") == ("Hallo", "")
         replies[:] = [tm.TranslationError("aus")]
         try:
             t.translate("hello there", "de")

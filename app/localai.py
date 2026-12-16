@@ -63,7 +63,7 @@ def installed(root: str | None = None) -> bool:
 
 def settings() -> dict:
     """Settings for the OpenAI compatible part of the translator."""
-    return {"base_url": BASE_URL, "model": MODEL_NAME, "api_key": "", "extra": {"temperature": 0.2}}
+    return {"base_url": BASE_URL, "model": MODEL_NAME, "api_key": "", "extra": {"temperature": 0}}
 
 
 def threads() -> int:
@@ -138,7 +138,9 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
 
 def command(root: str | None = None) -> list[str]:
     return [server_path(root), "-m", model_path(root), "--host", HOST, "--port", str(PORT),
-            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", "0", "--alias", MODEL_NAME, "--no-webui"]
+            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", "0", "--alias", MODEL_NAME, "--no-webui",
+            # one request at a time, small batches and no prompt cache in RAM keep memory near 3 GB
+            "-np", "1", "-b", "256", "-ub", "256", "--cache-ram", "0"]
 
 
 def healthy(timeout: float = 1.0) -> bool:
