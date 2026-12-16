@@ -147,7 +147,7 @@ def command(root: str | None = None) -> list[str]:
             # Two slots: the language question and the translation each keep their long instruction cached,
             # so only the new chat line is computed. No mmap: the model is held once in RAM instead of
             # being counted twice next to its repacked copy. Small batches, no extra prompt cache.
-            "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--no-mmap"]
+            "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--load-mode", "none"]
 
 
 def healthy(timeout: float = 1.0) -> bool:
