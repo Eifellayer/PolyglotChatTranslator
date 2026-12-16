@@ -32,7 +32,7 @@ DOWNLOAD_MB = 2600                                   # shown in the settings win
 SERVER_EXE = "tf-llama-server.exe"
 HOST, PORT = "127.0.0.1", 8573
 BASE_URL = f"http://{HOST}:{PORT}/v1"
-CONTEXT = 2048                                       # chat lines are short; a small context saves memory
+CONTEXT = 4096                                       # two slots of 2048: chat lines and quest texts fit
 CHUNK = 1 << 20
 
 _process: subprocess.Popen | None = None
@@ -139,8 +139,10 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
 def command(root: str | None = None) -> list[str]:
     return [server_path(root), "-m", model_path(root), "--host", HOST, "--port", str(PORT),
             "-c", str(CONTEXT), "-t", str(threads()), "-ngl", "0", "--alias", MODEL_NAME, "--no-webui",
-            # one request at a time, small batches and no prompt cache in RAM keep memory near 3 GB
-            "-np", "1", "-b", "256", "-ub", "256", "--cache-ram", "0"]
+            # Two slots: the language question and the translation each keep their long instruction cached,
+            # so only the new chat line is computed. No mmap: the model is held once in RAM instead of
+            # being counted twice next to its repacked copy. Small batches, no extra prompt cache.
+            "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--no-mmap"]
 
 
 def healthy(timeout: float = 1.0) -> bool:

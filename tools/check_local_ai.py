@@ -31,7 +31,10 @@ LINES = [
 
 
 def memory_mb() -> str:
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + localai.SERVER_EXE, "/FO", "CSV", "/NH"],
+    name = localai.SERVER_EXE[:-4]
+    out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                          f"Get-Process {name} | ForEach-Object {{ 'private ' + [int]($_.PrivateMemorySize64/1MB) + "
+                          f"' MB, working set ' + [int]($_.WorkingSet64/1MB) + ' MB' }}"],
                          capture_output=True, text=True).stdout.strip()
     return out or "?"
 
