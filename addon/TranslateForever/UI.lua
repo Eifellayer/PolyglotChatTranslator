@@ -1798,10 +1798,19 @@ local function CreateMinimapButton()
     button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", FollowCursor) end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     button:SetScript("OnClick", function(_, mouseButton)
-        if mouseButton == "RightButton" then TF.ToggleApp() else TF.ToggleWindow() end
+        if IsShiftKeyDown and IsShiftKeyDown() then       -- fork: pause / resume the translator
+            local on = not TF.Active()
+            TF.SetActive(on)
+            TF.Print(T("Translator") .. ": " .. (on and T("|cff66dd66açık|r") or T("|cffdd6666kapalı|r")))
+        elseif mouseButton == "RightButton" then
+            TF.ToggleApp()
+        else
+            TF.ToggleWindow()
+        end
     end)
     button:SetScript("OnEnter", function(self)
-        ShowTip(self, { "TranslateForever", T("Sol tık: pencere"), T("Sağ tık: masaüstü penceresi"), T("Sürükle: düğmeyi taşı") })
+        ShowTip(self, { "TranslateForever", T("Sol tık: pencere"), T("Sağ tık: masaüstü penceresi"),
+                        T("Shift+click: translator on / off"), T("Sürükle: düğmeyi taşı") })
     end)
     button:SetScript("OnLeave", HideTip)
     Place()

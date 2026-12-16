@@ -11,7 +11,7 @@ Grundlage: TranslateForever 1.7.1.
 - Eingebaute Spracherkennung für Chatzeilen (Schriftsysteme und häufige Wörter); das Windows-Programm meldet die genaue Sprache mit der Übersetzung zurück.
 - Sprachknöpfe neben dem Chat für die eigene Sprache, Englisch und die im Chat erkannten Sprachen.
 - Sprache je Spieler: Flüstern geht in der Sprache des Empfängers raus.
-- Der erste Chatknopf ist der Hauptschalter des Übersetzers.
+- Der erste Chatknopf ist der Hauptschalter des Übersetzers; Umschalt+Klick auf den Minikarten-Knopf schaltet ebenfalls.
 - Offline-Wörterbuch: eine Zeile in einer Sprache, die es nicht kennt, wird nicht mehr als „schon in deiner Sprache“ gemeldet.
 - Windows-Programm: fragt bei Zeilen, die schon in der eigenen Sprache sind, keinen KI-Dienst mehr; Voreinstellung „Meine Sprache“ ist Deutsch; Hinweis auf neue Versionen kommt aus diesem Fork.
 - Neue Befehle: `/tf on`, `/tf off`, `/tf to <Sprache>`, `/tf incoming`, `/tf lang de`.
