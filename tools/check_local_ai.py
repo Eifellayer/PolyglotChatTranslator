@@ -52,7 +52,12 @@ def main() -> int:
     localai.install(progress)
     print(f"setup: {time.monotonic() - started:.0f} s, installed={localai.installed()}", flush=True)
     started = time.monotonic()
-    localai.start(wait=600)
+    try:
+        localai.start(wait=600)
+    except localai.LocalAIError:
+        with open(localai.log_path(), encoding="utf-8", errors="replace") as f:
+            print(f.read()[-3000:])
+        raise
     print(f"start: {time.monotonic() - started:.0f} s, threads={localai.threads()}", flush=True)
     print("memory:", memory_mb(), flush=True)
 

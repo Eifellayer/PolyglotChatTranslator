@@ -52,6 +52,11 @@ def server_path(root: str | None = None) -> str:
     return os.path.join(root or base_dir(), "llama", SERVER_EXE)
 
 
+def log_path(root: str | None = None) -> str:
+    """llama.cpp's own output, for troubleshooting (overwritten at every start)."""
+    return os.path.join(root or base_dir(), "server.log")
+
+
 def model_path(root: str | None = None) -> str:
     return os.path.join(root or base_dir(), MODEL_FILE)
 
@@ -163,9 +168,10 @@ def start(wait: float = 120.0, root: str | None = None) -> None:
             raise LocalAIError("The local AI is not set up")
         if _process is None or _process.poll() is not None:
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
-            _process = subprocess.Popen(command(root), cwd=os.path.dirname(server_path(root)),
-                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                        stderr=subprocess.DEVNULL, creationflags=flags)
+            with open(log_path(root), "wb") as log:
+                _process = subprocess.Popen(command(root), cwd=os.path.dirname(server_path(root)),
+                                            stdin=subprocess.DEVNULL, stdout=log,
+                                            stderr=subprocess.STDOUT, creationflags=flags)
         process = _process
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
