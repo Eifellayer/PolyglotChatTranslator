@@ -145,9 +145,11 @@ def command(root: str | None = None) -> list[str]:
     return [server_path(root), "-m", model_path(root), "--host", HOST, "--port", str(PORT),
             "-c", str(CONTEXT), "-t", str(threads()), "-ngl", "0", "--alias", MODEL_NAME, "--no-webui",
             # Two slots: the language question and the translation each keep their long instruction cached,
-            # so only the new chat line is computed. No mmap: the model is held once in RAM instead of
-            # being counted twice next to its repacked copy. Small batches, no extra prompt cache.
-            "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--load-mode", "none"]
+            # so only the new chat line is computed. Gemma uses sliding-window attention, whose cache can
+            # only be reused with --swa-full; 8-bit cache entries keep that small. No mmap: the model is
+            # held once in RAM instead of being counted twice next to its repacked copy.
+            "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--load-mode", "none",
+            "--swa-full", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]
 
 
 def healthy(timeout: float = 1.0) -> bool:
