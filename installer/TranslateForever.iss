@@ -83,6 +83,10 @@ Type: files; Name: "{userprograms}\{#AppName}.lnk"
 Source: "{#Root}\dist\TranslateForever\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Root}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
+[UninstallDelete]
+; Fork: the built-in local AI (llama.cpp and the model, about 2.6 GB) goes with the program.
+Type: filesandordirs; Name: "{localappdata}\{#AppName}\local-ai"
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
@@ -146,6 +150,8 @@ var
   Code: Integer;
 begin
   Result := True;
+  { Fork: the built-in local AI (llama.cpp) is stopped too, even if it outlived its bridge. }
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM tf-llama-server.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   if not CheckForMutexes(BridgeMutex) then
     Exit;
   Handle := OpenEvent(EVENT_MODIFY_STATE, False, QuitEvent);

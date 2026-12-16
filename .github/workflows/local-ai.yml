@@ -1,0 +1,24 @@
+# Fork: checks the built-in local AI end to end on a Windows machine (download, start on the CPU,
+# translate a few chat lines without internet). Started by hand.
+name: Lokale KI prüfen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Lokale KI einrichten und übersetzen
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/check_local_ai.py

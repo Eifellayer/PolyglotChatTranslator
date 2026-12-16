@@ -1,0 +1,190 @@
+"""Fork: built-in local AI, no internet and no graphics memory needed.
+
+One click in the settings downloads two things once into %LOCALAPPDATA%\\TranslateForever\\local-ai:
+- llama.cpp (MIT), the CPU-only Windows build, from GitHub;
+- the Gemma 3 4B model (Google's Gemma Terms of Use), 4-bit, about 2.5 GB, from Hugging Face.
+After that the program starts llama.cpp in the background (CPU only, few threads, below normal priority so
+the game stays smooth) and talks to it like any OpenAI compatible service on 127.0.0.1.
+Uses about 3 GB of RAM while the program runs.
+
+The exe is stored as tf-llama-server.exe so the installer can stop exactly this process without
+touching any other llama.cpp on the computer.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+import urllib.request
+import zipfile
+
+LLAMA_TAG = "b12939"
+LLAMA_ZIP = f"llama-{LLAMA_TAG}-bin-win-cpu-x64.zip"
+LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/{LLAMA_ZIP}"
+MODEL_FILE = "gemma-3-4b-it-Q4_K_M.gguf"
+MODEL_URL = f"https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/{MODEL_FILE}"
+MODEL_NAME = "gemma-3-4b-it"
+MODEL_MIN_BYTES = 2_000_000_000                      # smaller means a broken download
+DOWNLOAD_MB = 2600                                   # shown in the settings window
+SERVER_EXE = "tf-llama-server.exe"
+HOST, PORT = "127.0.0.1", 8573
+BASE_URL = f"http://{HOST}:{PORT}/v1"
+CONTEXT = 2048                                       # chat lines are short; a small context saves memory
+CHUNK = 1 << 20
+
+_process: subprocess.Popen | None = None
+_lock = threading.Lock()
+
+
+class LocalAIError(Exception):
+    pass
+
+
+def base_dir() -> str:
+    root = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(root, "TranslateForever", "local-ai")
+
+
+def server_path(root: str | None = None) -> str:
+    return os.path.join(root or base_dir(), "llama", SERVER_EXE)
+
+
+def model_path(root: str | None = None) -> str:
+    return os.path.join(root or base_dir(), MODEL_FILE)
+
+
+def installed(root: str | None = None) -> bool:
+    model = model_path(root)
+    return os.path.isfile(server_path(root)) and os.path.isfile(model) and os.path.getsize(model) >= MODEL_MIN_BYTES
+
+
+def settings() -> dict:
+    """Settings for the OpenAI compatible part of the translator."""
+    return {"base_url": BASE_URL, "model": MODEL_NAME, "api_key": "", "extra": {"temperature": 0.2}}
+
+
+def threads() -> int:
+    """At most half of the cores, so the game keeps enough CPU time."""
+    return max(2, min(8, (os.cpu_count() or 4) // 2))
+
+
+def _download(url: str, target: str, progress=None, opener=urllib.request.urlopen) -> None:
+    """Downloads url to target. An interrupted download (.part) is resumed."""
+    part = target + ".part"
+    have = os.path.getsize(part) if os.path.exists(part) else 0
+    headers = {"User-Agent": "TranslateForever"}
+    if have:
+        headers["Range"] = f"bytes={have}-"
+    try:
+        response = opener(urllib.request.Request(url, headers=headers), timeout=60)
+    except Exception as exc:  # noqa: BLE001
+        raise LocalAIError(f"{url}: {exc}") from exc
+    with response:
+        status = getattr(response, "status", 200)
+        if have and status != 206:                    # server does not resume: start over
+            have = 0
+        total = int(response.headers.get("Content-Length") or 0) + have
+        with open(part, "ab" if have else "wb") as f:
+            done = have
+            while True:
+                block = response.read(CHUNK)
+                if not block:
+                    break
+                f.write(block)
+                done += len(block)
+                if progress:
+                    progress(done, total)
+    if total and os.path.getsize(part) < total:
+        raise LocalAIError("Download incomplete")
+    os.replace(part, target)
+
+
+def install(progress=None, root: str | None = None, opener=urllib.request.urlopen) -> None:
+    """Downloads llama.cpp and the model. progress(step, done, total) with step "llama" or "model"."""
+    root = root or base_dir()
+    os.makedirs(root, exist_ok=True)
+    if not os.path.isfile(server_path(root)):
+        archive = os.path.join(root, LLAMA_ZIP)
+        _download(LLAMA_URL, archive, progress and (lambda d, t: progress("llama", d, t)), opener)
+        folder = os.path.join(root, "llama")
+        shutil.rmtree(folder, ignore_errors=True)
+        try:
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(folder)
+        except zipfile.BadZipFile as exc:
+            os.remove(archive)
+            raise LocalAIError("The llama.cpp archive is damaged") from exc
+        found = None
+        for dirpath, _dirs, files in os.walk(folder):
+            if "llama-server.exe" in files:
+                found = dirpath
+                break
+        if not found:
+            raise LocalAIError("llama-server.exe is missing from the archive")
+        if found != folder:                           # move the contents of a subfolder up
+            for name in os.listdir(found):
+                shutil.move(os.path.join(found, name), os.path.join(folder, name))
+        shutil.copyfile(os.path.join(folder, "llama-server.exe"), server_path(root))
+        os.remove(archive)
+    if not installed(root):
+        _download(MODEL_URL, model_path(root), progress and (lambda d, t: progress("model", d, t)), opener)
+        if os.path.getsize(model_path(root)) < MODEL_MIN_BYTES:
+            os.remove(model_path(root))
+            raise LocalAIError("The model file is too small")
+
+
+def command(root: str | None = None) -> list[str]:
+    return [server_path(root), "-m", model_path(root), "--host", HOST, "--port", str(PORT),
+            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", "0", "--alias", MODEL_NAME, "--no-webui"]
+
+
+def healthy(timeout: float = 1.0) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://{HOST}:{PORT}/health", timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8") or "{}").get("status") == "ok"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def start(wait: float = 120.0, root: str | None = None) -> None:
+    """Starts llama.cpp (unless one already answers on the port) and waits until the model is loaded."""
+    global _process
+    with _lock:
+        if healthy():
+            return
+        if not installed(root):
+            raise LocalAIError("The local AI is not set up")
+        if _process is None or _process.poll() is not None:
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+            _process = subprocess.Popen(command(root), cwd=os.path.dirname(server_path(root)),
+                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, creationflags=flags)
+        process = _process
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        if healthy():
+            return
+        if process.poll() is not None:
+            raise LocalAIError(f"llama.cpp stopped (code {process.returncode})")
+        time.sleep(0.5)
+    raise LocalAIError("llama.cpp does not answer")
+
+
+def stop() -> None:
+    global _process
+    with _lock:
+        if _process is not None and _process.poll() is None:
+            _process.terminate()
+            try:
+                _process.wait(5)
+            except subprocess.TimeoutExpired:
+                _process.kill()
+        _process = None
+
+
+def remove(root: str | None = None) -> None:
+    stop()
+    shutil.rmtree(root or base_dir(), ignore_errors=True)

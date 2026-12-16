@@ -12,6 +12,7 @@ import webbrowser
 from tkinter import ttk
 
 import hotkey
+import localai
 import i18n
 import theme
 import translator
@@ -132,10 +133,63 @@ def open_settings(app) -> None:
     key_link = ttk.Label(body, text="", style="TF.Link.TLabel", cursor="hand2")
     key_link.grid(row=13, column=1, sticky="w")
     hint = ttk.Label(body, text="", wraplength=470, style="TF.Hint.TLabel")
-    # Fork: „Nur lokal“ gilt für ein Modell auf dem eigenen Rechner; bei Google ist das Feld gesperrt.
+    # Fork: "local only" applies to a model on this computer; disabled for Google.
     offline_box = ttk.Checkbutton(body, text=tr("Translate locally only (no internet, no Google fallback)"), variable=offline, style="TF.TCheckbutton")
     offline_box.grid(row=14, column=0, columnspan=2, sticky="w", pady=(6, 0))
     hint.grid(row=15, column=0, columnspan=2, sticky="w", pady=(6, 0))
+    # Fork: setup of the built-in local AI (shown only for that service).
+    local_frame = ttk.Frame(body, style="TF.TFrame")
+    local_button = ttk.Button(local_frame, style="TF.TButton")
+    local_button.pack(side="left")
+    local_state = tk.StringVar(value="")
+    ttk.Label(local_frame, textvariable=local_state, wraplength=300, style="TF.Hint.TLabel").pack(side="left", padx=8)
+    local_busy = {"on": False}
+
+    def local_refresh() -> None:
+        if local_busy["on"]:
+            return
+        if localai.installed():
+            local_button.configure(text=tr("Remove local AI"), state="normal")
+            local_state.set(tr("Local AI is set up."))
+        else:
+            local_button.configure(text=tr("Set up local AI (downloads about {} MB once)").format(localai.DOWNLOAD_MB), state="normal")
+            local_state.set(tr("Not set up yet. Downloads llama.cpp and the Gemma 3 4B model once; after that everything runs on this computer, on the processor only."))
+
+    def local_click() -> None:
+        if localai.installed():
+            localai.remove()
+            local_refresh()
+            return
+        local_busy["on"] = True
+        local_button.configure(state="disabled")
+        last = {"pct": -1}
+
+        def progress(step, done, total):
+            pct = int(done * 100 / total) if total else 0
+            if pct == last["pct"]:
+                return
+            last["pct"] = pct
+            text = tr("Downloading llama.cpp… {} %" if step == "llama" else "Downloading the language model… {} %").format(pct)
+            app.events.put(("done", lambda: win.winfo_exists() and local_state.set(text)))
+
+        def work():
+            try:
+                localai.install(progress)
+                error = ""
+            except Exception as exc:  # noqa: BLE001
+                error = tr(str(exc))
+
+            def done():
+                local_busy["on"] = False
+                if win.winfo_exists():
+                    local_refresh()
+                    if error:
+                        local_state.set(tr("Setup failed: {}").format(error))
+            app.events.put(("done", done))
+
+        threading.Thread(target=work, daemon=True, name="local-ai-setup").start()
+
+    local_button.configure(command=local_click)
 
     def chosen() -> dict:
         return service_of[service.get()]
@@ -147,8 +201,18 @@ def open_settings(app) -> None:
             model.set(preset["model"])
             base_url.set(preset["base_url"])
         is_google = preset["id"] == "google"
+        builtin = preset["id"] == "builtin"
         for entry in (model_entry, url_entry, key_entry):
-            entry.configure(state="disabled" if is_google else "normal")
+            entry.configure(state="disabled" if is_google or builtin else "normal")
+        if builtin:                                      # fork: built-in local AI
+            if fill:
+                offline.set(True)
+            key_link.grid_remove()
+            local_frame.grid(row=13, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            local_refresh()
+        else:
+            local_frame.grid_remove()
+            key_link.grid()
         style_box.configure(state="disabled" if is_google else "readonly")
         offline_box.configure(state="disabled" if is_google else "normal")
         key_link.configure(text=tr("Anahtar al: ") + preset["key_url"] if preset["key_url"] else "")
@@ -156,6 +220,8 @@ def open_settings(app) -> None:
             hint.configure(text=tr("Google Translate anahtar istemez. Kelime kelime çevirir; günlük konuşma dili için "
                                    "bir yapay zekâ servisi seçin.") + " "
                            + tr("Konuşma tarzı yalnızca yapay zekâ servislerinde geçerlidir."))
+        elif builtin:
+            hint.configure(text=tr("Runs on this computer with no internet, on the processor and normal RAM only (about 3 GB while the program runs). Slower than an online service: a chat line takes a few seconds."))
         elif preset["id"] == "local":
             hint.configure(text=tr("Bilgisayarınızda çalışan bir model (Ollama gibi). Anahtar gerekmez; model adını siz yazın."))
         else:
@@ -167,6 +233,8 @@ def open_settings(app) -> None:
 
     def llm_settings() -> dict:
         preset = chosen()
+        if preset["id"] == "builtin":
+            return localai.settings()
         extra = preset["extra"] if preset["id"] != "custom" else (saved.get("extra") or {})
         return {"base_url": base_url.get().strip(), "model": model.get().strip(),
                 "api_key": api_key.get().strip(), "extra": extra}

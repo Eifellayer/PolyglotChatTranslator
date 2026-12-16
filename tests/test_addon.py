@@ -3477,6 +3477,66 @@ def test_fork_local_only_never_asks_google():
     finally:
         tm.openai_compatible, tm.google, tm.google_detect = real_llm, real_google, real_detect
 
+
+def test_fork_local_ai_setup_downloads_and_unpacks():
+    import io
+    import tempfile
+    import zipfile as zf
+    main = _bridge_main()
+    la = main.localai
+    buf = io.BytesIO()
+    with zf.ZipFile(buf, "w") as z:
+        z.writestr("build/bin/llama-server.exe", b"exe")
+        z.writestr("build/bin/ggml.dll", b"dll")
+    files = {la.LLAMA_URL: buf.getvalue(), la.MODEL_URL: b"m" * 300}
+    seen = []
+
+    class Response(io.BytesIO):
+        def __init__(self, data, status):
+            super().__init__(data)
+            self.status = status
+            self.headers = {"Content-Length": str(len(data))}
+
+    def opener(request, timeout=None):
+        data = files[request.full_url]
+        rng = request.headers.get("Range")
+        seen.append((request.full_url, rng))
+        if rng:
+            start = int(rng.split("=")[1].rstrip("-"))
+            return Response(data[start:], 206)
+        return Response(data, 200)
+    real_min = la.MODEL_MIN_BYTES
+    la.MODEL_MIN_BYTES = 100
+    try:
+        with tempfile.TemporaryDirectory() as root:
+            assert not la.installed(root)
+            with open(la.model_path(root) + ".part", "wb") as f:
+                f.write(b"m" * 120)                      # interrupted earlier: resumed, not restarted
+            steps = []
+            la.install(lambda step, done, total: steps.append((step, done, total)), root=root, opener=opener)
+            assert la.installed(root)
+            assert open(la.server_path(root), "rb").read() == b"exe"
+            assert os.path.exists(os.path.join(root, "llama", "ggml.dll")), "DLLs liegen neben der exe"
+            assert os.path.getsize(la.model_path(root)) == 300
+            assert (la.MODEL_URL, "bytes=120-") in seen
+            assert steps[-1] == ("model", 300, 300)
+            assert not os.path.exists(os.path.join(root, la.LLAMA_ZIP)), "Archiv wird aufgeräumt"
+            cmd = la.command(root)
+            assert cmd[0].endswith("tf-llama-server.exe") and "-ngl" in cmd and cmd[cmd.index("-ngl") + 1] == "0"
+            seen.clear()
+            la.install(root=root, opener=opener)
+            assert not seen, "schon eingerichtet: nichts wird erneut geladen"
+            la.remove(root)
+            assert not os.path.exists(root)
+    finally:
+        la.MODEL_MIN_BYTES = real_min
+    assert main.translator.SERVICE_BY_ID["builtin"]["base_url"] == la.BASE_URL
+    assert main.translator.llm_ready(la.settings()), "lokal: kein Schlüssel nötig"
+    assert main.settings.current_service({"provider": "openai", "service": "builtin"}) == "builtin"
+    i18n = main.i18n
+    missing = [k for k in ("Download incomplete", "The local AI is not set up") if k not in i18n.DE]
+    assert not missing, missing
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

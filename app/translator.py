@@ -6,9 +6,12 @@ import os
 import urllib.parse
 import urllib.request
 
+import localai
+
 from i18n import tr
 
 TIMEOUT = 8
+LOCAL_TIMEOUT = 40                                   # fork: a model on the CPU needs longer
 QUEST_TIMEOUT = 12                                   # görev metni uzun: servise biraz daha süre tanınır
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
 LANGUAGES = [
@@ -39,6 +42,9 @@ SERVICES = [
      "key_url": "https://console.x.ai", "extra": {}},
     {"id": "local", "label": "Bilgisayarımdaki model (Ollama)", "base_url": "http://localhost:11434/v1", "model": "",
      "key_url": "", "extra": {}},
+    # Fork: llama.cpp with a small model on this computer, set up with one click (localai.py).
+    {"id": "builtin", "label": "Built-in local AI (no internet, about 3 GB RAM)", "base_url": localai.BASE_URL,
+     "model": localai.MODEL_NAME, "key_url": "", "extra": {"temperature": 0.2}},
     {"id": "custom", "label": "Başka bir servis (OpenAI uyumlu)", "base_url": "", "model": "", "key_url": "", "extra": {}},
 ]
 SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
@@ -107,8 +113,8 @@ def everyday_prompt(mine: str, other: str) -> str:
     return EVERYDAY_PROMPT.format(mine=LANGUAGE_NAMES.get(mine, mine), other=LANGUAGE_NAMES.get(other, other))
 
 
-# Fork, nur lokal: Das Modell nennt in der ersten Zeile die Sprache der Nachricht, darunter die Übersetzung.
-# So braucht die Spracherkennung keine Anfrage ins Internet.
+# Fork, local only: the model names the language of the message on the first line, the translation below.
+# So language detection needs no request to the internet.
 DETECT_SUFFIX = (
     " Start your reply with one line that contains only the ISO 639-1 code of the language the message "
     "is written in (for example en, de, da, ru), then the translation on the following lines."
@@ -116,8 +122,8 @@ DETECT_SUFFIX = (
 
 
 def split_detected(reply: str) -> tuple[str, str]:
-    """Antwort des Modells auf DETECT_SUFFIX -> (Übersetzung, Sprachcode). Hält sich das Modell nicht an
-    die Form, gilt die ganze Antwort als Übersetzung und die Sprache als unbekannt."""
+    """Model reply to DETECT_SUFFIX -> (translation, language code). If the model ignores the format,
+    the whole reply is the translation and the language is unknown."""
     first, _, rest = (reply or "").strip().partition("\n")
     code = first.strip().strip(".:`*[]()").lower()
     if rest.strip() and 2 <= len(code) <= 5 and code.replace("-", "").isalpha():
@@ -212,6 +218,8 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
         **(settings.get("extra") or {}),                 # servise özel ek parametreler
     }
     headers = {"Content-Type": "application/json"}
+    if (urllib.parse.urlparse(base_url).hostname or "") in ("localhost", "127.0.0.1", "::1"):
+        timeout = max(timeout, LOCAL_TIMEOUT)            # fork: local models on the CPU are slower
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
     result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers, timeout)
@@ -231,12 +239,12 @@ class Translator:
         return self.config.get("provider") == "openai" and llm_ready(self.config.get("openai") or {})
 
     def offline(self) -> bool:
-        """Fork: „Nur lokal“ ist gewählt und ein Modell eingerichtet. Dann geht keine Anfrage ins Internet:
-        kein Google als Ersatz und keine Spracherkennung über Google."""
+        """Fork: "local only" is chosen and a model is set up. Then nothing goes to the internet:
+        no Google fallback and no language detection through Google."""
         return bool(self.config.get("offline")) and self.uses_llm()
 
     def _google(self, text: str, target: str, timeout: float = TIMEOUT) -> str:
-        """Google als Ersatz; im Modus „Nur lokal“ stattdessen der Fehler des lokalen Modells."""
+        """Google as fallback; in local-only mode the local model's error instead."""
         if self.offline():
             reason, self.last_fallback = self.last_fallback, ""
             raise TranslationError(reason or tr("Boş çeviri döndü"))

@@ -152,8 +152,7 @@ EN = {
 }
 
 
-# Fork: deutsche Oberfläche. Schlüssel sind wie bei EN die türkischen Quelltexte; fehlt ein Eintrag,
-# wird der englische gezeigt.
+# Fork: German interface. Keys are the Turkish source texts as in EN; a missing entry shows the English one.
 DE = {
     "Ayarlar": "Einstellungen",
     "● oyun aranıyor": "● Spiel wird gesucht",
@@ -293,8 +292,27 @@ DE = {
     "Oyun dışında da çevirir: herhangi bir programda metni seçip {} tuşlarına basın.":
         "Übersetzt auch außerhalb des Spiels: in einem beliebigen Programm Text markieren und {} drücken.",
 }
-# Texte, die dieser Fork ergänzt hat: Quelltext ist Englisch (wird auch bei Türkisch so gezeigt).
+# Texts added by this fork: the source text is English (also shown as is for Turkish).
 DE.update({
+    'Built-in local AI (no internet, about 3 GB RAM)': 'Eingebaute lokale KI (ohne Internet, ca. 3 GB Arbeitsspeicher)',
+    'Set up local AI (downloads about {} MB once)': 'Lokale KI einrichten (lädt einmalig ca. {} MB)',
+    'Remove local AI': 'Lokale KI entfernen',
+    'Local AI is set up.': 'Lokale KI ist eingerichtet.',
+    'Not set up yet. Downloads llama.cpp and the Gemma 3 4B model once; after that everything runs on this computer, on the processor only.': 'Noch nicht eingerichtet. Lädt einmalig llama.cpp und das Sprachmodell Gemma 3 4B; danach läuft alles auf diesem Rechner, nur auf dem Prozessor.',
+    'Downloading llama.cpp… {} %': 'llama.cpp wird geladen… {} %',
+    'Downloading the language model… {} %': 'Sprachmodell wird geladen… {} %',
+    'Setup failed: {}': 'Einrichten fehlgeschlagen: {}',
+    'Runs on this computer with no internet, on the processor and normal RAM only (about 3 GB while the program runs). Slower than an online service: a chat line takes a few seconds.': 'Läuft auf diesem Rechner ohne Internet, nur auf Prozessor und normalem Arbeitsspeicher (ca. 3 GB, solange das Programm läuft). Langsamer als ein Online-Dienst: eine Chatzeile braucht ein paar Sekunden.',
+    'Loading the local AI… (takes a moment after the start)': 'Lokale KI wird geladen… (dauert nach dem Start einen Moment)',
+    '✔ Local AI ready.': '✔ Lokale KI bereit.',
+    'The local AI could not be started: {}': 'Die lokale KI ließ sich nicht starten: {}',
+    'The local AI is not set up yet: Settings > Translation service > Set up local AI.': 'Die lokale KI ist noch nicht eingerichtet: Einstellungen > Übersetzungsdienst > Lokale KI einrichten.',
+    'Download incomplete': 'Download unvollständig',
+    'The llama.cpp archive is damaged': 'Das llama.cpp-Archiv ist beschädigt',
+    'llama-server.exe is missing from the archive': 'llama-server.exe fehlt im Archiv',
+    'The model file is too small': 'Die Modelldatei ist zu klein',
+    'The local AI is not set up': 'Die lokale KI ist nicht eingerichtet',
+    'llama.cpp does not answer': 'llama.cpp antwortet nicht',
     "Translate locally only (no internet, no Google fallback)": "Nur lokal übersetzen (kein Internet, kein Ersatz durch Google)",
     "Translation ({}): local model ({}), no internet.": "Übersetzung ({}): lokales Modell ({}), ohne Internet.",
 })
@@ -336,7 +354,7 @@ def tr(text: str) -> str:
 
 
 def language_name(code: str, turkish: str, english: str) -> str:
-    """Name einer Übersetzungssprache in der Sprache der Oberfläche."""
+    """Name of a translation language in the interface language."""
     if _language == "de":
         return LANGUAGE_NAMES_DE.get(code, english)
     return english if _language == "en" else turkish

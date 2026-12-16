@@ -2,6 +2,11 @@
 
 Änderungen dieses Forks gegenüber dem Original. Die Versionsnummer hängt an die des Originals eine vierte Stelle an.
 
+## Unveröffentlicht
+
+- Windows-Programm: eingebaute lokale KI. Ein Knopf in den Einstellungen lädt einmalig llama.cpp und das Sprachmodell Gemma 3 4B (zusammen etwa 2,6 GB); danach übersetzt das Programm ohne Internet, nur auf dem Prozessor (etwa 3 GB Arbeitsspeicher, solange es läuft). Beim Deinstallieren wird beides entfernt.
+- Windows-Programm: Schalter „Nur lokal übersetzen“. Dann fragt das Programm weder Google als Ersatz noch zur Spracherkennung.
+
 ## 1.7.1.1
 
 Grundlage: TranslateForever 1.7.1.

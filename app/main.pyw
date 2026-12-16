@@ -40,6 +40,7 @@ else:
 import bridge  # noqa: E402
 import hotkey  # noqa: E402
 import i18n  # noqa: E402
+import localai  # noqa: E402
 import popup  # noqa: E402
 import settings  # noqa: E402
 import shortcut  # noqa: E402
@@ -59,7 +60,7 @@ DEFAULT_CONFIG = {
     "my_language": "de",                             # fork: Almanca (özgün programda "tr")
     "game_language": "en",
     "ui_language": "",                               # "de" / "en" / "tr"; boşsa Windows'un diline göre
-    "offline": False,                                # fork: nur lokal übersetzen, nichts ins Internet
+    "offline": False,                                # fork: translate locally only, nothing to the internet
     "provider": "google",
     "service": "google",
     "openai": {"base_url": "", "model": "", "api_key": "", "extra": {}},
@@ -356,9 +357,9 @@ def load_config() -> dict:
 
 
 def apply_fork_defaults(config: dict, system: str) -> bool:
-    """Fork: einmalig beim ersten Start mit deutscher Oberfläche. Wer Windows auf Deutsch nutzt und die
-    Oberfläche bisher englisch hatte (Deutsch gab es nicht), bekommt Deutsch; danach gilt die eigene Wahl.
-    Gibt True zurück, wenn die Einstellungen geändert wurden."""
+    """Fork: once, on the first start with a German interface. On a German Windows an English interface
+    (German did not exist before) becomes German; after that the user's own choice stands.
+    Returns True when the settings were changed."""
     if config.get("fork_ui"):
         return False
     config["fork_ui"] = True
@@ -590,6 +591,7 @@ class App:
                              "yalnızca çevirip panoya koyar, Esc vazgeçer."), "note")])
 
         self._write([self._provider_note()])
+        self._start_local_ai()
         if imported_from:
             self._write([(tr("Eski kopyanın ayarları alındı: {}").format(imported_from), "note")])
         self._auto_shortcuts()
@@ -791,6 +793,7 @@ class App:
         except OSError:
             logging.exception("Ayarlar kaydedilemedi")
         self.pool.shutdown(wait=False, cancel_futures=True)
+        localai.stop()                                   # fork: llama.cpp ends with the program
         self.root.destroy()
 
     # ---- günlük --------------------------------------------------------------------
@@ -920,7 +923,29 @@ class App:
         self.translator.clear_cache()
         self._apply_language()
         self._write([(tr("Ayarlar kaydedildi."), "note"), self._provider_note()])
+        self._start_local_ai()
         self._start_hotkey()
+
+    def _start_local_ai(self):
+        """Fork: when the built-in local AI is chosen, start llama.cpp in the background (or stop it)."""
+        if self.config.get("service") != "builtin" or self.config.get("provider") != "openai":
+            localai.stop()
+            return
+        if not localai.installed():
+            self._write([(tr("The local AI is not set up yet: Settings > Translation service > Set up local AI."), "error")])
+            return
+        self._write([(tr("Loading the local AI… (takes a moment after the start)"), "note")])
+
+        def work():
+            try:
+                localai.start()
+                message = (tr("✔ Local AI ready."), "note")
+            except Exception as exc:  # noqa: BLE001
+                logging.warning("local AI: %s", exc)
+                message = (tr("The local AI could not be started: {}").format(tr(str(exc))), "error")
+            self.events.put(("done", lambda: self._write([message])))
+
+        threading.Thread(target=work, daemon=True, name="local-ai").start()
 
     def _reload_config(self):
         """config.json elle düzenlenince köprüyü yeniden başlatmaya gerek kalmadan yeni ayarları alır."""
