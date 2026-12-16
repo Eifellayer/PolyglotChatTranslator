@@ -951,6 +951,19 @@ local function MyTag()
     return (code:match("^%a+") or "tr"):upper()
 end
 TF.MyTag = MyTag
+
+-- Fork: the link after a line shows the language the line seems to be in: "[DE]" for a line in my
+-- language, "[EN>DE]" for an English line (click translates), "[>DE]" when the language is not clear.
+-- Before, it always showed my language, which read as "this line is German".
+function F.LineTag(m)
+    local mine = MyTag()
+    local guess = m and m.guess
+    if not guess then return ">" .. mine end
+    local tag = (guess:match("^%a+") or ""):upper()
+    if tag == "" then return ">" .. mine end
+    if tag == mine then return mine end
+    return tag .. ">" .. mine
+end
 local STORE_LIMIT = 300
 
 local store, order = {}, {}
@@ -1014,7 +1027,7 @@ local function MessageFilter(chatFrame, event, msg, author, ...)
         local m = Remember(lineID, event, msg, author, channelName, UnknownLanguage(language, languageID))
         TF.AutoIncoming(lineID, m, chatFrame)
     end
-    return false, msg .. MARKER:format(lineID, MyTag()), author, ...
+    return false, msg .. MARKER:format(lineID, F.LineTag(store[lineID])), author, ...
 end
 
 -- Gelen mesajın çevrimdışı çevirisini sohbete yazar.
@@ -1073,7 +1086,7 @@ end
 -- holds the keyboard for a moment; so nothing is asked while you type, move or wait for your own
 -- translation (the line waits up to F.AUTO_KEEP seconds, after that its [DE] link is still there).
 -- In combat the translation is shown in the desktop window instead.
-F.AUTO_KEEP, F.AUTO_MAX, F.AUTO_TICK = 30, 6, 1
+F.AUTO_KEEP, F.AUTO_MAX, F.AUTO_TICK = 90, 10, 1
 F.AUTO_KINDS = {
     SAY = true, PARTY = true, PARTY_LEADER = true, RAID = true, RAID_LEADER = true, RAID_WARNING = true,
     INSTANCE_CHAT = true, INSTANCE_CHAT_LEADER = true, GUILD = true, OFFICER = true, WHISPER = true,
@@ -1163,8 +1176,13 @@ function TF.AutoIncoming(lineID, m, chatFrame)
     if not (F.AUTO_KINDS[m.kind] or (DB.autoInPublic and F.PUBLIC_KINDS[m.kind])) then return end
     if lang == DB.offlineMy then return end
     if lang == "en" and not DB.autoInEnglish then return end
-    if not lang and words < 3 then return end            -- "gz", "inv pls": nothing to translate
-    if lang and not sure and words < 2 then return end   -- a single word is too little to go by
+    -- Short lines: the language the author wrote before counts too ("ty all" from someone who writes
+    -- English). Game jargon alone ("gz", "inv") has no words left and is never sent.
+    local known = TF.PlayerLanguage(m.author)
+    local foreignAuthor = known and known ~= DB.offlineMy and (known ~= "en" or DB.autoInEnglish)
+    if known == DB.offlineMy and not (lang and sure) then return end   -- writes my language, unclear line
+    if words < 1 then return end
+    if not lang and words < 2 and not foreignAuthor then return end
     if F.autoSame[m.text] then return end                  -- the program already said: this is your language
     if #F.autoQueue >= F.AUTO_MAX then table.remove(F.autoQueue, 1) end
     F.autoQueue[#F.autoQueue + 1] = { line = lineID, at = GetTime() }

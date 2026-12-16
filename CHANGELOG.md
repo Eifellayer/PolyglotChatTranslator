@@ -4,6 +4,8 @@
 
 ## Unveröffentlicht
 
+- Addon: Der Link hinter einer Chatzeile zeigt jetzt die erkannte Sprache der Zeile: „[DE]“ für eine deutsche Zeile, „[EN>DE]“ für eine englische (Klick übersetzt), „[>DE]“ wenn unklar. Vorher stand dort immer die eigene Sprache, was wie „diese Zeile ist deutsch“ aussah.
+- Addon: Kurze fremdsprachige Zeilen werden ebenfalls von selbst übersetzt, besonders von Spielern, deren Sprache schon bekannt ist. Zeilen warten bis zu 90 Sekunden (vorher 30), wenn gerade gelaufen wird.
 - Windows-Programm: eingebaute lokale KI. Ein Knopf in den Einstellungen lädt einmalig llama.cpp und das Sprachmodell Gemma 3 4B (zusammen etwa 2,6 GB); danach übersetzt das Programm ohne Internet, nur auf dem Prozessor (etwa 3 GB Arbeitsspeicher, solange es läuft). Beim Deinstallieren wird beides entfernt.
 - Windows-Programm: Schalter „Nur lokal übersetzen“. Dann fragt das Programm weder Google als Ersatz noch zur Spracherkennung.
 

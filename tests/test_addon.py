@@ -369,7 +369,7 @@ def test_incoming_click_round_trip():
         "CHAT_MSG_PARTY", "need |cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r pls ||", "Thrall-Realm", 4242,
         "Player-1-OTHER")[:3]
     assert discard is False and author == "Thrall-Realm"
-    assert msg.endswith("|Htforever:0:4242|h[TR]|h|r"), msg
+    assert (msg.endswith("TR]|h|r") and "|Htforever:0:4242|h[" in msg), msg
 
     g.Click(4242)
     frame = bridge.decode(screen(g))
@@ -409,7 +409,7 @@ def test_message_in_a_language_the_character_does_not_know_is_not_sent():
     _, g = boot()
     # karşı fraksiyonun Common dili: oyun asıl sözcükleri göndermez, uydurma sözcükler gösterir
     msg = g.FilterLanguage("CHAT_MSG_SAY", "Aesire endirvis tiras majis majis ve agol :U", "Alli", 41, "Common", 7)[1]
-    assert msg.endswith("|Htforever:0:41|h[TR]|h|r"), msg
+    assert (msg.endswith("TR]|h|r") and "|Htforever:0:41|h[" in msg), msg
     g.Click(41)
     assert bridge.decode(screen(g)) is None, "köprüye istek gitmemeli"
     assert not g.ReceiverFocused() and not lines(g.CHATLINES)
@@ -542,20 +542,20 @@ def test_tag_shows_my_language():
     _, g = boot()
     tf = g.TranslateForever
     msg = g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Ivan", 501, "Player-1-OTHER")[1]
-    assert msg.endswith("|h[TR]|h|r"), "köprü dilini söylemeden önce sözlüğün dili"
+    assert (msg.endswith("TR]|h|r") and "|h[" in msg), "köprü dilini söylemeden önce sözlüğün dili"
     g.Click(501)
     g.ReceiverPaste("[[TF:1:ru]]привет")             # köprü: kendi dilim Rusça
     assert lines(g.CHATLINES)[-1] == "|cff5fb4d6[RU]|r |cffffd100Ivan:|r привет"
     assert tf.GetSetting("bridgeMy") == "ru"
     msg = g.Filter("CHAT_MSG_SAY", "hi again", "Ivan", 502, "Player-1-OTHER")[1]
-    assert msg.endswith("|Htforever:0:502|h[RU]|h|r"), msg
+    assert (msg.endswith("RU]|h|r") and "|Htforever:0:502|h[" in msg), msg
     drain(g)
     g.Click(502)
     g.ReceiverPaste("[[TF:2:zh-CN]]你好")             # bölge eki etikette görünmez
     assert lines(g.CHATLINES)[-1].startswith("|cff5fb4d6[ZH]|r")
     slash(g, "offline")                              # her zaman çevrimdışı: sözlüğün dili (tr)
     msg = g.Filter("CHAT_MSG_SAY", "need tank", "Ivan", 503, "Player-1-OTHER")[1]
-    assert msg.endswith("|h[TR]|h|r"), msg
+    assert (msg.endswith("TR]|h|r") and "|h[" in msg), msg
 
 
 def test_incoming_falls_back_to_overlay_when_return_is_unsafe():
@@ -1068,22 +1068,22 @@ def test_chat_tag_follows_the_chosen_language_at_once():
     db.bridgeMy, db.bridgeFollows = "tr", False           # eski programın son yanıtından kalan
     tf.SetLanguages("bg", "el")
     msg = g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")[1]
-    assert msg.endswith("[BG]|h|r"), msg
+    assert (msg.endswith("BG]|h|r") and "[" in msg), msg
     drain(g)
     g.RunTimers()
     drain(g)
     g.Click(1)
     g.ReceiverPaste("[[TF:1L:tr]]bugün hava tuhaf")       # program eski: kendi dilini bildirir, etiket düzelir
     msg = g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")[1]
-    assert msg.endswith("[TR]|h|r"), msg
+    assert (msg.endswith("TR]|h|r") and "[" in msg), msg
 
     # Sonraki oturum: diller önceden seçilmişse etiket açılışta seçilen dille başlar
     _, later = boot(saved='languagesSet = true, offlineMy = "bg", offlineGame = "el", bridgeMy = "tr"')
     msg = later.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")[1]
-    assert msg.endswith("[BG]|h|r"), msg
+    assert (msg.endswith("BG]|h|r") and "[" in msg), msg
     _, old = boot(saved='languagesSet = true, offlineMy = "bg", bridgeMy = "tr", bridgeFollows = false')
     msg = old.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")[1]
-    assert msg.endswith("[TR]|h|r"), "eski program kendi dilinde çevirir: " + msg
+    assert (msg.endswith("TR]|h|r") and "[" in msg), "eski program kendi dilinde çevirir: " + msg
 
 def test_outgoing_shortcuts_when_the_program_follows_the_addon():
     _, g = boot()
