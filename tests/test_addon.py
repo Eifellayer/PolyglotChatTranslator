@@ -3374,8 +3374,13 @@ def test_fork_reply_language_buttons_and_whispers_in_the_players_language():
     drain(g)
     whisper = g.NewEditBox("WHISPER", "Hans")
     whisper.text = "hallo wie gehts"
+    g.PreSend(whisper)                               # not translated, only its spelling checked
+    frame = bridge.decode(screen(g))
+    assert whisper.text == "" and frame.kind == bridge.KIND_OUTGOING_TO and frame.text.startswith("fix:de\n")
+    whisper.text = "Hallo, wie geht's?"
     g.PreSend(whisper)
-    assert whisper.text == "hallo wie gehts"
+    assert whisper.text == "Hallo, wie geht's?"
+    drain(g)
 
     slash(g, "to ru")
     assert tf.WriteLanguage() == "ru"
@@ -3633,6 +3638,55 @@ def test_fork_a_lost_answer_is_fetched_again_and_the_program_stays_up():
     assert frame is not None and frame.text.split("\n")[1] == "my:auto", "asked again"
     g.ReceiverPaste("[[TF:%sL:de>en@en]]meine Katze hat gestern das Questitem gefressen" % frame.text.split("L")[0])
     assert "meine Katze hat gestern das Questitem gefressen" in _shown(g)[-1]
+
+
+def test_fork_spelling_check_of_own_messages():
+    lua, g = _fork_boot()
+    tf, db = g.TranslateForever, g.TranslateForeverDB
+    assert db.spellcheck is True
+    box = g.NewEditBox("PARTY")
+    box.text = "ich bin glech wieder da"
+    g.PreSend(box)
+    assert box.text == "ich bin glech wieder da", "without the fork's program the message goes as typed"
+    g.ReceiverPaste("[[TF:0L:de>en@fork]]ok")             # the fork's program answered
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@fork]]ok")
+    drain(g)
+    assert db.bridgeFork and tf.BridgeAlive()
+    box.text = "ich bin glech wieder da"
+    g.PreSend(box)
+    assert box.text == ""
+    frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_OUTGOING_TO and frame.text.startswith("fix:de\n"), frame
+    assert frame.text.endswith("/p\nich bin glech wieder da")
+    box.text = "Ich bin gleich wieder da"                # the program typed the corrected line
+    g.PreSend(box)
+    assert box.text == "Ich bin gleich wieder da"
+    drain(g)
+    box.text = "!ich bin glech da"                       # "!" sends as typed
+    g.PreSend(box)
+    assert box.text == "ich bin glech da"
+    db.spellcheck = False
+    box.text = "ich bin glech wieder da"
+    g.PreSend(box)
+    assert box.text == "ich bin glech wieder da"
+
+
+def test_fork_translator_corrects_spelling_only_plausibly():
+    main = _bridge_main()
+    tm = main.translator
+    assert tm.Translator({"provider": "google"}).correct("ich bin glech da", "de") == "ich bin glech da"
+    t = tm.Translator({"provider": "openai", "openai": {"base_url": "http://localhost:1/v1", "model": "m"}})
+    real = tm.openai_compatible
+    replies = []
+    tm.openai_compatible = lambda *a, **k: replies.pop(0)
+    try:
+        replies[:] = ["Ich bin gleich da"]
+        assert t.correct("ich bin glech da", "de") == "Ich bin gleich da"
+        replies[:] = ["Natürlich! Hier ist die korrigierte Nachricht mit allen Satzzeichen: Ich bin gleich da."]
+        assert t.correct("bin glech da", "de") == "bin glech da", "an answer instead of a correction is dropped"
+    finally:
+        tm.openai_compatible = real
 
 if __name__ == "__main__":
     failed = 0

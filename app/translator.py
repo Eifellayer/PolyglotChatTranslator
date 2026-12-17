@@ -122,6 +122,22 @@ DETECT_PROMPT = (
 )
 
 
+# Fork: spelling check of the player's own messages (only with an AI service; Google cannot do it).
+CORRECT_PROMPT = (
+    "You proofread World of Warcraft chat messages written in {language}. Correct spelling, grammar, "
+    "capitalisation and punctuation mistakes only. Keep the wording, the tone, slang, game jargon and "
+    "abbreviations (LFG, LFM, DPS, tank, heal, inv, brb, afk, gz), player names and anything in [brackets] "
+    "exactly as they are. Do not translate, do not rephrase, do not add anything. If there is nothing to "
+    "correct, reply with the message unchanged. Reply with the message only, no quotes or notes."
+)
+
+
+def plausible_correction(original: str, corrected: str) -> bool:
+    """A correction keeps roughly the same length; anything else (an answer, a translation) is dropped."""
+    a, b = len(original.strip()), len(corrected.strip())
+    return b > 0 and 0.7 * a - 3 <= b <= 1.3 * a + 3
+
+
 def parse_language(reply: str) -> str:
     """First word of the model's reply as a language code of this program ("" if unknown)."""
     words = (reply or "").strip().split()
@@ -303,6 +319,26 @@ class Translator:
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = (result, source)
+        return self._cache[key]
+
+    def correct(self, text: str, language: str) -> str:
+        """Fork: the message with spelling, grammar and punctuation corrected. Never blocks a message:
+        without an AI service, on an error or an implausible answer, the text comes back as typed."""
+        if not self.uses_llm():
+            return text
+        key = ("fix:" + language, text)
+        if key not in self._cache:
+            try:
+                result = openai_compatible(text, language, self.config.get("openai") or {},
+                                           prompt=CORRECT_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
+                result = result.strip().strip('"').strip()
+            except TranslationError:
+                result = ""                              # the message goes out as typed
+            if not plausible_correction(text, result):
+                result = text
+            if len(self._cache) > 500:
+                self._cache.clear()
+            self._cache[key] = result
         return self._cache[key]
 
     def translate_quest(self, text: str, target: str) -> str:

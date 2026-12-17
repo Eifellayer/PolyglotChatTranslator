@@ -385,13 +385,14 @@ local function BuildAuto(page)
         { "autoInPublic", T("... also public channels, yells and emotes"), T("Trade, General, LookingForGroup and yells. These can be busy: every translation takes about a second and one runs at a time.") },
         { "autoInCombat", T("In combat: show in the desktop window"), T("During combat the game does not let the translation be written into the chat. On: it is shown in the desktop window instead. Off: the line keeps its [DE] link for later.") },
     }, -92, 1)
-    Note(page, T("While a translation is fetched the game's keyboard is held for a moment (about a second). Nothing is fetched while you type or move; such lines wait up to 30 seconds and otherwise keep their link."), -208)
+    Note(page, T("The desktop program translates a line right away in the background. The result is fetched while you stand still and do not type (the game's keyboard is held for a moment); a line waits up to 90 seconds for that and otherwise keeps its link."), -208)
 
     Section(page, T("Your replies"), -262, T("language buttons next to the chat"))
     Checks(page, {
         { "perPlayer", T("Whispers go out in the recipient's language"), T("The addon remembers the language each player last wrote in. A whisper to that player is translated into it, whatever language button is chosen. Shift+Enter sends as typed.") },
+        { "spellcheck", T("Check the spelling of messages in your language"), T("A message that goes out untranslated (your own language) is first corrected by the desktop program: spelling, grammar and punctuation, the wording stays. Needs an AI service there, such as the built-in local AI. Start a message with \"!\" to send it as typed.") },
     }, -288, 1)
-    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /tf to ru, /tf on, /tf off."), -320)
+    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /tf to ru, /tf on, /tf off."), -350)
 end
 
 local function BuildQuests(page)

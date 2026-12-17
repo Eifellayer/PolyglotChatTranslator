@@ -1502,12 +1502,34 @@ local function SendAuto(text, label, body, again, target)
             return
         end
         BridgeDown()
-        local result = OfflineSendable(text)          -- kaybolmasın: çevrimdışı çevrilip kutuya konur
+        -- kaybolmasın: çevrimdışı çevrilip kutuya konur (fork: a spelling check is never translated)
+        local result = not (target and target:find("^fix:")) and OfflineSendable(text) or nil
         TF.PutInChat(result or text)
         BridgeNotice(result
             and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
             or T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."))
     end)
+end
+
+-- Fork: a message that goes out as typed (my own language) is first corrected by the desktop program
+-- (spelling, grammar, punctuation; the wording stays). Only with the fork's program, which types the
+-- corrected line into the chat itself. Returns true when the message was handed over.
+function F.Spellcheck(box, text, chatType)
+    if not (DB.spellcheck and TRANSLATABLE[chatType]) then return false end
+    if text:sub(1, 1) == "!" then                     -- "!": sent as typed, without the check
+        box:SetText(text:sub(2))
+        return true
+    end
+    if not (DB.bridgeFork and DB.autosend and TF.BridgeAlive()) or OnlyLinks(text) then return false end
+    if (IsShiftKeyDown and IsShiftKeyDown()) or CharCount(text) < 4 then return false end
+    if InCombatLockdown and InCombatLockdown() then return false end
+    local prefix = ChannelPrefix(box, chatType)
+    if not prefix then return false end
+    local label = (LABELS[chatType] or chatType) .. " (" .. T("spelling") .. ")"
+    box:SetText("")
+    passSource = text
+    SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true, "fix:" .. (DB.offlineMy or "de"))
+    return true
 end
 
 local function OnPreSendText(_, box)
@@ -1586,7 +1608,10 @@ local function OnPreSendText(_, box)
             if translate and theirs ~= DB.offlineGame then target = theirs end
         end
     end
-    if translate == shift then return end
+    if translate == shift then
+        if F.Active() then F.Spellcheck(box, text, chatType) end
+        return
+    end
     if text:sub(1, 1) == "!" then                     -- "!" ile başlayan mesaj hiçbir zaman çevrilmez
         box:SetText(text:sub(2))
         return
@@ -2132,6 +2157,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.autoInPublic == nil then DB.autoInPublic = false end  -- ... but not public channels and yells
         if DB.autoInCombat == nil then DB.autoInCombat = false end  -- in combat: show in the desktop window
         if DB.perPlayer == nil then DB.perPlayer = true end         -- whispers go out in the recipient's language
+        if DB.spellcheck == nil then DB.spellcheck = true end       -- messages in my language: spelling corrected
         if type(DB.players) ~= "table" then DB.players = {} end
         if not DB.shiftEnterTranslates then           -- Enter olduğu gibi, Shift+Enter çevirerek gönderir
             DB.shiftEnterTranslates = true

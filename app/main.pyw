@@ -94,6 +94,7 @@ RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
 FORK_MARK = "fork"                                   # "[ping]" yanıtında dil yerine: program bu çatalın sürümü
 AUTO_TARGET = "my:auto"                              # fork: automatic translation; may answer "@wait"
 PREFETCH_WAIT_SECONDS = 1.0                          # fork: how long an "auto" request waits for its prefetch
+FIX_TARGET = "fix:"                                   # fork: "fix:de" = correct the spelling, do not translate
 TO_TARGET = "to:"                                    # fork: "to:da" = bu dile çevir (oyun dilinden bağımsız)
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
@@ -1117,7 +1118,8 @@ class App:
         elif frame.kind == bridge.KIND_OUTGOING_TO:
             # Fork: hedef dil karede yazar (fısıltıda oyuncunun dili). Gerisi KIND_OUTGOING_AUTO gibidir.
             to, label, prefix, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
-            to = translator.language_code(to) or game
+            fix = to.startswith(FIX_TARGET)              # fork: spelling check of a message in my language
+            to = translator.language_code(to[len(FIX_TARGET):] if fix else to) or (my if fix else game)
             now, key = time.monotonic(), to + "\n" + prefix + "\n" + text
             if label.startswith(RETRY_MARK):
                 label = label[len(RETRY_MARK):]
@@ -1126,7 +1128,8 @@ class App:
                     trace.info("yinelenen kare atlandı (mesaj zaten alınmıştı)")
                     return
             self._last_auto = (key, now)
-            self._translate(text, to, f"[{label}] " + tr("sen"), "auto", prefix=prefix, outgoing=True)
+            self._translate(text, to, f"[{label}] " + tr("sen"), "fix-auto" if fix else "auto", prefix=prefix,
+                            outgoing=True)
         elif frame.kind == bridge.KIND_TYPE:
             self._type_ready_line(frame.text.strip())
         elif frame.kind == bridge.KIND_LANGS:
@@ -1254,6 +1257,8 @@ class App:
             try:
                 if mode == "quest":
                     result = self.translator.translate_quest(text, target)
+                elif mode == "fix-auto":
+                    result = self.translator.correct(text, target)
                 elif mode in ("detect", "detect-auto"):
                     pending = self._inflight.get((text, target))
                     if pending is not None and not pending.wait(PREFETCH_WAIT_SECONDS) and mode == "detect-auto":
@@ -1285,7 +1290,7 @@ class App:
                 answer = quest_line(result) if result else tr("(çeviri yapılamadı: {})").format(error[:120])
                 delivery = self._return_to_game(request_id, answer, started, QUEST_RETURN_MAX_SECONDS)
             elif result and mode != "incoming":
-                delivery = self._deliver(result, mode, started, prefix)
+                delivery = self._deliver(result, "auto" if mode == "fix-auto" else mode, started, prefix)
             self.events.put(("done", lambda: self._show(text, result, error, meta, outgoing, delivery)))
 
         self._submit(work)

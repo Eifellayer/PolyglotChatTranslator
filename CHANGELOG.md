@@ -8,6 +8,7 @@
 - Selbsttätige Übersetzung: Das Programm übersetzt eingehende Zeilen vorab, während das Spiel die Tastatur behält; das Addon holt die fertige Übersetzung ab, sobald man kurz steht. Ist sie noch nicht fertig, antwortet das Programm „später“ statt die Tastatur festzuhalten. Vorher verfiel eine Übersetzung, die länger als gut drei Sekunden brauchte (etwa mit der lokalen KI).
 - Addon: Kurze fremdsprachige Zeilen werden ebenfalls von selbst übersetzt, besonders von Spielern, deren Sprache schon bekannt ist. Zeilen warten bis zu 90 Sekunden (vorher 30), wenn gerade gelaufen wird.
 - Windows-Programm: eingebaute lokale KI. Ein Knopf in den Einstellungen lädt einmalig llama.cpp und das Sprachmodell Gemma 3 4B (zusammen etwa 2,6 GB); danach übersetzt das Programm ohne Internet, nur auf dem Prozessor (etwa 3 GB Arbeitsspeicher, solange es läuft). Beim Deinstallieren wird beides entfernt.
+- Rechtschreibprüfung: Nachrichten in der eigenen Sprache, die unübersetzt rausgehen, korrigiert vorher das Programm (Rechtschreibung, Grammatik, Satzzeichen; die Wortwahl bleibt). Braucht einen KI-Dienst, etwa die lokale KI. Schalter im Reiter „Automatik“; mit „!“ am Anfang geht eine Nachricht wie getippt raus.
 - Windows-Programm: Die lokale KI gibt es in zwei Größen, wählbar in den Einstellungen: Groß (Gemma 3 12B, deutlich bessere Übersetzungen, ca. 8 GB Arbeitsspeicher, Voreinstellung) und Klein (Gemma 3 4B, ca. 3 GB).
 - Windows-Programm: Schalter „Nur lokal übersetzen“. Dann fragt das Programm weder Google als Ersatz noch zur Spracherkennung.
 

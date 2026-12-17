@@ -76,6 +76,11 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             failures += 1
             print(f"[FAIL > {target}] {text}: {exc}", flush=True)
+    for text in ("ich bin glech wieder da, muss nur kurtz was essen", "hat jemant lust auf die instanz heute abend?",
+                 "LFM tank für SM, bitte /w", "danke für die grupe leute war echt lustig"):
+        started = time.monotonic()
+        fixed = t.correct(text, "de")
+        print(f"fix {time.monotonic() - started:4.1f} s  {text}\n    -> {fixed}", flush=True)
     started = time.monotonic()
     print("everyday:", t.translate_either("Wo finde ich den Lehrer?", "de", "en"),
           f"({time.monotonic() - started:.1f} s)")
