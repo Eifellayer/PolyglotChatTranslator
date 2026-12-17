@@ -82,6 +82,9 @@ def main() -> int:
         started = time.monotonic()
         fixed = t.correct(text, "de")
         print(f"fix {time.monotonic() - started:4.1f} s  {text}\n    -> {fixed}", flush=True)
+    for text in ("bin gleich zurück, muss kurz afk", "hat wer lust mit in die höhle zu kommen?"):
+        started = time.monotonic()
+        print(f"rp  {time.monotonic() - started:4.1f} s  {text}\n    -> {t.roleplay(text, 'de')}", flush=True)
     started = time.monotonic()
     print("everyday:", t.translate_either("Wo finde ich den Lehrer?", "de", "en"),
           f"({time.monotonic() - started:.1f} s)")

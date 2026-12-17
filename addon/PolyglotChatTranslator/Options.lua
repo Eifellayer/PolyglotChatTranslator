@@ -369,6 +369,10 @@ local function BuildChat(page)
         T("Diller burada, yukarıda seçilir."),
     })
     Note(page, T("Masaüstü programı (PolyglotChatTranslator.exe) sohbeti ve paketlerde olmayan görevleri çevirir. Penceresi oyunun sol üst köşesini örtmemeli."), -330)
+    Section(page, T("Troubleshooting"), -380)
+    Checks(page, {
+        { "debug", T("Keep a debug log"), T("Notes what happens to each chat line (recognised language, waiting, sent, answer). Written on logout or /reload to WTF\\...\\SavedVariables\\PolyglotChatTranslator.lua. Also: /tf debug, /tf debug show, /tf debug clear.") },
+    }, -406, 1)
 end
 
 -- Fork: what is translated on its own
@@ -383,21 +387,19 @@ local function BuildAuto(page)
         { "autoIn", T("Translate foreign-language messages on their own"), T("Say, party, raid, instance, guild and whispers: a line that is not in your language is followed by its translation and the language it came from. Needs the desktop program.") },
         { "autoInEnglish", T("... English ones too"), T("Off: English lines are left alone (click their [DE] link when you want one translated).") },
         { "autoInPublic", T("... also public channels, yells and emotes"), T("Trade, General, LookingForGroup and yells. These can be busy: every translation takes about a second and one runs at a time.") },
+        { "showWindow", T("Show translations in a window of their own"), T("Instead of the chat, translations are collected in a movable window with time and channel, so a fast chat stays readable. Close it with the X; it opens again with the next translation. Also: /pct window.") },
         { "autoInCombat", T("In combat: show in the desktop window"), T("During combat the game does not let the translation be written into the chat. On: it is shown in the desktop window instead. Off: the line keeps its [DE] link for later.") },
     }, -92, 1)
-    Note(page, T("The desktop program translates a line right away in the background. The result is fetched while you stand still and do not type (the game's keyboard is held for a moment); a line waits up to 90 seconds for that and otherwise keeps its link."), -208)
+    Note(page, T("The desktop program translates a line right away in the background. The result is fetched while you stand still and do not type (the game's keyboard is held for a moment); a line waits up to 90 seconds for that and otherwise keeps its link."), -236)
 
-    Section(page, T("Your replies"), -262, T("language buttons next to the chat"))
+    Section(page, T("Your replies"), -290, T("language buttons next to the chat"))
     Checks(page, {
         { "perPlayer", T("Whispers go out in the recipient's language"), T("The addon remembers the language each player last wrote in. A whisper to that player is translated into it, whatever language button is chosen. Shift+Enter sends as typed.") },
+        { "rpMode", T("RP mode: messages go out as roleplay speech"), T("For roleplay servers: you type normally, and a message in your language in say, yell, emote, whisper, party or raid is rewritten by the desktop program as your character would say it. Text in ((double parentheses)) and messages starting with \"!\" go out as typed. Needs an AI service, such as the built-in local AI. Also: /pct rp.") },
         { "spellcheck", T("Check the spelling of messages in your language"), T("A message that goes out untranslated (your own language) is first corrected by the desktop program: spelling, grammar and punctuation, the wording stays. Needs an AI service there, such as the built-in local AI. Start a message with \"!\" to send it as typed.") },
-    }, -288, 1)
+    }, -316, 1)
 
-    Section(page, T("Troubleshooting"), -400)
-    Checks(page, {
-        { "debug", T("Keep a debug log"), T("Notes what happens to each chat line (recognised language, waiting, sent, answer). Written on logout or /reload to WTF\\...\\SavedVariables\\PolyglotChatTranslator.lua. Also: /tf debug, /tf debug show, /tf debug clear.") },
-    }, -426, 1)
-    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /tf to ru, /tf on, /tf off."), -350)
+    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /tf to ru, /tf on, /tf off."), -406)
 end
 
 local function BuildQuests(page)

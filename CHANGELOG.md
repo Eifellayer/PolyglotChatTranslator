@@ -6,6 +6,9 @@
 
 - Eigenes Addon unter neuem Namen: Addon-Ordner `PolyglotChatTranslator`, Programm `PolyglotChatTranslator.exe`, eigene Lua-Globals, eigener Slash-Befehl `/pct` (auch `/polyglot`, das alte `/tf` geht weiter). Original und dieses Addon stören sich nicht mehr gegenseitig.
 - Eigene Sprache beim ersten Start aus der Sprache des Spielclients statt fest Deutsch; wählbar wie bisher in den Einstellungen.
+- Übersetzungen wahlweise in einem eigenen, verschiebbaren Fenster mit Uhrzeit und Kanal statt im Chat (Optionen, Reiter „Automatik“, oder `/pct window`).
+- RP-Modus für Rollenspiel-Server: Nachrichten in der eigenen Sprache in Sagen, Schreien, Emote, Flüstern, Gruppe und Schlachtzug schreibt das Programm so um, wie der Charakter sie sagen würde. `((…))` und `!` gehen wie getippt raus. Schalter in den Optionen oder `/pct rp`; braucht einen KI-Dienst.
+- Rechtschreibprüfung: Eine englische Nachricht wird auf Englisch korrigiert und bleibt englisch.
 - Das Setup entfernt ein installiertes TranslateForever-Programm. Einstellungen und eine bereits geladene lokale KI ziehen in die neuen Ordner um, das Modell wird nicht neu geladen.
 - Die Questpakete des Originals und ihre Werkzeuge sind entfernt; Quests übersetzt das Windows-Programm.
 - Einstellungen des Addons aus `TranslateForever` werden nicht übernommen (eigene SavedVariables-Datei).

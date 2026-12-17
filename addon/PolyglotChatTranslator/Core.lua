@@ -1102,6 +1102,16 @@ end
 local function ShowResult(m, result, chatFrame, note)
     result = Escape(result)
     Fire("translation", m, result)
+    -- Fork: with "own window" on, translations go to a window of their own (Window.lua), with time
+    -- and channel, so fast chats are not flooded with late translations.
+    if DB and DB.showWindow and TF.Window then
+        local stamp = date and date("%H:%M") or ""
+        local label = m.label and m.label ~= "" and ("[" .. Escape(m.label) .. "] ") or ""
+        if TF.Window.Add("|cff999999" .. stamp .. "|r " .. label .. "|cffffd100" .. Escape(m.author) .. ":|r " .. result
+                .. (note and (" |cff999999(" .. note .. ")|r") or "")) then
+            return
+        end
+    end
     local target = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or DEFAULT_CHAT_FRAME
     target:AddMessage("|cff5fb4d6[" .. MyTag() .. "]|r |cffffd100" .. Escape(m.author) .. ":|r " .. result
         .. (note and (" |cff999999(" .. note .. ")|r") or ""))
@@ -1551,7 +1561,7 @@ local function SendAuto(text, label, body, again, target)
         end
         BridgeDown()
         -- kaybolmasın: çevrimdışı çevrilip kutuya konur (fork: a spelling check is never translated)
-        local result = not (target and target:find("^fix:")) and OfflineSendable(text) or nil
+        local result = not (target and (target:find("^fix:") or target:find("^rp:"))) and OfflineSendable(text) or nil
         TF.PutInChat(result or text)
         BridgeNotice(result
             and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
@@ -1562,21 +1572,28 @@ end
 -- Fork: a message that goes out as typed (my own language) is first corrected by the desktop program
 -- (spelling, grammar, punctuation; the wording stays). Only with the fork's program, which types the
 -- corrected line into the chat itself. Returns true when the message was handed over.
+-- Fork: RP mode. A message in my language in these channels is rewritten by the desktop program into
+-- in-character roleplay speech ("rp:de"). "((...))" (out of character) and "!" go out as typed.
+F.RP_KINDS = { SAY = true, YELL = true, EMOTE = true, WHISPER = true, PARTY = true, RAID = true }
+
 function F.Spellcheck(box, text, chatType)
-    if not (DB.spellcheck and TRANSLATABLE[chatType]) then return false end
+    local rp = DB.rpMode and F.RP_KINDS[chatType]
+    if not ((DB.spellcheck or rp) and TRANSLATABLE[chatType]) then return false end
     if text:sub(1, 1) == "!" then                     -- "!": sent as typed, without the check
         box:SetText(text:sub(2))
         return true
     end
+    if rp and text:match("^%s*%(%(") then rp = false end   -- out of character: spelling check only
+    if not (rp or DB.spellcheck) then return false end
     if not (DB.bridgeFork and DB.autosend and TF.BridgeAlive()) or OnlyLinks(text) then return false end
     if (IsShiftKeyDown and IsShiftKeyDown()) or CharCount(text) < 4 then return false end
     if InCombatLockdown and InCombatLockdown() then return false end
     local prefix = ChannelPrefix(box, chatType)
     if not prefix then return false end
-    local label = (LABELS[chatType] or chatType) .. " (" .. T("spelling") .. ")"
+    local label = (LABELS[chatType] or chatType) .. " (" .. (rp and "RP" or T("spelling")) .. ")"
     box:SetText("")
     passSource = text
-    SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true, "fix:" .. (DB.offlineMy or "de"))
+    SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true, (rp and "rp:" or "fix:") .. (DB.offlineMy or "de"))
     return true
 end
 
@@ -2103,6 +2120,14 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     end
     if cmd == "incoming" or cmd == "eingehend" then
         Toggle("autoIn", T("Translate foreign-language messages on their own"))
+        return
+    end
+    if cmd == "rp" then                                 -- /pct rp: roleplay mode on / off
+        Toggle("rpMode", T("RP mode"))
+        return
+    end
+    if cmd == "window" or cmd == "fenster" then          -- /pct window: show or hide the translation window
+        if TF.Window then TF.Window.Toggle() end
         return
     end
     if cmd == "debug" then                              -- /tf debug [show|clear]

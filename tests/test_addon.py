@@ -2993,6 +2993,28 @@ def test_fork_debug_log_notes_what_happens_to_a_line():
     assert tf.GetSetting("debug") is False
 
 
+def test_fork_translations_can_go_to_a_window_of_their_own():
+    lua, g = _fork_boot(", autoIn = true, showWindow = true")
+    tf = g.PolyglotChatTranslator
+    _alive(g)
+    g.Filter("CHAT_MSG_PARTY", "can you wait for me at the entrance", "Bob", 20, "Player-1-OTHER")
+    frame = _fetch_after_prefetch(lua, g)
+    g.ReceiverPaste("[[TF:%sL:de>en@en]]kannst du am eingang auf mich warten" % frame.text.split("L")[0])
+    assert not any("kannst du am eingang" in line for line in _shown(g)), "not in the chat"
+    window = tf.Window
+    assert window.frame.shown and "kannst du am eingang auf mich warten" in window.history[1]
+    assert "Bob" in window.history[1] and "aus Englisch übersetzt" in window.history[1]
+    window.frame.Hide(window.frame)
+    slash(g, "window")
+    assert window.frame.shown
+    tf.SetSetting("showWindow", False)
+    drain(g)
+    g.Filter("CHAT_MSG_PARTY", "where do we meet after the dungeon", "Bob", 21, "Player-1-OTHER")
+    frame = _fetch_after_prefetch(lua, g)
+    g.ReceiverPaste("[[TF:%sL:de>en@en]]wo treffen wir uns nach dem dungeon" % frame.text.split("L")[0])
+    assert any("wo treffen wir uns" in line for line in _shown(g)), "option off: back in the chat"
+
+
 def test_fork_lines_wait_while_typing_and_go_to_the_window_in_combat():
     lua, g = _fork_boot(", autoIn = true, autoInCombat = true")
     _alive(g)
@@ -3382,6 +3404,67 @@ def test_fork_translator_corrects_spelling_only_plausibly():
         assert t.correct("ich bin glech da", "de") == "Ich bin gleich da"
         replies[:] = ["Natürlich! Hier ist die korrigierte Nachricht mit allen Satzzeichen: Ich bin gleich da."]
         assert t.correct("bin glech da", "de") == "bin glech da", "an answer instead of a correction is dropped"
+    finally:
+        tm.openai_compatible = real
+
+
+def test_fork_rp_mode_rewrites_own_messages():
+    lua, g = _fork_boot()
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    g.ReceiverPaste("[[TF:0L:de>en@fork]]ok")
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@fork]]ok")
+    drain(g)
+    slash(g, "rp")
+    assert db.rpMode is True
+    box = g.NewEditBox("SAY")
+    box.text = "bin gleich zurück, muss kurz afk"
+    g.PreSend(box)
+    frame = bridge.decode(screen(g))
+    assert box.text == "" and frame.kind == bridge.KIND_OUTGOING_TO and frame.text.startswith("rp:de\n"), frame
+    box.text = "Habt Geduld, ich kehre in Kürze zurück."  # the program typed the rewritten line
+    g.PreSend(box)
+    assert box.text == "Habt Geduld, ich kehre in Kürze zurück."
+    drain(g)
+    box.text = "((kurz afk, essen))"                     # out of character: only the spelling check
+    g.PreSend(box)
+    frame = bridge.decode(screen(g))
+    assert frame.text.startswith("fix:de\n"), frame.text
+    box.text = "((kurz afk, essen))"
+    g.PreSend(box)
+    drain(g)
+    guild = g.NewEditBox("GUILD")
+    guild.text = "wer kommt heute mit"                   # not an RP channel: spelling check
+    g.PreSend(guild)
+    assert bridge.decode(screen(g)).text.startswith("fix:de\n")
+    guild.text = "Wer kommt heute mit?"
+    g.PreSend(guild)
+    drain(g)
+    db.spellcheck = False
+    guild.text = "wer kommt heute mit"
+    g.PreSend(guild)
+    assert guild.text == "wer kommt heute mit"
+    slash(g, "rp")
+    assert db.rpMode is False
+
+
+def test_fork_translator_roleplay_only_plausibly():
+    main = _bridge_main()
+    tm = main.translator
+    assert tm.Translator({"provider": "google"}).roleplay("bin gleich zurück", "de") == "bin gleich zurück"
+    t = tm.Translator({"provider": "openai", "openai": {"base_url": "http://localhost:1/v1", "model": "m"}})
+    real = tm.openai_compatible
+    replies, prompts = [], []
+    def fake(*a, **k):
+        prompts.append(k.get("prompt", ""))
+        return replies.pop(0)
+    tm.openai_compatible = fake
+    try:
+        replies[:] = ["Habt Geduld, ich kehre in Kürze zurück."]
+        assert t.roleplay("bin gleich zurück", "de") == "Habt Geduld, ich kehre in Kürze zurück."
+        assert "German" in prompts[0] and "roleplay" in prompts[0]
+        replies[:] = ["x" * 400]
+        assert t.roleplay("ok bis gleich", "de") == "ok bis gleich", "an essay is dropped"
     finally:
         tm.openai_compatible = real
 

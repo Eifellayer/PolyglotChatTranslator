@@ -1,0 +1,100 @@
+-- Polyglot Chat Translator: translations in a window of their own instead of the chat.
+-- When chat lines come fast (an instance, a raid) the translations arrive a few seconds later and push
+-- the original lines out of view. With this option on they are collected here, with time, channel and
+-- author; the window can be moved, resized, scrolled with the mouse wheel and closed (it opens again on
+-- the next translation). Position and size are kept in the saved settings.
+local _, ns = ...
+local TF = PolyglotChatTranslator
+if not TF then return end
+local T = TF.T
+
+local W = { MAX_LINES = 300, NAME = "PolyglotChatTranslatorWindow" }
+TF.Window = W
+
+local function SavePlace(frame)
+    local point, _, relativePoint, x, y = frame:GetPoint(1)
+    TF.SetSetting("windowPlace", { point, relativePoint, x, y, frame:GetWidth(), frame:GetHeight() })
+end
+
+function W.Build()
+    if W.frame then return W.frame end
+    local ui = TF.ui
+    local frame = ui and ui.Panel and ui.Panel(UIParent, 0.75) or CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    W.frame = frame
+    _G[W.NAME] = frame
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:SetResizable(true)
+    if frame.SetResizeBounds then frame:SetResizeBounds(220, 90, 900, 700) end
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SavePlace(self)
+    end)
+    local place = TF.GetSetting("windowPlace")
+    if type(place) == "table" and place[1] then
+        frame:SetPoint(place[1], UIParent, place[2], place[3], place[4])
+        frame:SetSize(place[5] or 420, place[6] or 180)
+    else
+        frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 330)
+        frame:SetSize(420, 180)
+    end
+
+    local title = ui and ui.Label and ui.Label(frame, T("Translations"), 12) or frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    if not (ui and ui.Label) then title:SetText(T("Translations")) end
+    title:SetPoint("TOPLEFT", 8, -6)
+    W.title = title
+
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetSize(22, 22)
+    close:SetScript("OnClick", function() frame:Hide() end)
+
+    local lines = CreateFrame("ScrollingMessageFrame", nil, frame)
+    lines:SetPoint("TOPLEFT", 8, -22)
+    lines:SetPoint("BOTTOMRIGHT", -10, 8)
+    if ChatFontNormal then lines:SetFontObject(ChatFontNormal) end
+    lines:SetJustifyH("LEFT")
+    lines:SetFading(false)
+    lines:SetMaxLines(W.MAX_LINES)
+    lines:SetIndentedWordWrap(true)
+    lines:EnableMouseWheel(true)
+    lines:SetScript("OnMouseWheel", function(self, delta)
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            if delta > 0 then self:ScrollToTop() else self:ScrollToBottom() end
+        elseif delta > 0 then self:ScrollUp() else self:ScrollDown() end
+    end)
+    W.lines = lines
+
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMRIGHT", -2, 2)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
+    grip:SetScript("OnMouseUp", function()
+        frame:StopMovingOrSizing()
+        SavePlace(frame)
+    end)
+    W.history = W.history or {}
+    return frame
+end
+
+-- Adds one translated line; opens the window if it was closed. Returns true when shown here.
+function W.Add(text)
+    local frame = W.Build()
+    W.history[#W.history + 1] = text
+    if #W.history > W.MAX_LINES then table.remove(W.history, 1) end
+    W.lines:AddMessage(text)
+    if not frame:IsShown() then frame:Show() end
+    return true
+end
+
+function W.Toggle()
+    local frame = W.Build()
+    if frame:IsShown() then frame:Hide() else frame:Show() end
+end

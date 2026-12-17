@@ -133,6 +133,23 @@ CORRECT_PROMPT = (
 )
 
 
+ROLEPLAY_PROMPT = (
+    "You help a player on a World of Warcraft roleplay (RP) server. Rewrite the chat message as their "
+    "character would say it in {language}: in-character, fitting a medieval fantasy world, a little "
+    "old-fashioned but easy to read, with correct spelling. Keep the meaning, the person spoken to and "
+    "every name. Remove modern slang and game jargon by saying it in words of the world (\"brb\" becomes "
+    "something like \"I shall return shortly\"). Keep anything in [brackets] and in ((double "
+    "parentheses)) exactly as it is. Keep it about as long as the original, at most two sentences more. "
+    "Reply with the message only, no quotes or notes."
+)
+
+
+def plausible_roleplay(original: str, rewritten: str) -> bool:
+    """An RP rewrite may be longer than the message, but not an essay, and chat allows 255 characters."""
+    a, b = len(original.strip()), len(rewritten.strip())
+    return 0 < b <= min(255, 3 * a + 60)
+
+
 def plausible_correction(original: str, corrected: str) -> bool:
     """A correction keeps roughly the same length; anything else (an answer, a translation) is dropped."""
     a, b = len(original.strip()), len(corrected.strip())
@@ -336,6 +353,26 @@ class Translator:
             except TranslationError:
                 result = ""                              # the message goes out as typed
             if not plausible_correction(text, result):
+                result = text
+            if len(self._cache) > 500:
+                self._cache.clear()
+            self._cache[key] = result
+        return self._cache[key]
+
+    def roleplay(self, text: str, language: str) -> str:
+        """Fork: RP mode. The message rewritten as in-character speech. Without an AI service, on an error
+        or an implausible answer it goes out as typed."""
+        if not self.uses_llm():
+            return text
+        key = ("rp:" + language, text)
+        if key not in self._cache:
+            try:
+                result = openai_compatible(text, language, self.config.get("openai") or {},
+                                           prompt=ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
+                result = result.strip().strip('"').strip()
+            except TranslationError:
+                result = ""
+            if not plausible_roleplay(text, result):
                 result = text
             if len(self._cache) > 500:
                 self._cache.clear()
