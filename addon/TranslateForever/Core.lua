@@ -1119,6 +1119,21 @@ function F.Moving()
     return ok and type(speed) == "number" and speed > 0
 end
 
+-- Fork: lines are only fetched once the desktop program answered in this session. The single ask after
+-- login was skipped when the player was moving, and then nothing was translated at all. Now the program
+-- is asked whenever a line waits and it has not answered yet (at most every PING_EVERY seconds; not while
+-- moving, typing or fighting; not while it is known to be closed).
+F.PING_EVERY = 10
+function F.EnsurePing()
+    if TF.BridgeAlive() or BridgeKnownDown() or OfflineAlways() then return end
+    if F.lastPing and GetTime() - F.lastPing < F.PING_EVERY then return end
+    if TF.ChatPending() or F.Moving() or (InCombatLockdown and InCombatLockdown()) then return end
+    F.lastPing = GetTime()
+    TF.Request("my", "[ping]", "ping", function(result)
+        if result then F.PumpAuto() end
+    end)
+end
+
 function F.PumpAuto()
     while not F.autoBusy and #F.autoQueue > 0 do
         local entry = F.autoQueue[1]
@@ -1136,7 +1151,13 @@ function F.PumpAuto()
                 table.remove(F.autoQueue, 1)
                 ShowResult(m, known, m.frame, F.FromNote(m.guess, note))
             elseif not TF.BridgeAlive() then
-                table.remove(F.autoQueue, 1)               -- no desktop program: the link stays for a click
+                if BridgeKnownDown() or OfflineAlways() then
+                    table.remove(F.autoQueue, 1)           -- no desktop program: the link stays for a click
+                else
+                    F.EnsurePing()                         -- not heard from it yet: ask, the line waits
+                    F.AutoLater()
+                    return
+                end
             elseif InCombatLockdown and InCombatLockdown() then
                 table.remove(F.autoQueue, 1)
                 if DB.autoInCombat then SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text) end
@@ -2152,9 +2173,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         -- Fork: lines are only translated on their own once the desktop program has answered in this
         -- session. Ask it once after login (it answers without translating).
         C_Timer.After(6, Safe(function()
-            if not (F.Active() and DB.autoIn) or OfflineAlways() or TF.BridgeAlive() then return end
-            if TF.ChatPending() or F.Moving() then return end
-            TF.Request("my", "[ping]", "ping", function() end)
+            if F.Active() and DB.autoIn then F.EnsurePing() end
         end))
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
     else

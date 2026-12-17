@@ -3213,14 +3213,22 @@ def test_fork_language_guess():
 def test_fork_foreign_lines_are_translated_on_their_own():
     lua, g = _fork_boot(", autoIn = true")
     tf = g.TranslateForever
-    g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan", 5, "Player-1-OTHER")
-    assert bridge.decode(screen(g)) is None, "nothing is asked before the desktop program answered once"
-    _alive(g)
+    g.Filter("CHAT_MSG_PARTY", "кто пойдет в подземелье сегодня", "Ivan", 5, "Player-1-OTHER")
+    frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_REQUEST and frame.text.split("\n")[2] == "[ping]", \
+        "before the desktop program answered once, it is asked first (no line is sent yet)"
+    g.ReceiverPaste("[[TF:1L:de>en]]ok")
+    advance(g, 10)                                   # the ping's frame makes way
+    frame = bridge.decode(screen(g))
+    assert frame and frame.text == "2L\nmy:auto\n[Party] Ivan\nкто пойдет в подземелье сегодня", frame
+    g.ReceiverPaste("[[TF:2L:de>en@ru]]hallo zusammen")
+    drain(g)
+    g.NOTES, g.PRINTS, g.CHATLINES = g.lua_table(), g.lua_table(), g.lua_table()
 
     g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan-Realm", 10, "Player-1-OTHER")
     frame = _fetch_after_prefetch(lua, g)
-    assert frame.kind == bridge.KIND_REQUEST and frame.text == "2L\nmy:auto\n[Party] Ivan-Realm\nкто нибудь идет в мк"
-    g.ReceiverPaste("[[TF:2L:de>en@ru]]geht jemand nach mc")
+    assert frame.kind == bridge.KIND_REQUEST and frame.text == "3L\nmy:auto\n[Party] Ivan-Realm\nкто нибудь идет в мк"
+    g.ReceiverPaste("[[TF:3L:de>en@ru]]geht jemand nach mc")
     assert any("geht jemand nach mc" in line and "(aus Russisch übersetzt)" in line for line in _shown(g)), _shown(g)
     assert tf.PlayerLanguage("Ivan") == "ru" and tf.PlayerLanguage("Ivan-Realm") == "ru"
     assert lines(tf.ReplyLanguages()) == ["de", "en", "ru"], "a reply button for the recognised language"
