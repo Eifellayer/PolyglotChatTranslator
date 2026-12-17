@@ -924,6 +924,10 @@ function TF.Request(target, meta, text, callback)
             local focused = receiver:HasFocus()
             TF.returnDiag = T("alıcı odakta: ") .. (focused and T("evet") or T("hayır"))
                 .. T(", alıcıdaki metin: ") .. (type(text) == "string" and #text or "?") .. T(" bayt")
+            if target == "auto" then                    -- fork: an automatic fetch is simply tried again
+                Resolve(id, nil, "late")                 -- later (the game may not have been in front);
+                return                                   -- it does not mark the program as gone
+            end
             BridgeDown()
             -- Alıcı kutusu odaktaydı ve boş kaldıysa köprü hiç yapıştırmadı: büyük olasılıkla çalışmıyor.
             local nobridge = focused and text == ""
@@ -1090,7 +1094,7 @@ end
 -- translation (the line waits up to F.AUTO_KEEP seconds, after that its [DE] link is still there).
 -- In combat the translation is shown in the desktop window instead.
 F.AUTO_KEEP, F.AUTO_MAX, F.AUTO_TICK = 90, 10, 1
-F.PRE_WAIT, F.WAIT_AGAIN = 1.5, 2          -- fork: seconds between translating ahead and fetching
+F.PRE_WAIT, F.WAIT_AGAIN, F.AUTO_TRIES = 1.5, 2, 6          -- fork: seconds between translating ahead and fetching
 F.AUTO_KINDS = {
     SAY = true, PARTY = true, PARTY_LEADER = true, RAID = true, RAID_LEADER = true, RAID_WARNING = true,
     INSTANCE_CHAT = true, INSTANCE_CHAT_LEADER = true, GUILD = true, OFFICER = true, WHISPER = true,
@@ -1142,12 +1146,16 @@ function F.PumpAuto()
             else
                 local sent = TF.Request("auto", "[" .. m.label .. "] " .. m.author, m.text, function(result, _, source)
                     F.autoBusy = false
-                    if source == "wait" then                  -- fork: still translating, fetch again shortly
+                    -- fork: still translating, or the answer did not come through (the game was not in
+                    -- front): fetch again shortly; the program answers from its cache then
+                    entry.tries = (entry.tries or 0) + 1
+                    if (source == "wait" or not result) and entry.tries < F.AUTO_TRIES then
                         entry.ready = GetTime() + F.WAIT_AGAIN
                         table.insert(F.autoQueue, 1, entry)
                         F.AutoLater()
                         return
                     end
+                    if source == "wait" then result = nil end
                     if result then
                         if source then
                             F.NoteLanguage(m.author, source, 2)

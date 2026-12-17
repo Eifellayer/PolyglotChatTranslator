@@ -3608,6 +3608,24 @@ def test_fork_program_translates_ahead_and_answers_wait():
         release.set()
     assert calls.count("кто нибудь идет в мк") == 2, "prefetch once, then the (here uncached) request"
 
+
+def test_fork_a_lost_answer_is_fetched_again_and_the_program_stays_up():
+    lua, g = _fork_boot(", autoIn = true")
+    tf = g.TranslateForever
+    _alive(g)
+    g.Filter("CHAT_MSG_PARTY", "my cat ate the quest item yesterday", "Bob", 20, "Player-1-OTHER")
+    frame = _fetch_after_prefetch(lua, g)
+    assert frame.kind == bridge.KIND_REQUEST and frame.text.split("\n")[1] == "my:auto"
+    g.RunTimers()                                    # no answer came back (the game was not in front)
+    assert tf.BridgeAlive(), "a lost automatic answer does not mark the program as gone"
+    drain(g)
+    lua.execute("NOW = NOW + 3")
+    g.RunTimers()
+    frame = bridge.decode(screen(g))
+    assert frame is not None and frame.text.split("\n")[1] == "my:auto", "asked again"
+    g.ReceiverPaste("[[TF:%sL:de>en@en]]meine Katze hat gestern das Questitem gefressen" % frame.text.split("L")[0])
+    assert "meine Katze hat gestern das Questitem gefressen" in _shown(g)[-1]
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

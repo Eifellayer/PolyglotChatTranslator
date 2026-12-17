@@ -92,7 +92,7 @@ AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazma
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
 FORK_MARK = "fork"                                   # "[ping]" yanıtında dil yerine: program bu çatalın sürümü
 AUTO_TARGET = "my:auto"                              # fork: automatic translation; may answer "@wait"
-PREFETCH_WAIT_SECONDS = 2.0                          # fork: how long an "auto" request waits for its prefetch
+PREFETCH_WAIT_SECONDS = 1.0                          # fork: how long an "auto" request waits for its prefetch
 TO_TARGET = "to:"                                    # fork: "to:da" = bu dile çevir (oyun dilinden bağımsız)
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
