@@ -124,7 +124,8 @@ DETECT_PROMPT = (
 
 # Fork: spelling check of the player's own messages (only with an AI service; Google cannot do it).
 CORRECT_PROMPT = (
-    "You proofread World of Warcraft chat messages written in {language}. Correct spelling, grammar, "
+    "You proofread World of Warcraft chat messages, usually written in {language}. A message in another "
+    "language (often English) is proofread in that language and stays in it. Correct spelling, grammar, "
     "capitalisation and punctuation mistakes only. Keep the wording, the tone, slang, game jargon and "
     "abbreviations (LFG, LFM, DPS, tank, heal, inv, brb, afk, gz), player names and anything in [brackets] "
     "exactly as they are. Do not translate, do not rephrase, do not add anything. If there is nothing to "

@@ -77,7 +77,8 @@ def main() -> int:
             failures += 1
             print(f"[FAIL > {target}] {text}: {exc}", flush=True)
     for text in ("ich bin glech wieder da, muss nur kurtz was essen", "hat jemant lust auf die instanz heute abend?",
-                 "LFM tank für SM, bitte /w", "danke für die grupe leute war echt lustig"):
+                 "LFM tank für SM, bitte /w", "danke für die grupe leute war echt lustig",
+                 "can sombody help me with this quets pls", "im comming in 5 min, waite for me"):
         started = time.monotonic()
         fixed = t.correct(text, "de")
         print(f"fix {time.monotonic() - started:4.1f} s  {text}\n    -> {fixed}", flush=True)
