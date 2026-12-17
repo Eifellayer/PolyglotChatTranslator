@@ -144,17 +144,32 @@ def open_settings(app) -> None:
     local_state = tk.StringVar(value="")
     ttk.Label(local_frame, textvariable=local_state, wraplength=300, style="TF.Hint.TLabel").pack(side="left", padx=8)
     local_busy = {"on": False}
-    localai.select(config.get("local_model"))
-    size_labels = {"large": tr("Large: Gemma 3 12B (better, about 8 GB RAM)"), "small": tr("Small: Gemma 3 4B (about 3 GB RAM)")}
+    localai.select(config.get("local_model"), config.get("local_gpu_gb"))
+    # Fork: all models to choose from, smallest first; memory in use and download size in the label.
+    size_labels = {key: tr("{name} (about {ram} GB memory, download {size} GB)").format(
+                       name=m["title"], ram=m["ram_gb"], size=("%.1f" % (m["download_mb"] / 1000)).replace(".", tr(".")))
+                   for key, m in sorted(localai.MODELS.items(), key=lambda item: item[1]["download_mb"])}
     size_of = {label: key for key, label in size_labels.items()}
+    gpu_labels = {gb: (tr("Processor only (no graphics memory)") if gb == 0 else tr("up to {} GB graphics memory").format(gb))
+                  for gb in localai.GPU_CHOICES}
+    gpu_of = {label: gb for gb, label in gpu_labels.items()}
+    local_gpu = tk.StringVar(value=gpu_labels.get(localai.GPU_GB, gpu_labels[0]))
+    gpu_frame = ttk.Frame(body, style="TF.TFrame")
+    ttk.Label(gpu_frame, text=tr("Graphics card:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
+    gpu_box = ttk.Combobox(gpu_frame, textvariable=local_gpu, values=list(gpu_labels.values()), state="readonly",
+                           width=34, style="TF.TCombobox")
+    gpu_box.pack(side="left")
+    ttk.Label(gpu_frame, text=tr("Faster with a graphics card; what does not fit stays on the processor."),
+              wraplength=260, style="TF.Hint.TLabel").pack(side="left", padx=8)
     local_size = tk.StringVar(value=size_labels[localai.MODEL_KEY])
     size_box = ttk.Combobox(body, textvariable=local_size, values=list(size_labels.values()), state="readonly",
-                            width=34, style="TF.TCombobox")
+                            width=46, style="TF.TCombobox")
 
     def size_changed(_event=None) -> None:
-        localai.select(size_of[local_size.get()])
+        localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()])
         local_refresh()
     size_box.bind("<<ComboboxSelected>>", size_changed)
+    gpu_box.bind("<<ComboboxSelected>>", size_changed)
 
     def local_refresh() -> None:
         if local_busy["on"]:
@@ -164,7 +179,7 @@ def open_settings(app) -> None:
             local_state.set(tr("Local AI is set up."))
         else:
             local_button.configure(text=tr("Set up local AI (downloads about {} MB once)").format(localai.DOWNLOAD_MB), state="normal")
-            local_state.set(tr("Not set up yet. Downloads llama.cpp and the language model once; after that everything runs on this computer, on the processor only."))
+            local_state.set(tr("Not set up yet. Downloads llama.cpp and the language model once; after that everything runs on this computer."))
 
     def local_click() -> None:
         if localai.installed():
@@ -222,9 +237,11 @@ def open_settings(app) -> None:
             local_frame.grid(row=13, column=0, columnspan=2, sticky="w", pady=(4, 0))
             model_entry.grid_remove()
             size_box.grid(row=10, column=1, sticky="w", pady=3)
+            gpu_frame.grid(row=16, column=0, columnspan=2, sticky="w", pady=(6, 0))
             local_refresh()
         else:
             local_frame.grid_remove()
+            gpu_frame.grid_remove()
             size_box.grid_remove()
             model_entry.grid()
             key_link.grid()
@@ -249,7 +266,7 @@ def open_settings(app) -> None:
     def llm_settings() -> dict:
         preset = chosen()
         if preset["id"] == "builtin":
-            localai.select(size_of[local_size.get()])
+            localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()])
             return localai.settings()
         extra = preset["extra"] if preset["id"] != "custom" else (saved.get("extra") or {})
         return {"base_url": base_url.get().strip(), "model": model.get().strip(),
@@ -306,6 +323,7 @@ def open_settings(app) -> None:
         config["hotkey"] = hotkey_code_of[hotkey_choice.get()]
         config["offline"] = bool(offline.get()) and preset["id"] != "google"
         config["local_model"] = size_of[local_size.get()]
+        config["local_gpu_gb"] = gpu_of[local_gpu.get()]
         if preset["id"] == "google":
             config["provider"] = "google"
         else:

@@ -1,6 +1,7 @@
 """Eklentiyi sahte bir WoW API'siyle gerçek Lua 5.1'de çalıştırır ve ürettiği pikselleri
 masaüstü çözücüsüyle okur.  Gereken: pip install lupa.   Çalıştırma: python tests/test_addon.py
 """
+import json
 import os
 import random
 import sys
@@ -3254,7 +3255,8 @@ def test_fork_local_ai_setup_downloads_and_unpacks():
     with zf.ZipFile(buf, "w") as z:
         z.writestr("build/bin/llama-server.exe", b"exe")
         z.writestr("build/bin/ggml.dll", b"dll")
-    files = {la.LLAMA_URL: buf.getvalue(), la.MODEL_URL: b"m" * 300}
+    la.select("large")
+    files = {la.llama_url(): buf.getvalue(), la.MODEL_URL: b"m" * 300}
     seen = []
 
     class Response(io.BytesIO):
@@ -3286,15 +3288,53 @@ def test_fork_local_ai_setup_downloads_and_unpacks():
             assert os.path.getsize(la.model_path(root)) == 300
             assert (la.MODEL_URL, "bytes=120-") in seen
             assert steps[-1] == ("model", 300, 300)
-            assert not os.path.exists(os.path.join(root, la.LLAMA_ZIP)), "Archiv wird aufgeräumt"
+            assert not os.path.exists(os.path.join(root, la.llama_zip())), "Archiv wird aufgeräumt"
             cmd = la.command(root)
             assert cmd[0].endswith("tf-llama-server.exe") and "-ngl" in cmd and cmd[cmd.index("-ngl") + 1] == "0"
             seen.clear()
             la.install(root=root, opener=opener)
             assert not seen, "schon eingerichtet: nichts wird erneut geladen"
+            # a second model next to it, found by its name pattern in the repository's file list
+            la.select("g4-e4b", gpu_gb=2)
+            la.MODEL_MIN_BYTES = 100
+            repo = la.MODELS["g4-e4b"]["repo"]
+            listing = {"siblings": [{"rfilename": "mmproj-google_gemma-4-E4B-it-f16.gguf"},
+                                    {"rfilename": "google_gemma-4-E4B-it-Q4_K_M.gguf"},
+                                    {"rfilename": "google_gemma-4-E4B-it-Q8_0.gguf"}]}
+            files["https://huggingface.co/api/models/" + repo] = json.dumps(listing).encode()
+            # a tiny GGUF file: header, one string pair, then the layer count
+            import struct
+            def pair(key, kind, raw):
+                return struct.pack("<Q", len(key)) + key + struct.pack("<I", kind) + raw
+            gguf = (b"GGUF" + struct.pack("<IQQ", 3, 0, 2)
+                    + pair(b"general.architecture", 8, struct.pack("<Q", 6) + b"gemma4")
+                    + pair(b"gemma4.block_count", 4, struct.pack("<I", 40)))
+            gguf += b"w" * (4 * (1 << 30) // 1000 - len(gguf))      # stands for a 4 GB file, scaled below
+            files[f"https://huggingface.co/{repo}/resolve/main/google_gemma-4-E4B-it-Q4_K_M.gguf"] = gguf
+            files[la.llama_url()] = buf.getvalue()
+            assert la.llama_url().endswith("vulkan-x64.zip") and not la.installed(root)
+            la.install(root=root, opener=opener)
+            assert la.installed(root) and os.path.exists(os.path.join(root, "llama-vulkan", "ggml.dll"))
+            assert la.model_layers(la.model_path(root)) == 40
+            real_size = os.path.getsize
+            os.path.getsize = lambda path: real_size(path) * 1000 if str(path).endswith(".gguf") else real_size(path)
+            try:
+                cmd = la.command(root)
+                assert cmd[cmd.index("-ngl") + 1] == "16", cmd   # 1.6 of 2 GB usable, 4 GB file, 41 layers
+                la.select("g4-e4b", gpu_gb=8)
+                assert la.command(root)[la.command(root).index("-ngl") + 1] == "all"
+                assert la.MODEL_NAME.endswith("-gpu8"), "a change of graphics memory restarts the server"
+            finally:
+                os.path.getsize = real_size
+            la.remove(root)
+            assert not os.path.exists(la.model_path(root)) and os.path.isdir(root), "the other model stays"
+            la.select("large")
+            la.MODEL_MIN_BYTES = 100
+            assert la.installed(root)
             la.remove(root)
             assert not os.path.exists(root)
     finally:
+        la.select("large")
         la.MODEL_MIN_BYTES = real_min
     assert main.translator.SERVICE_BY_ID["builtin"]["base_url"] == la.BASE_URL
     assert main.translator.llm_ready(la.settings()), "lokal: kein Schlüssel nötig"

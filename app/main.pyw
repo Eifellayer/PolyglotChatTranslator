@@ -68,7 +68,8 @@ DEFAULT_CONFIG = {
     "my_language": "de",                             # fork: Almanca (özgün programda "tr")
     "game_language": "en",
     "ui_language": "",                               # "de" / "en" / "tr"; boşsa Windows'un diline göre
-    "local_model": "large",                          # fork: size of the built-in local AI ("large" / "small")
+    "local_model": "large",                          # fork: model of the built-in local AI (a key of localai.MODELS)
+    "local_gpu_gb": 0,                               # fork: GB of graphics memory the local AI may use (0: none)
     "offline": False,                                # fork: translate locally only, nothing to the internet
     "provider": "google",
     "service": "google",
@@ -88,7 +89,7 @@ DEFAULT_CONFIG = {
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
-                 "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model")
+                 "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -947,7 +948,7 @@ class App:
         if self.config.get("service") != "builtin" or self.config.get("provider") != "openai":
             localai.stop()
             return
-        localai.select(self.config.get("local_model"))
+        localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"))
         if not localai.installed():
             self._write([(tr("The local AI is not set up yet: Settings > Translation service > Set up local AI."), "error")])
             return

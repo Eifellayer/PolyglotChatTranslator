@@ -1,5 +1,6 @@
-"""Fork: compares the two local model sizes on typical chat lines (GitHub workflow "Lokale KI prüfen",
-input compare). Both run exactly as in the program; results, timings and memory are printed side by side.
+"""Fork: compares local models on typical chat lines (GitHub workflow "Lokale KI prüfen", input compare;
+input models: comma-separated keys of localai.MODELS). Each runs exactly as in the program, on the
+processor; results, timings and memory are printed side by side. Each model is removed again after its run.
 """
 import json
 import os
@@ -38,20 +39,55 @@ def run_gemma() -> list[str]:
     return out
 
 
+EXTRA = [("fix", "hat jemant lust auf die instanz heute abend?"), ("fix", "can sombody help me with this quets pls"),
+         ("rp", "bin gleich zurück, muss kurz afk"), ("rp", "hat wer lust mit in die höhle zu kommen?")]
+
+
+def run_extra() -> list[str]:
+    t = translator.Translator({"provider": "openai", "service": "builtin", "offline": True,
+                               "openai": localai.settings(), "style": "everyday"})
+    out = []
+    for kind, text in EXTRA:
+        started = time.monotonic()
+        result = t.correct(text, "de") if kind == "fix" else t.roleplay(text, "de")
+        out.append(f"{time.monotonic() - started:4.1f} s {result}")
+    return out
+
+
 def main() -> int:
-    results = {}
-    for key in ("small", "large"):
+    keys = [k.strip() for k in (os.environ.get("MODELS") or "small,large").split(",") if k.strip() in localai.MODELS]
+    results, extra = {}, {}
+    for key in keys:
         localai.select(key)
         started = time.monotonic()
-        localai.install()
-        print(f"{key}: setup {time.monotonic() - started:.0f} s", flush=True)
-        localai.start(wait=900)
-        results[key] = run_gemma()
-        print(f"{key}: memory", memory(), flush=True)
+        try:
+            localai.install()
+            print(f"{key}: setup {time.monotonic() - started:.0f} s, file {os.path.getsize(localai.model_path()) / 1e9:.2f} GB, "
+                  f"layers {localai.model_layers(localai.model_path())}", flush=True)
+            started = time.monotonic()
+            localai.start(wait=900)
+            print(f"{key}: start {time.monotonic() - started:.0f} s", flush=True)
+            results[key] = run_gemma()
+            extra[key] = run_extra()
+            print(f"{key}: memory", memory(), flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"{key}: FAILED {exc}", flush=True)
+            try:
+                with open(localai.log_path(), encoding="utf-8", errors="replace") as f:
+                    print(f.read()[-3000:], flush=True)
+            except OSError:
+                pass
         localai.stop()
-    for (src, text), a, b in zip(LINES, results["small"], results["large"]):
-        print(f"\n[{src}] {text}\n  4B:  {a}\n  12B: {b}")
-    return 0
+        localai.remove()
+    for i, (src, text) in enumerate(LINES):
+        print(f"\n[{src}] {text}")
+        for key in results:
+            print(f"  {localai.MODELS[key]['title']:12} {results[key][i]}")
+    for i, (kind, text) in enumerate(EXTRA):
+        print(f"\n[{kind}] {text}")
+        for key in extra:
+            print(f"  {localai.MODELS[key]['title']:12} {extra[key][i]}")
+    return 0 if len(results) == len(keys) else 1
 
 
 def memory() -> str:

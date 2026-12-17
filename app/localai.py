@@ -1,11 +1,13 @@
-"""Fork: built-in local AI, no internet and no graphics memory needed.
+"""Fork: built-in local AI, no internet needed.
 
 One click in the settings downloads two things once into %LOCALAPPDATA%\\PolyglotChatTranslator\\local-ai:
-- llama.cpp (MIT), the CPU-only Windows build, from GitHub;
-- a Gemma 3 model (Google's Gemma Terms of Use), 4-bit, 12B (about 7.3 GB) or 4B (about 2.5 GB), from Hugging Face.
-After that the program starts llama.cpp in the background (CPU only, few threads, below normal priority so
-the game stays smooth) and talks to it like any OpenAI compatible service on 127.0.0.1.
-Uses about 8 GB (12B) or 3 GB (4B) of RAM while the program runs.
+- llama.cpp (MIT) for Windows from GitHub: the processor build, or the Vulkan build when the AI may use
+  graphics memory;
+- one of the models in MODELS (Gemma 4 under Apache-2.0, Gemma 3 under Google's Gemma Terms of Use),
+  4-bit, from Hugging Face.
+After that the program starts llama.cpp in the background (few threads, below normal priority so the game
+stays smooth) and talks to it like any OpenAI compatible service on 127.0.0.1. By default it runs on the
+processor only; with a chosen amount of graphics memory as many layers as fit go to the graphics card.
 
 The exe is stored as tf-llama-server.exe so the installer can stop exactly this process without
 touching any other llama.cpp on the computer.
@@ -22,28 +24,53 @@ import urllib.request
 import zipfile
 
 LLAMA_TAG = "b12939"
-LLAMA_ZIP = f"llama-{LLAMA_TAG}-bin-win-cpu-x64.zip"
-LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/{LLAMA_ZIP}"
-# Two sizes of Gemma 3 (ggml-org, 4-bit). "large" translates chat noticeably better but needs about
-# 8 GB of RAM and is slower; "small" fits in about 3 GB.
+# Two builds of llama.cpp: processor only, and Vulkan for any graphics card (NVIDIA, AMD, Intel) without
+# further downloads. The Vulkan build is only fetched when graphics memory is given to the AI.
+LLAMA_BUILDS = {"cpu": "cpu-x64", "gpu": "vulkan-x64"}
+# The models to choose from, all 4-bit (Q4_K_M). "ram_gb" is the memory in use while it runs (on the
+# processor: RAM; with a graphics card the offloaded part sits in graphics memory instead).
+# "large" and "small" keep their keys from earlier versions (saved settings, files already downloaded).
+# "pattern": the file is looked up in the repository's file list (its exact name is the uploader's choice).
 MODELS = {
+    "g4-e2b": {"file": "gemma-4-E2B-it-Q4_K_M.gguf", "repo": "bartowski/google_gemma-4-E2B-it-GGUF",
+               "pattern": "Q4_K_M.gguf", "name": "gemma-4-e2b-it", "title": "Gemma 4 E2B",
+               "min_bytes": 2_400_000_000, "download_mb": 3200, "ram_gb": 4, "license": "Apache-2.0"},
+    "g4-e4b": {"file": "gemma-4-E4B-it-Q4_K_M.gguf", "repo": "bartowski/google_gemma-4-E4B-it-GGUF",
+               "pattern": "Q4_K_M.gguf", "name": "gemma-4-e4b-it", "title": "Gemma 4 E4B",
+               "min_bytes": 4_000_000_000, "download_mb": 5100, "ram_gb": 6, "license": "Apache-2.0"},
+    "g4-12b": {"file": "gemma-4-12B-it-Q4_K_M.gguf", "repo": "bartowski/gemma-4-12B-it-GGUF",
+               "pattern": "Q4_K_M.gguf", "name": "gemma-4-12b-it", "title": "Gemma 4 12B",
+               "min_bytes": 6_500_000_000, "download_mb": 7700, "ram_gb": 9, "license": "Apache-2.0"},
+    "g4-26b": {"file": "gemma-4-26B-A4B-it-Q4_K_M.gguf", "repo": "bartowski/google_gemma-4-26B-A4B-it-GGUF",
+               "pattern": "Q4_K_M.gguf", "name": "gemma-4-26b-a4b-it", "title": "Gemma 4 26B",
+               "min_bytes": 14_000_000_000, "download_mb": 17100, "ram_gb": 19, "license": "Apache-2.0"},
     "large": {"file": "gemma-3-12b-it-Q4_K_M.gguf", "repo": "ggml-org/gemma-3-12b-it-GGUF",
-              "name": "gemma-3-12b-it", "min_bytes": 6_500_000_000, "download_mb": 7300, "ram_gb": 8},
+              "name": "gemma-3-12b-it", "title": "Gemma 3 12B",
+              "min_bytes": 6_500_000_000, "download_mb": 7300, "ram_gb": 8, "license": "Gemma"},
     "small": {"file": "gemma-3-4b-it-Q4_K_M.gguf", "repo": "ggml-org/gemma-3-4b-it-GGUF",
-              "name": "gemma-3-4b-it", "min_bytes": 2_000_000_000, "download_mb": 2600, "ram_gb": 3},
+              "name": "gemma-3-4b-it", "title": "Gemma 3 4B",
+              "min_bytes": 2_000_000_000, "download_mb": 2600, "ram_gb": 3, "license": "Gemma"},
 }
 DEFAULT_MODEL = "large"
+GPU_CHOICES = (0, 1, 2, 3, 4, 6, 8, 12, 16, 24)      # GB of graphics memory for the AI; 0 = processor only
 # The chosen model (select()); module values so the rest of the code reads them in one place.
 MODEL_KEY = MODEL_FILE = MODEL_URL = MODEL_NAME = ""
-MODEL_MIN_BYTES = DOWNLOAD_MB = RAM_GB = 0
+MODEL_MIN_BYTES = DOWNLOAD_MB = RAM_GB = GPU_GB = 0
 
 
-def select(key: str | None) -> str:
-    """Chooses the model by key ("large" / "small"); an unknown key chooses the default."""
-    global MODEL_KEY, MODEL_FILE, MODEL_URL, MODEL_NAME, MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB
+def select(key: str | None, gpu_gb=0) -> str:
+    """Chooses the model by key and how many GB of graphics memory it may use (0: processor only).
+    An unknown key chooses the default."""
+    global MODEL_KEY, MODEL_FILE, MODEL_URL, MODEL_NAME, MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB, GPU_GB
     MODEL_KEY = key if key in MODELS else DEFAULT_MODEL
     model = MODELS[MODEL_KEY]
-    MODEL_FILE, MODEL_NAME = model["file"], model["name"]
+    try:
+        GPU_GB = max(0, int(gpu_gb or 0))
+    except (TypeError, ValueError):
+        GPU_GB = 0
+    MODEL_FILE = model["file"]
+    # The served name tells a running server's model and graphics setting apart (start() restarts on a change).
+    MODEL_NAME = model["name"] + (f"-gpu{GPU_GB}" if GPU_GB else "")
     MODEL_URL = f"https://huggingface.co/{model['repo']}/resolve/main/{MODEL_FILE}"
     MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB = model["min_bytes"], model["download_mb"], model["ram_gb"]
     return MODEL_KEY
@@ -79,8 +106,24 @@ def base_dir() -> str:
     return path
 
 
+def build() -> str:
+    return "gpu" if GPU_GB else "cpu"
+
+
+def llama_dir(root: str | None = None) -> str:
+    return os.path.join(root or base_dir(), "llama" if build() == "cpu" else "llama-vulkan")
+
+
+def llama_zip() -> str:
+    return f"llama-{LLAMA_TAG}-bin-win-{LLAMA_BUILDS[build()]}.zip"
+
+
+def llama_url() -> str:
+    return f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/{llama_zip()}"
+
+
 def server_path(root: str | None = None) -> str:
-    return os.path.join(root or base_dir(), "llama", SERVER_EXE)
+    return os.path.join(llama_dir(root), SERVER_EXE)
 
 
 def log_path(root: str | None = None) -> str:
@@ -138,14 +181,90 @@ def _download(url: str, target: str, progress=None, opener=urllib.request.urlope
     os.replace(part, target)
 
 
+def model_url(opener=urllib.request.urlopen) -> str:
+    """Download address of the chosen model. For a model with a "pattern" the repository's file list is
+    asked for the matching file; if that fails the expected name is tried."""
+    model = MODELS[MODEL_KEY]
+    pattern = model.get("pattern")
+    if pattern:
+        try:
+            request = urllib.request.Request(f"https://huggingface.co/api/models/{model['repo']}",
+                                             headers={"User-Agent": "PolyglotChatTranslator"})
+            with opener(request, timeout=30) as response:
+                names = [str(f.get("rfilename", "")) for f in json.loads(response.read().decode("utf-8")).get("siblings") or []]
+            names = [n for n in names if n.endswith(pattern) and "/" not in n and "mmproj" not in n.lower()]
+            if names:
+                return f"https://huggingface.co/{model['repo']}/resolve/main/{sorted(names, key=len)[0]}"
+        except Exception:  # noqa: BLE001
+            pass
+    return MODEL_URL
+
+
+def model_layers(path: str) -> int:
+    """Number of layers of a GGUF model (its "<architecture>.block_count"), 0 if it cannot be read."""
+    import struct
+    sizes = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+
+    def text(f) -> bytes:
+        (n,) = struct.unpack("<Q", f.read(8))
+        if n > 1 << 24:
+            raise ValueError("string too long")
+        return f.read(n)
+
+    def skip(f, kind: int) -> None:
+        if kind == 8:
+            text(f)
+        elif kind == 9:
+            item, count = struct.unpack("<IQ", f.read(12))
+            if item in sizes:
+                f.seek(sizes[item] * count, 1)
+            else:
+                for _ in range(count):
+                    skip(f, item)
+        else:
+            f.seek(sizes[kind], 1)
+    try:
+        with open(path, "rb") as f:
+            if f.read(4) != b"GGUF":
+                return 0
+            _version, _tensors, pairs = struct.unpack("<IQQ", f.read(20))
+            for _ in range(min(pairs, 4096)):
+                key = text(f)
+                (kind,) = struct.unpack("<I", f.read(4))
+                if key.endswith(b".block_count") and kind in (4, 5, 10, 11):
+                    raw = f.read(sizes[kind])
+                    return int.from_bytes(raw, "little")
+                skip(f, kind)
+    except (OSError, ValueError, KeyError, struct.error):
+        pass
+    return 0
+
+
+def gpu_layers(root: str | None = None) -> str:
+    """The -ngl value: how many layers go to the graphics card for the chosen amount of graphics memory.
+    About 15 % of it, at least 0.4 GB, is left for the context and working buffers."""
+    if not GPU_GB:
+        return "0"
+    path = model_path(root)
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return "0"
+    layers = model_layers(path)
+    usable = max(0.0, GPU_GB * (1 << 30) - max(0.4 * (1 << 30), 0.15 * GPU_GB * (1 << 30)))
+    if usable >= size or not layers:
+        return "all" if usable >= size else "0"
+    return str(max(0, int((layers + 1) * usable / size)))
+
+
 def install(progress=None, root: str | None = None, opener=urllib.request.urlopen) -> None:
     """Downloads llama.cpp and the model. progress(step, done, total) with step "llama" or "model"."""
     root = root or base_dir()
     os.makedirs(root, exist_ok=True)
     if not os.path.isfile(server_path(root)):
-        archive = os.path.join(root, LLAMA_ZIP)
-        _download(LLAMA_URL, archive, progress and (lambda d, t: progress("llama", d, t)), opener)
-        folder = os.path.join(root, "llama")
+        archive = os.path.join(root, llama_zip())
+        _download(llama_url(), archive, progress and (lambda d, t: progress("llama", d, t)), opener)
+        folder = llama_dir(root)
         shutil.rmtree(folder, ignore_errors=True)
         try:
             with zipfile.ZipFile(archive) as z:
@@ -166,7 +285,7 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
         shutil.copyfile(os.path.join(folder, "llama-server.exe"), server_path(root))
         os.remove(archive)
     if not installed(root):
-        _download(MODEL_URL, model_path(root), progress and (lambda d, t: progress("model", d, t)), opener)
+        _download(model_url(opener), model_path(root), progress and (lambda d, t: progress("model", d, t)), opener)
         if os.path.getsize(model_path(root)) < MODEL_MIN_BYTES:
             os.remove(model_path(root))
             raise LocalAIError("The model file is too small")
@@ -174,7 +293,8 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
 
 def command(root: str | None = None) -> list[str]:
     return [server_path(root), "-m", model_path(root), "--host", HOST, "--port", str(PORT),
-            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", "0", "--alias", MODEL_NAME, "--no-webui",
+            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", gpu_layers(root), "-fit", "off",
+            "--alias", MODEL_NAME, "--no-webui",
             # Two slots: the language question and the translation each keep their long instruction cached,
             # so only the new chat line is computed. Gemma uses sliding-window attention, whose cache can
             # only be reused with --swa-full; 8-bit cache entries keep that small. No mmap: the model is
@@ -254,5 +374,17 @@ def stop() -> None:
 
 
 def remove(root: str | None = None) -> None:
+    """Removes the chosen model. llama.cpp goes too once no other model is left."""
     stop()
-    shutil.rmtree(root or base_dir(), ignore_errors=True)
+    root = root or base_dir()
+    for path in (model_path(root), model_path(root) + ".part"):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    try:
+        left = [n for n in os.listdir(root) if n.endswith((".gguf", ".part"))]
+    except OSError:
+        left = []
+    if not left:
+        shutil.rmtree(root, ignore_errors=True)
