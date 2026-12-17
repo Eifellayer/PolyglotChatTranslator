@@ -32,8 +32,9 @@ Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Pr
 
 ## Grenzen
 
-- Jede Übersetzung holt das Windows-Programm über die Zwischenablage ins Spiel. Dabei ist die Tastatur im Spiel kurz belegt. Solange du tippst oder läufst, wird nichts geholt; solche Zeilen warten bis zu 90 Sekunden und behalten sonst ihren Link.
-- Im Kampf schreibt das Spiel keine Übersetzung in den Chat. Die Zeile behält ihren Link; wahlweise zeigt das Windows-Fenster die Übersetzung.
+- Jede Übersetzung bringt das Windows-Programm über die Zwischenablage ins Spiel. Es drückt dazu Strg+Alt+Umschalt+F12 und fügt den Text ein; die Tastatur im Spiel ist dafür einen Augenblick belegt. Das geht auch beim Laufen. Solange du tippst oder Umschalt, Strg oder Alt hältst, wartet das Programm und versucht es bis zu 60 Sekunden lang erneut. Die Zeile behält sonst ihren Link zum Anklicken.
+- Die Tastenkombination Strg+Alt+Umschalt+F12 ist im Spiel für das Addon belegt.
+- Das Spiel muss im Vordergrund sein, damit eine Übersetzung ankommt.
 - In Schlachtfeldern, Bosskämpfen und Mythisch+ verbirgt das Spiel den Chat vor Addons. Dort geht keine Übersetzung.
 - Die eingebaute Spracherkennung ist eine Schätzung anhand häufiger Wörter und Schriftzeichen. Die genaue Sprache meldet das Windows-Programm mit der Übersetzung zurück.
 - Die Questpakete des Originals gehören nicht zu diesem Addon. Quests übersetzt das Windows-Programm.

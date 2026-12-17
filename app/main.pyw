@@ -100,8 +100,15 @@ AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazma
 # Eklenti geri dönüşü 6,5 sn bekler ve karesini 2,5 sn'de bir kez yineler (1.6.10 ve öncesi 4 sn, yinelemez):
 # çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
-FORK_MARK = "fork"                                   # "[ping]" yanıtında dil yerine: program bu çatalın sürümü
+FORK_MARK = "push"                                   # "[ping]" yanıtında dil yerine: program bu çatalın sürümü
 AUTO_TARGET = "my:auto"                              # fork: automatic translation; may answer "@wait"
+# Fork: push. A finished translation is delivered without the addon asking: the program presses the
+# addon's key, waits for its "ready" frame and pastes "[[TFP:<line>:<language>]]text" (no Enter).
+PUSH_MARK = "[[TFP:{}:{}]]"
+PUSH_READY_SECONDS = 0.6                             # how long the "ready" frame is awaited after the key
+PUSH_RETRY_SECONDS = 1.5                             # game not in front, the player types: tried again
+PUSH_KEEP_SECONDS = 60.0                             # a translation older than this is not delivered any more
+PUSH_BATCH = 4                                       # translations pasted together at most
 PREFETCH_WAIT_SECONDS = 1.0                          # fork: how long an "auto" request waits for its prefetch
 FIX_TARGET = "fix:"                                   # fork: "fix:de" = correct the spelling, do not translate
 RP_TARGET = "rp:"                                     # fork: "rp:de" = rewrite as roleplay speech (RP mode)
@@ -480,6 +487,12 @@ class App:
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.prefetch_pool = ThreadPoolExecutor(max_workers=1)   # fork: lines translated ahead, one at a time
         self._inflight: dict[tuple[str, str], threading.Event] = {}
+        self._push_items: list[tuple[str, float]] = []    # fork: (text to paste, time it was ready)
+        self._push_wake = threading.Event()
+        self._no_enter = False                            # the addon takes pasted answers without Enter
+        self._push_ready = threading.Event()              # the addon's "ready" frame was seen
+        self._push_halt = threading.Event()
+        threading.Thread(target=self._push_loop, daemon=True, name="push").start()
         self.events: queue.Queue = queue.Queue()
         self.delivery_lock = threading.Lock()            # pano ve tuş gönderimi sırayla yapılır
         self._parts: dict[str, dict] = {}                 # parçalı istekler (görev çevirisi), no -> parçalar
@@ -810,6 +823,8 @@ class App:
             logging.exception("Ayarlar kaydedilemedi")
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.prefetch_pool.shutdown(wait=False, cancel_futures=True)
+        self._push_halt.set()
+        self._push_wake.set()
         localai.stop()                                   # fork: llama.cpp ends with the program
         self.root.destroy()
 
@@ -1095,8 +1110,12 @@ class App:
     def _on_frame(self, frame: bridge.Frame):
         my, game = self.config["my_language"], self.config["game_language"]
         trace.info("kare tür=%d sıra=%d uzunluk=%d", frame.kind, frame.seq, len(frame.text))
-        if frame.kind == bridge.KIND_PING:
+        if frame.kind == bridge.KIND_READY:              # fork: the addon holds the keyboard for a pushed text
+            self._no_enter = True
+            self._push_ready.set()
+        elif frame.kind == bridge.KIND_PING:
             self._write([(tr("✔ Oyun bağlantısı çalışıyor."), "note")])
+            self._push(PUSH_MARK.format(0, "hello"))     # fork: tells the addon that this program pushes
         elif frame.kind == bridge.KIND_APP_TOGGLE:
             command = frame.text.strip()
             if command == "settings":                    # oyundaki "Çeviri servisi" düğmesi
@@ -1124,7 +1143,8 @@ class App:
             self._translate(text, game, f"[{label}] " + tr("sen"), "auto", prefix=prefix)
         elif frame.kind == bridge.KIND_PREFETCH:           # fork: translate ahead, the addon fetches later
             meta, text = (frame.text.split("\n", 1) + [""])[:2]
-            self._prefetch(text.strip(), my)
+            line = meta.split("|", 1)[0] if "|" in meta else ""    # fork: the addon's line number (push)
+            self._prefetch(text.strip(), my, line if line.isdigit() else "")
         elif frame.kind == bridge.KIND_OUTGOING_TO:
             # Fork: hedef dil karede yazar (fısıltıda oyuncunun dili). Gerisi KIND_OUTGOING_AUTO gibidir.
             to, label, prefix, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
@@ -1190,26 +1210,80 @@ class App:
             else:
                 self._translate(text, my, meta, "detect-auto" if target == AUTO_TARGET else "detect", request_id)
 
-    def _prefetch(self, text: str, target: str):
-        """Fork: translates an incoming line ahead, so the addon's later request is answered from the cache."""
+    def _prefetch(self, text: str, target: str, line: str = ""):
+        """Fork: translates an incoming line ahead. With the addon's line number the translation is then
+        delivered on its own (push); without one the addon's later request is answered from the cache."""
         key = (text, target)
-        if not text or key in self._inflight:
+        if not text or (key in self._inflight and not line):
             return
-        done = self._inflight[key] = threading.Event()
+        done = self._inflight.get(key)
+        if done is None:
+            done = self._inflight[key] = threading.Event()
         trace.info("ön çeviri başladı (%s)", target)
 
         def work():
             started = time.monotonic()
             try:
-                self.translator.translate_detect(text, target)
+                result, source = self.translator.translate_detect(text, target)
                 trace.info("ön çeviri: tamam, %.2f sn", time.monotonic() - started)
-            except Exception as exc:  # noqa: BLE001 - the later request reports the error
+                if line:
+                    same = (source and translator.same_language(source, target)) or \
+                        " ".join(result.split()).casefold() == " ".join(text.split()).casefold()
+                    if same:
+                        trace.info("push: satır %s zaten %s, gönderilmedi", line, target)
+                    else:
+                        self._push(PUSH_MARK.format(line, source or "") + " ".join(result.split()))
+            except Exception as exc:  # noqa: BLE001 - the line keeps its link in the game
                 trace.info("ön çeviri: hata: %s", str(exc)[:150])
             finally:
                 done.set()
                 threading.Timer(60, lambda: self._inflight.pop(key, None)).start()
 
         self.prefetch_pool.submit(work)
+
+    def _push(self, payload: str):
+        """Fork: queues a text for delivery to the addon (see _push_loop)."""
+        self._push_items.append((payload, time.monotonic()))
+        self._push_wake.set()
+
+    def _push_loop(self):
+        """Fork: delivers queued texts. Each try: put the text on the clipboard, press the addon's key, wait
+        for its "ready" frame, paste, restore the clipboard. When the game is not in front, the player
+        holds a modifier key or is typing (no "ready" frame), it is tried again a little later."""
+        while not self._push_halt.is_set():
+            self._push_wake.wait()
+            if self._push_halt.is_set():
+                return
+            now = time.monotonic()
+            self._push_items[:] = [item for item in self._push_items if now - item[1] <= PUSH_KEEP_SECONDS]
+            if not self._push_items:
+                self._push_wake.clear()
+                continue
+            batch = self._push_items[:PUSH_BATCH]
+            if self._push_once("".join(text for text, _at in batch)):
+                del self._push_items[:len(batch)]
+                trace.info("push: %d satır oyuna yazıldı", len(batch))
+            else:
+                trace.info("push: olmadı (%s), yeniden denenecek", bridge.last_failure)
+                self._push_halt.wait(PUSH_RETRY_SECONDS)
+
+    def _push_once(self, text: str) -> bool:
+        hwnd = self.reader.hwnd
+        with self.delivery_lock:
+            self._push_ready.clear()
+            if not bridge.press_push_key(hwnd):
+                return False
+            if not self._push_ready.wait(PUSH_READY_SECONDS):
+                bridge.last_failure = "eklenti hazır değil"
+                return False
+            previous = get_clipboard()
+            if not set_clipboard(text):
+                bridge.last_failure = "pano"
+                return False
+            pasted = bridge.paste_only(hwnd)
+            time.sleep(0.15)                             # the game reads the clipboard
+            set_clipboard(previous if previous is not None else "")
+            return pasted
 
     def _apply_game_languages(self, text: str):
         """Eklentide seçilen diller ("benim dilim\noyun dili"). Diller oyundan seçilir: ayar buna göre
@@ -1383,7 +1457,8 @@ class App:
                 return "overlay"
             time.sleep(max(0.0, RETURN_MIN_SECONDS - (time.monotonic() - started)))
             on_time = time.monotonic() - started <= max_seconds
-            returned = on_time and bridge.paste_and_enter(self.reader.hwnd)
+            paste = bridge.paste_replace if self._no_enter else bridge.paste_and_enter
+            returned = on_time and paste(self.reader.hwnd)
             trace.info("oyuna geri yaz: %s", "tamam" if returned else
                        "olmadı (" + (bridge.last_failure if on_time else "çeviri geç geldi") + ")")
             time.sleep(0.15)                             # oyun panoyu okusun

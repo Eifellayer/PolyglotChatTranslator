@@ -10,6 +10,10 @@
 - RP-Modus für Rollenspiel-Server: Nachrichten in der eigenen Sprache in Sagen, Schreien, Emote, Flüstern, Gruppe und Schlachtzug schreibt das Programm so um, wie der Charakter sie sagen würde. `((…))` und `!` gehen wie getippt raus. Schalter in den Optionen oder `/pct rp`; braucht einen KI-Dienst.
 - Rechtschreibprüfung: Eine englische Nachricht wird auf Englisch korrigiert und bleibt englisch.
 - Das Setup entfernt ein installiertes TranslateForever-Programm. Einstellungen und eine bereits geladene lokale KI ziehen in die neuen Ordner um, das Modell wird nicht neu geladen.
+- Zustellung umgebaut: Das Windows-Programm liefert eine fertige Übersetzung selbst ins Spiel, auch während man läuft. Es drückt dazu eine eigene Tastenkombination (Strg+Alt+Umschalt+F12), das Addon nimmt die Tastatur für einen Augenblick und gibt sie sofort zurück. Das Addon fragt nicht mehr nach und wartet nicht mehr auf Stillstand; Zeilen verfallen dadurch nicht mehr, während man unterwegs ist.
+- Das Programm schickt kein Enter mehr ins Spiel. Vorher konnte ein verspätetes Enter den Chat öffnen. Das Addon übernimmt eingefügten Text sofort.
+- Das Addon merkt sich, dass das Programm selbst liefert, und braucht nach dem Einloggen keine erste Rückfrage mehr.
+- Lokale KI: Auswahl aus mehreren Modellen (Gemma 4 E2B, E4B, 12B und 26B, dazu wie bisher Gemma 3 12B und 4B) und Betrieb auf der Grafikkarte mit einstellbarem Grafikspeicher ab 1 GB; passt das Modell nicht ganz hinein, rechnet der Rest auf dem Prozessor. Das Nachdenken der Gemma-4-Modelle ist abgeschaltet, weil eine Chatzeile sonst 15 bis 30 Sekunden brauchte.
 - Die Questpakete des Originals und ihre Werkzeuge sind entfernt; Quests übersetzt das Windows-Programm.
 - Einstellungen des Addons aus `TranslateForever` werden nicht übernommen (eigene SavedVariables-Datei).
 - Burning Crusade Classic ist nicht mehr eingetragen.

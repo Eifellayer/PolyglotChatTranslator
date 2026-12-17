@@ -300,7 +300,10 @@ def command(root: str | None = None) -> list[str]:
             # only be reused with --swa-full; 8-bit cache entries keep that small. No mmap: the model is
             # held once in RAM instead of being counted twice next to its repacked copy.
             "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--load-mode", "none",
-            "--swa-full", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]
+            "--swa-full", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0",
+            # Gemma 4 thinks before it answers unless told not to: a chat line then took 15 to 30 seconds
+            # instead of one or two, and the largest one never finished in time.
+            "--reasoning", "off"]
 
 
 def running_model(timeout: float = 1.0) -> str:

@@ -57,6 +57,7 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
 F.KIND_PREFETCH = 11               -- "label\ntext": fork, translate an incoming line ahead (an original program skips it)
+F.KIND_READY = 12                  -- "": the receiver box has the keyboard, the program may paste now (push)
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
                                  -- (fısıltıda oyuncunun dili; oyun dilinden farklıysa kullanılır)
 local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
@@ -261,10 +262,17 @@ bridge:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 -- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır.
-local function SendToApp(kind, payload, hold)
+local function SendToApp(kind, payload, hold, urgent)
     F.Log("send kind=%d %s", kind, Utf8Cut(payload or "", 80))
     seq = seq % 255 + 1
-    queue[#queue + 1] = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
+    local item = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
+    if urgent then                                  -- fork: shown at once, ahead of waiting frames
+        table.insert(queue, 1, item)
+        Layout()
+        ShowNext()
+        return
+    end
+    queue[#queue + 1] = item
     if not bridge:IsShown() then
         Layout()
         ShowNext()
@@ -833,7 +841,7 @@ local function LocaleLanguage()
 end
 
 local function ReleaseReceiver()
-    if pendingCount > 0 then return end
+    if pendingCount > 0 or F.grace then return end
     receiver:SetText("")
     receiver:ClearFocus()
     receiver:Hide()
@@ -871,6 +879,10 @@ local function HandleReturn(text)
     if DB then
         if source ~= "" then DB.bridgeFork = true elseif result == "ok" then DB.bridgeFork = false end
     end
+    if source == "push" then                             -- fork: this program delivers translations itself
+        F.pushSeen = true
+        if DB then DB.pushProgram = true end
+    end
     BridgeUp()
     Resolve(tonumber(id), result, nil, source == "wait" and "wait" or TF.LanguageCode(source))   -- fork: "@wait"
     return true
@@ -880,17 +892,106 @@ local function CancelAll()
     for id in pairs(pending) do Resolve(id, nil) end
 end
 
+-- Fork: push. The desktop program delivers a finished translation on its own: it presses a key combination
+-- that is bound to a hidden button here (F.PUSH_KEY); the button gives the receiver box the keyboard and
+-- shows a "ready" frame; the program sees the frame and pastes "[[TFP:<line>:<language>]]text" (several
+-- in a row are possible); the box lets go of the keyboard at once. No Enter is sent, the keyboard is held
+-- for a fraction of a second, and it works while the player moves. If a text box is open (the player is
+-- typing) no "ready" frame is shown and the program tries again a little later.
+F.PUSH_KEY, F.PUSH_MARK, F.PUSH_OPEN = "ALT-CTRL-SHIFT-F12", "[[TFP:", 0.8
+F.pushOpen, F.pushSeen = false, false
+
+function F.PushClose()
+    if not F.pushOpen then return end
+    F.pushOpen = false
+    ReleaseReceiver()
+end
+
+function F.PushReady()
+    if not DB or F.pushOpen then return end
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    if IsSecret(focus) or (focus ~= nil and focus ~= receiver) or pendingCount > 0 then
+        F.Log("push: not now (a text box is open or an answer is awaited)")
+        return
+    end
+    F.pushOpen = true
+    receiver:SetText("")
+    receiver:Show()
+    receiver:SetFocus()
+    SendToApp(F.KIND_READY, "", nil, true)
+    C_Timer.After(F.PUSH_OPEN, F.PushClose)             -- nothing pasted: give the keyboard back
+end
+
+-- One pushed text holds one or more "[[TFP:<line>:<what>]]text" parts. Returns true if it was one.
+function F.HandlePush(text)
+    local start = text:find(F.PUSH_MARK, 1, true)
+    if not start then return false end
+    F.PushClose()
+    F.pushSeen = true
+    if DB then DB.bridgeFork, DB.pushProgram = true, true end
+    BridgeUp()
+    text = text:sub(start)
+    local position = 1
+    while true do
+        local from, to, line, what = text:find("%[%[TFP:(%d+):([%a%-]*)%]%]", position)
+        if not from then break end
+        local nextFrom = text:find(F.PUSH_MARK, to + 1, true)
+        local body = text:sub(to + 1, (nextFrom or 0) - 1)
+        position = nextFrom or (#text + 1)
+        F.Log("push: line %s (%s)", line, what)
+        if what ~= "hello" and F.PushArrived then F.PushArrived(tonumber(line), what, body) end
+        if not nextFrom then break end
+    end
+    return true
+end
+
 receiver:SetScript("OnEnterPressed", Safe(function(self)
     local text = self:GetText()
     self:SetText("")
+    if text == "" and (F.pushOpen or F.grace) then       -- the Enter after a text that was already taken
+        F.grace = false
+        if F.pushOpen then F.PushClose() else ReleaseReceiver() end
+        return
+    end
+    if F.HandlePush(text) then return end
     if not HandleReturn(text) then CancelAll() end      -- kullanıcı Enter'a bastı: beklemeyi bırak
 end))
-receiver:SetScript("OnEscapePressed", CancelAll)
-receiver:SetScript("OnTextChanged", function(self, userInput)
+receiver:SetScript("OnEscapePressed", function()
+    F.PushClose()
+    CancelAll()
+end)
+receiver:SetScript("OnTextChanged", Safe(function(self, userInput)
     if not userInput then return end                    -- klavyeden yazılan tek harfler yutulur
     local text = self:GetText()
-    if text ~= "" and CharCount(text) <= 1 then self:SetText("") end
-end)
+    if text ~= "" and CharCount(text) <= 1 then self:SetText("") return end
+    -- fork: a pushed translation needs no Enter; it is taken as soon as it is pasted
+    if text:find(F.PUSH_MARK, 1, true) then
+        self:SetText("")
+        F.HandlePush(text)
+    elseif text:find("%[%[TF:%d+[^%]]*%]%]") then
+        -- An answer to a request is taken as it is pasted too, so the program need not press Enter (an
+        -- Enter that came after the box let go of the keyboard opened the chat). An older program still
+        -- sends one: the box keeps the keyboard for a moment to swallow it.
+        self:SetText("")
+        F.grace = true
+        HandleReturn(text)
+        C_Timer.After(0.25, function()
+            if F.grace then
+                F.grace = false
+                ReleaseReceiver()
+            end
+        end)
+    end
+end))
+
+F.pushButton = CreateFrame("Button", "PolyglotChatTranslatorPush", UIParent)
+F.pushButton:SetScript("OnClick", Safe(function() F.PushReady() end))
+function F.BindPush()
+    if F.pushBound or not SetOverrideBindingClick then return end
+    if InCombatLockdown and InCombatLockdown() then return end       -- bound when the fight is over
+    SetOverrideBindingClick(F.pushButton, true, F.PUSH_KEY, "PolyglotChatTranslatorPush")
+    F.pushBound = true
+end
 
 -- Çeviriyi oyuna geri almak şu an mümkün mü? (Klavye odağını kısa süre alıcı kutusu tutar.)
 -- Olmuyorsa ikinci değer nedenini söyler; köprü az önce yanıt vermediyse üçüncü değer "down" olur.
@@ -1127,6 +1228,7 @@ end
 -- translation (the line waits up to F.AUTO_KEEP seconds, after that its [DE] link is still there).
 -- In combat the translation is shown in the desktop window instead.
 F.AUTO_KEEP, F.AUTO_MAX, F.AUTO_TICK = 90, 10, 1
+F.PUSH_KEEP = 60                                         -- a pushed answer is awaited this long, then the fetch flow is over
 F.PRE_WAIT, F.WAIT_AGAIN, F.AUTO_TRIES = 1.5, 2, 6          -- fork: seconds between translating ahead and fetching
 F.AUTO_KINDS = {
     SAY = true, PARTY = true, PARTY_LEADER = true, RAID = true, RAID_LEADER = true, RAID_WARNING = true,
@@ -1196,6 +1298,14 @@ function F.PumpAuto()
             if known then
                 table.remove(F.autoQueue, 1)
                 ShowResult(m, known, m.frame, F.FromNote(m.guess, note))
+            elseif entry.sent and F.pushSeen then
+                -- fork: the program pushes the answer; nothing is fetched and no keyboard is taken
+                if GetTime() - entry.at > F.PUSH_KEEP then
+                    table.remove(F.autoQueue, 1)
+                else
+                    F.AutoLater()
+                    return
+                end
             elseif not TF.BridgeAlive() then
                 if BridgeKnownDown() or OfflineAlways() then
                     F.Log("auto: dropped, no program (%s)", Utf8Cut(m.text, 40))
@@ -1257,6 +1367,26 @@ function F.PumpAuto()
     end
 end
 
+-- Fork: a pushed translation for the remembered line. what: the detected language, or "same" (the line
+-- is in my language after all).
+function F.PushArrived(lineID, what, result)
+    for i, entry in ipairs(F.autoQueue) do
+        if entry.line == lineID then table.remove(F.autoQueue, i) break end
+    end
+    local m = store[lineID]
+    if not m or not result or result == "" then return end
+    local source = TF.LanguageCode(what)
+    if source then F.NoteLanguage(m.author, source, 2) end
+    if what == "same" or source == DB.offlineMy or F.SameText(result, m.text) then
+        if F.autoSameCount > 300 then F.autoSame, F.autoSameCount = {}, 0 end
+        if not F.autoSame[m.text] then F.autoSame[m.text] = true; F.autoSameCount = F.autoSameCount + 1 end
+        return
+    end
+    if not (F.Active() and DB.autoIn) then return end
+    MemoryPut("in", m.text, result)
+    ShowResult(m, result, m.frame, F.FromNote(source or m.guess))
+end
+
 -- Called once for each new chat line (MessageFilter). m: the remembered line.
 function TF.AutoIncoming(lineID, m, chatFrame)
     if not (DB and m and F.Detect) or m.foreign then return end
@@ -1286,10 +1416,16 @@ function TF.AutoIncoming(lineID, m, chatFrame)
     F.autoQueue[#F.autoQueue + 1] = entry
     -- Fork: the program translates ahead (its own frame kind; an original program skips it) while the game
     -- keeps the keyboard. The answer is fetched later, when the player stands still, from the program's cache.
-    if TF.BridgeAlive() and not (InCombatLockdown and InCombatLockdown())
-            and not MemoryGet("in", m.text) and not PhraseToMine(m.text) then
-        SendToApp(F.KIND_PREFETCH, Utf8Cut("[" .. m.label .. "] " .. m.author, 90) .. "\n" .. Utf8Cut(m.text, 255))
+    -- The frame starts with the line's number, so the program can deliver the translation on its own
+    -- (push, see F.HandlePush) as soon as it is ready, also while the player moves or fights.
+    if not MemoryGet("in", m.text) and not PhraseToMine(m.text) and not OfflineAlways() then
+        SendToApp(F.KIND_PREFETCH, lineID .. "|" .. Utf8Cut("[" .. m.label .. "] " .. m.author, 90) .. "\n" .. Utf8Cut(m.text, 255))
         entry.ready = GetTime() + F.PRE_WAIT
+        entry.sent = true
+        if F.pushSeen then                               -- the program delivers: nothing to fetch, nothing waits
+            table.remove(F.autoQueue)
+            F.Log("auto: sent, the program delivers (%s)", Utf8Cut(m.text, 40))
+        end
     end
     F.PumpAuto()
 end
@@ -2219,6 +2355,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
 events:RegisterEvent("UI_SCALE_CHANGED")
 events:SetScript("OnEvent", Safe(function(self, event, arg1)
@@ -2284,6 +2421,12 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         SetupIncoming()
         SetupOutgoing()
         FixChatFonts()
+        F.BindPush()
+        -- Remembered from the last session: lines go out at once and the program delivers them, without
+        -- waiting for a first answer (asking needs the keyboard, which is not free while the player moves).
+        if DB and DB.pushProgram then F.pushSeen = true end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        F.BindPush()                                     -- fork: could not be bound during a fight
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         C_Timer.After(3, function()

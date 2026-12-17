@@ -117,6 +117,8 @@ function GetCursorPosition() return CURSOR_X, CURSOR_Y end
 function UnitGUID() return "Player-1-ME" end
 function GetTime() return NOW end
 function InCombatLockdown() return COMBAT end
+BINDINGS = {}
+function SetOverrideBindingClick(owner, priority, key, button) BINDINGS[key] = button end
 function GetCurrentKeyBoardFocus() return FOCUS end
 function strlenutf8(s) local _, n = s:gsub("[^\128-\191]", "") return n end
 SHIFT, IN_GROUP, IN_RAID, IN_GUILD, SENT, BINDINGS = false, false, false, false, {}, {}
@@ -2878,10 +2880,16 @@ def test_fork_foreign_lines_are_translated_on_their_own():
     tf = g.PolyglotChatTranslator
     g.Filter("CHAT_MSG_PARTY", "кто пойдет в подземелье сегодня", "Ivan", 5, "Player-1-OTHER")
     frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_PREFETCH and frame.text == "5|[Party] Ivan\nкто пойдет в подземелье сегодня", \
+        "the line goes out at once, with its number, and takes no keyboard"
+    advance(g, 10)
+    frame = bridge.decode(screen(g))
     assert frame.kind == bridge.KIND_REQUEST and frame.text.split("\n")[2] == "[ping]", \
-        "before the desktop program answered once, it is asked first (no line is sent yet)"
+        "before the desktop program answered once, it is asked first"
     g.ReceiverPaste("[[TF:1L:de>en]]ok")
-    advance(g, 10)                                   # the ping's frame makes way
+    drain(g)                                         # the ping's frame makes way
+    lua.execute("NOW = NOW + 2")
+    g.RunTimers()                                    # an older program does not deliver: the answer is fetched
     frame = bridge.decode(screen(g))
     assert frame and frame.text == "2L\nmy:auto\n[Party] Ivan\nкто пойдет в подземелье сегодня", frame
     g.ReceiverPaste("[[TF:2L:de>en@ru]]hallo zusammen")
@@ -2959,6 +2967,69 @@ def test_fork_foreign_lines_are_translated_on_their_own():
     assert bridge.decode(screen(g)).text.endswith("я уже иду к вам")
 
 
+def _push_click(g):
+    """The desktop program presses the addon's key: the hidden button is clicked."""
+    button = g.PolyglotChatTranslatorPush
+    button.scripts.OnClick(button)
+
+
+def test_fork_program_delivers_translations_on_its_own_also_while_moving():
+    lua, g = _fork_boot(", autoIn = true")
+    tf = g.PolyglotChatTranslator
+    g.FireEvent("PLAYER_LOGIN")
+    assert g.BINDINGS["ALT-CTRL-SHIFT-F12"] == "PolyglotChatTranslatorPush", "the program's key reaches the addon"
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@push]]ok")           # this program delivers on its own
+    drain(g)
+    g.NOTES, g.PRINTS, g.CHATLINES = g.lua_table(), g.lua_table(), g.lua_table()
+    assert not g.ReceiverFocused()
+
+    lua.execute("function IsPlayerMoving() return true end function GetUnitSpeed() return 7 end")
+    g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan", 10, "Player-1-OTHER")
+    g.Filter("CHAT_MSG_PARTY", "can you wait for me at the entrance", "Bob", 11, "Player-1-OTHER")
+    frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_PREFETCH and frame.text == "10|[Party] Ivan\nкто нибудь идет в мк", frame
+    assert not g.ReceiverFocused(), "sending a line takes no keyboard"
+    drain(g)
+    for _ in range(3):                                   # nothing is fetched: no request, no keyboard
+        lua.execute("NOW = NOW + 3")
+        g.RunTimers()
+        assert bridge.decode(screen(g)) is None and not g.ReceiverFocused()
+
+    # the player is typing: the key does nothing, the program tries again later
+    lua.execute("FOCUS = {}")
+    _push_click(g)
+    assert bridge.decode(screen(g)) is None and not g.ReceiverFocused()
+    lua.execute("FOCUS = nil")
+
+    # the key: the box takes the keyboard and says so; both translations come in one paste, without Enter
+    _push_click(g)
+    frame = bridge.decode(screen(g))
+    assert frame is not None and frame.kind == bridge.KIND_READY and g.ReceiverFocused()
+    g.ReceiverType("[[TFP:10:ru]]geht jemand nach mc[[TFP:11:en]]kannst du am eingang auf mich warten")
+    assert not g.ReceiverFocused(), "the keyboard is given back at once"
+    shown = _shown(g)
+    assert any("geht jemand nach mc" in line and "(aus Russisch übersetzt)" in line for line in shown), shown
+    assert any("kannst du am eingang auf mich warten" in line and "aus Englisch" in line for line in shown), shown
+    assert tf.PlayerLanguage("Ivan") == "ru"
+    assert g.PolyglotChatTranslatorDB.pushProgram, "remembered: the next session needs no first answer"
+    drain(g)
+
+    # nothing pasted after the key: the keyboard comes back by itself
+    _push_click(g)
+    assert g.ReceiverFocused()
+    g.RunTimers()
+    assert not g.ReceiverFocused()
+    drain(g)
+
+    # an answer to a request needs no Enter either; an older program's Enter afterwards is swallowed
+    g.Click(10)
+    frame = bridge.decode(screen(g))
+    if frame is not None and frame.kind == bridge.KIND_REQUEST:
+        g.ReceiverType("[[TF:%sL:de>en@ru]]geht jemand nach mc" % frame.text.split("L")[0])
+        g.RunTimers()
+        assert not g.ReceiverFocused()
+
 def test_fork_secret_movement_speed_does_not_stop_automatic_translation():
     lua, g = boot(language="de", translate_all=False, saved=FORK + ", autoIn = true", secrets=True)
     g.lua_table = lua.table
@@ -3034,6 +3105,8 @@ def test_fork_lines_wait_while_typing_and_go_to_the_window_in_combat():
 
     lua.execute("COMBAT = true")
     g.Filter("CHAT_MSG_PARTY", "я уже иду к вам", "Ivan", 11, "Player-1-OTHER")
+    assert bridge.decode(screen(g)).kind == bridge.KIND_PREFETCH
+    advance(g, 10)
     frame = bridge.decode(screen(g))
     assert frame.kind == bridge.KIND_INCOMING and frame.text == "Party\nIvan\nя уже иду к вам"
 
@@ -3158,7 +3231,7 @@ def test_fork_program_reports_the_language_and_takes_an_explicit_target():
     fake._submit = lambda work: work()
     fake._return_to_game = lambda request_id, answer, started: answers.append((request_id, answer))
     fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 5, "9L\nmy:lang\n[ping]\nping"))
-    assert answers == [("9L:de>en@fork", "ok")], answers
+    assert answers == [("9L:de>en@push", "ok")], answers
 
 
 def test_fork_german_interface_covers_every_english_text():
@@ -3380,6 +3453,56 @@ def test_fork_program_translates_ahead_and_answers_wait():
         release.set()
     assert calls.count("кто нибудь идет в мк") == 2, "prefetch once, then the (here uncached) request"
 
+
+def test_fork_program_pushes_a_finished_translation_without_enter():
+    import threading as th
+    from concurrent.futures import ThreadPoolExecutor
+    main = _bridge_main()
+
+    class Translator:
+        last_fallback = ""
+
+        def translate_detect(self, text, target):
+            return ("hallo zusammen", "de") if text == "hallo zusammen" else ("geht jemand nach mc", "ru")
+
+    pushed = []
+    app = main.App.__new__(main.App)
+    app._inflight, app.prefetch_pool = {}, ThreadPoolExecutor(max_workers=1)
+    app.translator, app._push = Translator(), pushed.append
+    app._prefetch("кто нибудь идет в мк", "de", "10")
+    app._prefetch("hallo zusammen", "de", "11")          # my language already: nothing to deliver
+    app.prefetch_pool.shutdown(wait=True)
+    assert pushed == ["[[TFP:10:ru]]geht jemand nach mc"], pushed
+
+    # delivery: the key, the addon's "ready" frame, then Ctrl+V alone; the clipboard gets its text back
+    keys, clipboard = [], ["mine"]
+    app = main.App.__new__(main.App)
+    app.reader, app.delivery_lock, app._push_ready = type("R", (), {"hwnd": 7})(), th.Lock(), th.Event()
+    saved = main.bridge.press_push_key, main.bridge.paste_only, main.get_clipboard, main.set_clipboard, \
+        main.PUSH_READY_SECONDS
+    main.get_clipboard = lambda: clipboard[-1]
+    main.set_clipboard = lambda text: clipboard.append(text) or True
+    main.bridge.paste_only = lambda hwnd: keys.append(("paste", clipboard[-1])) or True
+    main.PUSH_READY_SECONDS = 0.05
+    try:
+        main.bridge.press_push_key = lambda hwnd: keys.append("key") or True
+        assert app._push_once("[[TFP:10:ru]]text") is False, "no ready frame (the player types): nothing is pasted"
+        assert keys == ["key"] and clipboard == ["mine"]
+        main.bridge.press_push_key = lambda hwnd: (keys.append("key"), app._push_ready.set()) and True
+        assert app._push_once("[[TFP:10:ru]]text") is True
+        assert keys[-1] == ("paste", "[[TFP:10:ru]]text") and clipboard[-1] == "mine"
+    finally:
+        main.bridge.press_push_key, main.bridge.paste_only, main.get_clipboard, main.set_clipboard, \
+            main.PUSH_READY_SECONDS = saved
+    # the game's pixel frame "ready" is what releases the paste, and it switches the Enter off for answers
+    import types
+    fake = types.SimpleNamespace(config={"my_language": "de", "game_language": "en"}, _parts={}, _recent_requests={},
+                                 _last_auto=None, _no_enter=False, _push_ready=th.Event())
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_READY, 1, ""))
+    assert fake._push_ready.is_set() and fake._no_enter
+    source = open(os.path.join(ROOT, "app", "bridge.py"), encoding="utf-8").read()
+    body = source[source.index("def paste_only"):source.index("def paste_only") + 600]
+    assert "VK_RETURN" not in body and "VK_RETURN" not in source[source.index("def paste_replace"):source.index("def paste_only")]
 
 def test_fork_a_lost_answer_is_fetched_again_and_the_program_stays_up():
     lua, g = _fork_boot(", autoIn = true")
