@@ -3296,6 +3296,41 @@ def test_fork_foreign_lines_are_translated_on_their_own():
     assert bridge.decode(screen(g)).text.endswith("я уже иду к вам")
 
 
+def test_fork_secret_movement_speed_does_not_stop_automatic_translation():
+    lua, g = boot(language="de", translate_all=False, saved=FORK + ", autoIn = true", secrets=True)
+    g.lua_table = lua.table
+    # Forever hides the speed in instances: a "number" that cannot be compared
+    lua.execute("""
+        local realType = type
+        function type(v) if v == SECRET then return "number" end return realType(v) end
+        function GetUnitSpeed() return SECRET end
+    """)
+    _alive(g)
+    g.Filter("CHAT_MSG_PARTY", "can you wait for me at the entrance", "Bob", 20, "Player-1-OTHER")
+    frame = _fetch_after_prefetch(lua, g)
+    assert frame is not None and frame.text.split("\n")[1] == "my:auto", frame and frame.text
+    g.ReceiverPaste("[[TF:%sL:de>en@en]]kannst du am eingang auf mich warten" % frame.text.split("L")[0])
+    assert any("kannst du am eingang auf mich warten" in line for line in _shown(g)), _shown(g)
+
+
+def test_fork_debug_log_notes_what_happens_to_a_line():
+    lua, g = _fork_boot(", autoIn = true")
+    tf = g.TranslateForever
+    g.Filter("CHAT_MSG_PARTY", "can you wait for me at the entrance", "Bob", 20, "Player-1-OTHER")
+    assert tf.GetSetting("debugLog") is None, "off by default, nothing kept"
+    slash(g, "debug")
+    assert tf.GetSetting("debug") is True
+    g.Filter("CHAT_MSG_SAY", "Hallo, hat jemand Lust auf Kloster?", "Hans", 21, "Player-1-OTHER")
+    g.Filter("CHAT_MSG_PARTY", "where do we meet after the dungeon", "Bob", 22, "Player-1-OTHER")
+    log = lines(tf.GetSetting("debugLog"))
+    assert any("my language" in line and "Hans" in line for line in log), log
+    assert any("queued" in line and "Bob" in line for line in log), log
+    slash(g, "debug clear")
+    assert lines(tf.GetSetting("debugLog")) == []
+    slash(g, "debug")
+    assert tf.GetSetting("debug") is False
+
+
 def test_fork_lines_wait_while_typing_and_go_to_the_window_in_combat():
     lua, g = _fork_boot(", autoIn = true, autoInCombat = true")
     _alive(g)

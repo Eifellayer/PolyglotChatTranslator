@@ -392,6 +392,11 @@ local function BuildAuto(page)
         { "perPlayer", T("Whispers go out in the recipient's language"), T("The addon remembers the language each player last wrote in. A whisper to that player is translated into it, whatever language button is chosen. Shift+Enter sends as typed.") },
         { "spellcheck", T("Check the spelling of messages in your language"), T("A message that goes out untranslated (your own language) is first corrected by the desktop program: spelling, grammar and punctuation, the wording stays. Needs an AI service there, such as the built-in local AI. Start a message with \"!\" to send it as typed.") },
     }, -288, 1)
+
+    Section(page, T("Troubleshooting"), -400)
+    Checks(page, {
+        { "debug", T("Keep a debug log"), T("Notes what happens to each chat line (recognised language, waiting, sent, answer). Written on logout or /reload to WTF\\...\\SavedVariables\\TranslateForever.lua. Also: /tf debug, /tf debug show, /tf debug clear.") },
+    }, -426, 1)
     Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /tf to ru, /tf on, /tf off."), -350)
 end
 

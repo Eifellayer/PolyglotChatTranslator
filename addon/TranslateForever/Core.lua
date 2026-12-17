@@ -262,6 +262,7 @@ end)
 
 -- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır.
 local function SendToApp(kind, payload, hold)
+    F.Log("send kind=%d %s", kind, Utf8Cut(payload or "", 80))
     seq = seq % 255 + 1
     queue[#queue + 1] = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
     if not bridge:IsShown() then
@@ -317,6 +318,23 @@ local function Print(msg)
 end
 TF.Print = Print
 
+-- Fork: debug log. Off by default; "/tf debug" switches it. Entries go to TranslateForeverDB.debugLog
+-- (newest last, at most DEBUG_KEEP), which the game writes to WTF\...\SavedVariables\TranslateForever.lua
+-- on logout or /reload, so a problem can be traced after the session.
+F.DEBUG_KEEP = 400
+function F.Log(fmt, ...)
+    if not (DB and DB.debug) then return end
+    local ok, line = pcall(string.format, fmt, ...)
+    if not ok then line = tostring(fmt) end
+    line = line:gsub("\n", " / "):gsub("|", "||")
+    local stamp = date and date("%H:%M:%S") or ""
+    local log = DB.debugLog
+    if type(log) ~= "table" then log = {}; DB.debugLog = log end
+    log[#log + 1] = string.format("%s %.1f %s", stamp, GetTime and GetTime() or 0, line)
+    while #log > F.DEBUG_KEEP do table.remove(log, 1) end
+end
+TF.Log = F.Log
+
 -- Eklentinin kendi hataları oyunda görünmez; yakalanıp kaydedilir (TranslateForeverDB.errors) ve
 -- bildirimle gösterilir. fallback: hata olursa döndürülecek değer.
 local function Safe(fn, fallback)
@@ -325,6 +343,7 @@ local function Safe(fn, fallback)
         if results[1] then return unpack(results, 2) end
         local message = tostring(results[2])
         if TF.rethrow then error(message, 0) end          -- testlerde hata gizlenmez
+        F.Log("error: %s", message)
         if DB then
             DB.errors = DB.errors or {}
             table.insert(DB.errors, 1, (date and date("%H:%M:%S ") or "") .. message)
@@ -381,12 +400,14 @@ TF.BridgeKnownDown = function() return BridgeKnownDown() end
 local aliveAt                     -- köprünün en son yanıt verdiği an; yanıt vermediği görülünce silinir
 
 local function BridgeDown()
+    F.Log("program: no answer, marked as down")
     appDownAt = GetTime()
     aliveAt = nil                 -- yeniden yanıt verene kadar kendiliğinden istek gönderilmez (TF.BridgeAlive)
     Fire("bridge", false)
 end
 
 local function BridgeUp()
+    if not aliveAt then F.Log("program: answers") end
     appDownAt = nil
     aliveAt = GetTime()
     Fire("bridge", true)
@@ -822,6 +843,8 @@ end
 -- source: çevrilen mesajın dili (yeni köprü yanıtta yazar: "@ru"); bilinmiyorsa nil.
 local function Resolve(id, result, why, source)
     local callback = pending[id]
+    F.Log("answer id=%s %s source=%s why=%s%s", tostring(id), result and "text" or "none", tostring(source),
+        tostring(why), callback and "" or " (nobody waits)")
     if not callback then return false end
     pending[id] = nil
     pendingCount = pendingCount - 1
@@ -1113,10 +1136,22 @@ function F.AutoLater()
     end)
 end
 
+-- Fork: in some places (instances, combat) the client hands out the speed as a "secret" value that may
+-- not be compared; comparing it raised an error that stopped every later automatic translation. Then
+-- IsPlayerMoving is asked instead, and if that is secret too the player counts as standing.
 function F.Moving()
-    if type(GetUnitSpeed) ~= "function" then return false end
-    local ok, speed = pcall(GetUnitSpeed, "player")
-    return ok and type(speed) == "number" and speed > 0
+    if type(GetUnitSpeed) == "function" then
+        local ok, speed = pcall(GetUnitSpeed, "player")
+        if ok and type(speed) == "number" and not IsSecret(speed) then
+            local fine, moving = pcall(function() return speed > 0 end)
+            if fine then return moving end
+        end
+    end
+    if type(IsPlayerMoving) == "function" then
+        local ok, moving = pcall(IsPlayerMoving)
+        if ok and not IsSecret(moving) and type(moving) == "boolean" then return moving end
+    end
+    return false
 end
 
 -- Fork: lines are only fetched once the desktop program answered in this session. The single ask after
@@ -1129,6 +1164,7 @@ function F.EnsurePing()
     if F.lastPing and GetTime() - F.lastPing < F.PING_EVERY then return end
     if TF.ChatPending() or F.Moving() or (InCombatLockdown and InCombatLockdown()) then return end
     F.lastPing = GetTime()
+    F.Log("ping: asking whether the program runs")
     TF.Request("my", "[ping]", "ping", function(result)
         if result then F.PumpAuto() end
     end)
@@ -1152,6 +1188,7 @@ function F.PumpAuto()
                 ShowResult(m, known, m.frame, F.FromNote(m.guess, note))
             elseif not TF.BridgeAlive() then
                 if BridgeKnownDown() or OfflineAlways() then
+                    F.Log("auto: dropped, no program (%s)", Utf8Cut(m.text, 40))
                     table.remove(F.autoQueue, 1)           -- no desktop program: the link stays for a click
                 else
                     F.EnsurePing()                         -- not heard from it yet: ask, the line waits
@@ -1162,6 +1199,11 @@ function F.PumpAuto()
                 table.remove(F.autoQueue, 1)
                 if DB.autoInCombat then SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text) end
             elseif TF.ChatPending() or F.Moving() or (entry.ready and GetTime() < entry.ready) then
+                local why = TF.ChatPending() and "typing" or F.Moving() and "moving" or "not ready yet"
+                if entry.why ~= why then
+                    entry.why = why
+                    F.Log("auto: waits (%s): %s", why, Utf8Cut(m.text, 40))
+                end
                 F.AutoLater()
                 return
             else
@@ -1170,6 +1212,7 @@ function F.PumpAuto()
                     -- fork: still translating, or the answer did not come through (the game was not in
                     -- front): fetch again shortly; the program answers from its cache then
                     entry.tries = (entry.tries or 0) + 1
+                    F.Log("auto: try %d -> %s, source %s", entry.tries, result and "text" or "nothing", tostring(source))
                     if (source == "wait" or not result) and entry.tries < F.AUTO_TRIES then
                         entry.ready = GetTime() + F.WAIT_AGAIN
                         table.insert(F.autoQueue, 1, entry)
@@ -1211,18 +1254,23 @@ function TF.AutoIncoming(lineID, m, chatFrame)
     m.guess, m.sure = lang, sure
     m.frame = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or nil
     if lang and sure then F.NoteLanguage(m.author, lang, 1) end
-    if not (F.Active() and DB.autoIn) then return end
-    if not (F.AUTO_KINDS[m.kind] or (DB.autoInPublic and F.PUBLIC_KINDS[m.kind])) then return end
-    if lang == DB.offlineMy then return end
-    if lang == "en" and not DB.autoInEnglish then return end
+    local function skip(why)
+        F.Log("line %s from %s, guess %s%s: %s (%s)", tostring(m.kind), tostring(m.author), tostring(lang),
+            sure and " sure" or "", why, Utf8Cut(m.text, 40))
+    end
+    if not (F.Active() and DB.autoIn) then return skip("automatic translation off") end
+    if not (F.AUTO_KINDS[m.kind] or (DB.autoInPublic and F.PUBLIC_KINDS[m.kind])) then return skip("channel not chosen") end
+    if lang == DB.offlineMy then return skip("my language") end
+    if lang == "en" and not DB.autoInEnglish then return skip("English is off") end
     -- Short lines: the language the author wrote before counts too ("ty all" from someone who writes
     -- English). Game jargon alone ("gz", "inv") has no words left and is never sent.
     local known = TF.PlayerLanguage(m.author)
     local foreignAuthor = known and known ~= DB.offlineMy and (known ~= "en" or DB.autoInEnglish)
-    if known == DB.offlineMy and not (lang and sure) then return end   -- writes my language, unclear line
-    if words < 1 then return end
-    if not lang and words < 2 and not foreignAuthor then return end
-    if F.autoSame[m.text] then return end                  -- the program already said: this is your language
+    if known == DB.offlineMy and not (lang and sure) then return skip("author writes my language") end
+    if words < 1 then return skip("no words") end
+    if not lang and words < 2 and not foreignAuthor then return skip("too short, unknown") end
+    if F.autoSame[m.text] then return skip("program said: my language") end
+    skip("queued" .. (TF.BridgeAlive() and "" or ", program not heard from yet"))
     if #F.autoQueue >= F.AUTO_MAX then table.remove(F.autoQueue, 1) end
     local entry = { line = lineID, at = GetTime() }
     F.autoQueue[#F.autoQueue + 1] = entry
@@ -2054,6 +2102,24 @@ SlashCmdList.TRANSLATEFOREVER = Safe(function(msg)
     end
     if cmd == "incoming" or cmd == "eingehend" then
         Toggle("autoIn", T("Translate foreign-language messages on their own"))
+        return
+    end
+    if cmd == "debug" then                              -- /tf debug [show|clear]
+        local what = (msg or ""):match("^%s*%S+%s+(%a+)")
+        if what == "show" or what == "zeigen" then
+            local log = DB.debugLog or {}
+            for i = math.max(1, #log - 14), #log do PrintChat(log[i]) end
+            if #log == 0 then PrintChat(T("The debug log is empty.")) end
+        elseif what == "clear" or what == "leeren" then
+            DB.debugLog = {}
+            Print(T("The debug log is empty."))
+        else
+            Toggle("debug", T("Debug log"))
+            if DB.debug then
+                F.Log("debug log on, version %s", tostring(TF.VERSION))
+                Print(T("Written on logout or /reload to WTF\\...\\SavedVariables\\TranslateForever.lua. /tf debug show: the last entries."))
+            end
+        end
         return
     end
     if cmd == "hata" or cmd == "errors" then
