@@ -848,7 +848,7 @@ local function HandleReturn(text)
         if source ~= "" then DB.bridgeFork = true elseif result == "ok" then DB.bridgeFork = false end
     end
     BridgeUp()
-    Resolve(tonumber(id), result, nil, TF.LanguageCode(source))
+    Resolve(tonumber(id), result, nil, source == "wait" and "wait" or TF.LanguageCode(source))   -- fork: "@wait"
     return true
 end
 
@@ -898,7 +898,9 @@ function TF.Request(target, meta, text, callback)
     else
         -- "my:lang": eski köprü bunu "my" gibi okur; yenisi yanıtta dilin kodunu da yazar.
         -- "to:da": açıkça yazılan hedef dil (oyun dilinden farklı bir dile çeviri; yeni köprü tanır).
-        local wire = target == "my" and "my:lang" or target
+        -- Fork: "my:auto" = automatic translation; the fork's program may answer "not ready yet" ("@wait")
+        -- instead of making the player wait with the keyboard held. Older programs read it as "my".
+        local wire = (target == "my" and "my:lang") or (target == "auto" and "my:auto") or target
         local rest = "\n" .. Utf8Cut(text, 255)
         meta = Utf8Cut(meta, 90)
         SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD)
@@ -1087,6 +1089,7 @@ end
 -- translation (the line waits up to F.AUTO_KEEP seconds, after that its [DE] link is still there).
 -- In combat the translation is shown in the desktop window instead.
 F.AUTO_KEEP, F.AUTO_MAX, F.AUTO_TICK = 90, 10, 1
+F.PRE_WAIT, F.WAIT_AGAIN = 1.5, 2          -- fork: seconds between translating ahead and fetching
 F.AUTO_KINDS = {
     SAY = true, PARTY = true, PARTY_LEADER = true, RAID = true, RAID_LEADER = true, RAID_WARNING = true,
     INSTANCE_CHAT = true, INSTANCE_CHAT_LEADER = true, GUILD = true, OFFICER = true, WHISPER = true,
@@ -1132,12 +1135,18 @@ function F.PumpAuto()
             elseif InCombatLockdown and InCombatLockdown() then
                 table.remove(F.autoQueue, 1)
                 if DB.autoInCombat then SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text) end
-            elseif TF.ChatPending() or F.Moving() then
+            elseif TF.ChatPending() or F.Moving() or (entry.ready and GetTime() < entry.ready) then
                 F.AutoLater()
                 return
             else
-                local sent = TF.Request("my", "[" .. m.label .. "] " .. m.author, m.text, function(result, _, source)
+                local sent = TF.Request(DB.bridgeFork and "auto" or "my", "[" .. m.label .. "] " .. m.author, m.text, function(result, _, source)
                     F.autoBusy = false
+                    if source == "wait" then                  -- fork: still translating, fetch again shortly
+                        entry.ready = GetTime() + F.WAIT_AGAIN
+                        table.insert(F.autoQueue, 1, entry)
+                        F.AutoLater()
+                        return
+                    end
                     if result then
                         if source then
                             F.NoteLanguage(m.author, source, 2)
@@ -1185,7 +1194,15 @@ function TF.AutoIncoming(lineID, m, chatFrame)
     if not lang and words < 2 and not foreignAuthor then return end
     if F.autoSame[m.text] then return end                  -- the program already said: this is your language
     if #F.autoQueue >= F.AUTO_MAX then table.remove(F.autoQueue, 1) end
-    F.autoQueue[#F.autoQueue + 1] = { line = lineID, at = GetTime() }
+    local entry = { line = lineID, at = GetTime() }
+    F.autoQueue[#F.autoQueue + 1] = entry
+    -- Fork: the fork's program translates ahead ("pre") while the game keeps the keyboard. The answer is
+    -- fetched later, when the player stands still, and then comes back at once from the program's cache.
+    if DB.bridgeFork and TF.BridgeAlive() and not (InCombatLockdown and InCombatLockdown())
+            and not MemoryGet("in", m.text) and not PhraseToMine(m.text) then
+        SendToApp(KIND_REQUEST, "0\npre\n" .. Utf8Cut("[" .. m.label .. "] " .. m.author, 90) .. "\n" .. Utf8Cut(m.text, 255))
+        entry.ready = GetTime() + F.PRE_WAIT
+    end
     F.PumpAuto()
 end
 

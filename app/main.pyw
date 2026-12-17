@@ -91,6 +91,9 @@ AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazma
 # çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
 FORK_MARK = "fork"                                   # "[ping]" yanıtında dil yerine: program bu çatalın sürümü
+PREFETCH_TARGET = "pre"                              # fork: translate ahead, answer later from the cache
+AUTO_TARGET = "my:auto"                              # fork: automatic translation; may answer "@wait"
+PREFETCH_WAIT_SECONDS = 2.0                          # fork: how long an "auto" request waits for its prefetch
 TO_TARGET = "to:"                                    # fork: "to:da" = bu dile çevir (oyun dilinden bağımsız)
 QUEST_TARGET = "quest"                               # eklentinin görev çevirisi isteği (parçalar halinde gelir)
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
@@ -464,6 +467,8 @@ class App:
         self.translator = Translator(self.config)
         self.game_found = False
         self.pool = ThreadPoolExecutor(max_workers=2)
+        self.prefetch_pool = ThreadPoolExecutor(max_workers=1)   # fork: lines translated ahead, one at a time
+        self._inflight: dict[tuple[str, str], threading.Event] = {}
         self.events: queue.Queue = queue.Queue()
         self.delivery_lock = threading.Lock()            # pano ve tuş gönderimi sırayla yapılır
         self._parts: dict[str, dict] = {}                 # parçalı istekler (görev çevirisi), no -> parçalar
@@ -793,6 +798,7 @@ class App:
         except OSError:
             logging.exception("Ayarlar kaydedilemedi")
         self.pool.shutdown(wait=False, cancel_futures=True)
+        self.prefetch_pool.shutdown(wait=False, cancel_futures=True)
         localai.stop()                                   # fork: llama.cpp ends with the program
         self.root.destroy()
 
@@ -1148,6 +1154,9 @@ class App:
             if target == QUEST_TARGET:
                 self._translate(text, my, meta, "quest", request_id)
                 return
+            if target == PREFETCH_TARGET:                # fork: only translate; nothing is pasted
+                self._prefetch(text.strip(), my)
+                return
             if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
                 request_id = with_source(request_id, FORK_MARK)   # fork: bu programın yeni kareleri tanıdığını bildirir
                 started = time.monotonic()
@@ -1161,7 +1170,28 @@ class App:
             if target == "game":
                 self._translate(text, game, meta, "return", request_id)
             else:
-                self._translate(text, my, meta, "detect", request_id)
+                self._translate(text, my, meta, "detect-auto" if target == AUTO_TARGET else "detect", request_id)
+
+    def _prefetch(self, text: str, target: str):
+        """Fork: translates an incoming line ahead, so the addon's later request is answered from the cache."""
+        key = (text, target)
+        if not text or key in self._inflight:
+            return
+        done = self._inflight[key] = threading.Event()
+        trace.info("ön çeviri başladı (%s)", target)
+
+        def work():
+            started = time.monotonic()
+            try:
+                self.translator.translate_detect(text, target)
+                trace.info("ön çeviri: tamam, %.2f sn", time.monotonic() - started)
+            except Exception as exc:  # noqa: BLE001 - the later request reports the error
+                trace.info("ön çeviri: hata: %s", str(exc)[:150])
+            finally:
+                done.set()
+                threading.Timer(60, lambda: self._inflight.pop(key, None)).start()
+
+        self.prefetch_pool.submit(work)
 
     def _apply_game_languages(self, text: str):
         """Eklentide seçilen diller ("benim dilim\noyun dili"). Diller oyundan seçilir: ayar buna göre
@@ -1223,7 +1253,13 @@ class App:
             try:
                 if mode == "quest":
                     result = self.translator.translate_quest(text, target)
-                elif mode == "detect":
+                elif mode in ("detect", "detect-auto"):
+                    pending = self._inflight.get((text, target))
+                    if pending is not None and not pending.wait(PREFETCH_WAIT_SECONDS) and mode == "detect-auto":
+                        # fork: the prefetch is still running; tell the addon to fetch again later
+                        trace.info("ön çeviri sürüyor: eklenti sonra yeniden soracak")
+                        self._return_to_game(with_source(request_id, "wait"), "…", time.monotonic())
+                        return
                     result, source = self.translator.translate_detect(text, target)
                     request_id = with_source(request_id, source)
                 else:
@@ -1241,7 +1277,7 @@ class App:
                 trace.info("yapay zekâ servisi hatası, Google'a dönüldü: %s", reason)
                 self.events.put(("done", lambda: self._write(
                     [(tr("Yapay zekâ servisi yanıt vermedi, Google kullanıldı: ") + reason, "error")])))
-            if mode in ("return", "detect"):
+            if mode in ("return", "detect", "detect-auto"):
                 answer = result if result else tr("(çeviri yapılamadı: {})").format(error[:120])
                 delivery = self._return_to_game(request_id, answer, started)
             elif mode == "quest":

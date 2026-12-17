@@ -3241,7 +3241,26 @@ def test_fork_foreign_lines_are_translated_on_their_own():
     # English lines: translated too, unless switched off
     g.Filter("CHAT_MSG_SAY", "can you help me with this quest please", "Bob", 16, "Player-1-OTHER")
     frame = bridge.decode(screen(g))
-    assert frame is not None and frame.text.endswith("can you help me with this quest please")
+    # the fork's program translates ahead while the game keeps the keyboard ...
+    assert frame is not None and frame.text.startswith("0\npre\n")
+    assert frame.text.endswith("can you help me with this quest please")
+    assert g.FOCUS is None or g.FOCUS == g.ChatFrame1EditBox, "no keyboard taken for translating ahead"
+    drain(g)
+    g.RunTimers()
+    assert bridge.decode(screen(g)) is None, "the answer is fetched only after a moment"
+    lua.execute("NOW = NOW + 2")
+    g.RunTimers()
+    frame = bridge.decode(screen(g))
+    assert frame is not None and frame.text.split("\n")[1] == "my:auto", frame and frame.text
+    request = frame.text.split("L")[0]
+    # ... still busy: the program says "wait", the line is fetched again a little later
+    g.ReceiverPaste("[[TF:%sL:de>en@wait]]…" % request)
+    assert not any("…" in line for line in _shown(g)), _shown(g)
+    drain(g)
+    lua.execute("NOW = NOW + 3")
+    g.RunTimers()
+    frame = bridge.decode(screen(g))
+    assert frame is not None and frame.text.split("\n")[1] == "my:auto", frame and frame.text
     g.ReceiverPaste("[[TF:%sL:de>en@en]]kannst du mir bitte bei dieser quest helfen" % frame.text.split("L")[0])
     assert "aus Englisch übersetzt" in _shown(g)[-1]
     drain(g)
@@ -3536,6 +3555,43 @@ def test_fork_local_ai_setup_downloads_and_unpacks():
     i18n = main.i18n
     missing = [k for k in ("Download incomplete", "The local AI is not set up") if k not in i18n.DE]
     assert not missing, missing
+
+
+def test_fork_program_translates_ahead_and_answers_wait():
+    import queue
+    import threading as th
+    from concurrent.futures import ThreadPoolExecutor
+    main = _bridge_main()
+    release, calls, returned = th.Event(), [], []
+
+    class SlowTranslator:
+        last_fallback = ""
+
+        def translate_detect(self, text, target):
+            calls.append(text)
+            release.wait(5)
+            return "geht jemand nach mc", "ru"
+
+    app = main.App.__new__(main.App)
+    app._inflight, app.prefetch_pool = {}, ThreadPoolExecutor(max_workers=1)
+    app.translator, app.events, app.config = SlowTranslator(), queue.Queue(), {"game_language": "en"}
+    app._submit = lambda work: work()
+    app._return_to_game = lambda request_id, answer, started, *a: returned.append((request_id, answer)) or "returned"
+    real_wait = main.PREFETCH_WAIT_SECONDS
+    main.PREFETCH_WAIT_SECONDS = 0.1
+    try:
+        app._prefetch("кто нибудь идет в мк", "de")
+        app._prefetch("кто нибудь идет в мк", "de")       # the same line twice: translated once
+        app._translate("кто нибудь идет в мк", "de", "[Party] Ivan", "detect-auto", "5L:de>en")
+        assert returned[-1] == ("5L:de>en@wait", "…"), returned
+        release.set()
+        app.prefetch_pool.shutdown(wait=True)
+        app._translate("кто нибудь идет в мк", "de", "[Party] Ivan", "detect-auto", "6L:de>en")
+        assert returned[-1] == ("6L:de>en@ru", "geht jemand nach mc"), returned
+    finally:
+        main.PREFETCH_WAIT_SECONDS = real_wait
+        release.set()
+    assert calls.count("кто нибудь идет в мк") == 2, "prefetch once, then the (here uncached) request"
 
 if __name__ == "__main__":
     failed = 0
