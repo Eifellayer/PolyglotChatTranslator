@@ -3463,6 +3463,8 @@ def test_fork_translator_roleplay_only_plausibly():
         replies[:] = ["Habt Geduld, ich kehre in Kürze zurück."]
         assert t.roleplay("bin gleich zurück", "de") == "Habt Geduld, ich kehre in Kürze zurück."
         assert "German" in prompts[0] and "roleplay" in prompts[0]
+        replies[:] = ["Wer begleitet mich in die Höhle? [Ich bin bereit.] ((Bitte gebt Bescheid.))"]
+        assert t.roleplay("wer kommt mit in die höhle", "de") == "Wer begleitet mich in die Höhle?", "added asides go"
         replies[:] = ["x" * 400]
         assert t.roleplay("ok bis gleich", "de") == "ok bis gleich", "an essay is dropped"
     finally:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 
@@ -134,14 +135,22 @@ CORRECT_PROMPT = (
 
 
 ROLEPLAY_PROMPT = (
-    "You help a player on a World of Warcraft roleplay (RP) server. Rewrite the chat message as their "
-    "character would say it in {language}: in-character, fitting a medieval fantasy world, a little "
-    "old-fashioned but easy to read, with correct spelling. Keep the meaning, the person spoken to and "
-    "every name. Remove modern slang and game jargon by saying it in words of the world (\"brb\" becomes "
-    "something like \"I shall return shortly\"). Keep anything in [brackets] and in ((double "
-    "parentheses)) exactly as it is. Keep it about as long as the original, at most two sentences more. "
-    "Reply with the message only, no quotes or notes."
+    "You help a player on a World of Warcraft roleplay (RP) server. Rewrite the chat message the way their "
+    "character would say it in {language}: in character, fitting a medieval fantasy world, slightly "
+    "old-fashioned but natural and easy to read, with correct spelling and grammar. Say the same thing and "
+    "nothing more: one or two sentences, no additions, no explanations, no brackets or parentheses, no "
+    "other language. Modern slang and game jargon are put in words of that world (for example, being away "
+    "from the keyboard becomes stepping aside for a moment). Names stay as they are. Reply with the "
+    "rewritten message only."
 )
+
+
+def tidy_roleplay(original: str, rewritten: str) -> str:
+    """Small models like to append asides in [brackets] or ((parentheses)); only those the player typed stay."""
+    def keep(match):
+        return match.group(0) if match.group(0) in original else ""
+    text = re.sub(r"\(\(.*?\)\)|\[[^\]]*\]", keep, rewritten)
+    return re.sub(r"\s{2,}", " ", text).strip().strip('"').strip()
 
 
 def plausible_roleplay(original: str, rewritten: str) -> bool:
@@ -369,7 +378,7 @@ class Translator:
             try:
                 result = openai_compatible(text, language, self.config.get("openai") or {},
                                            prompt=ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
-                result = result.strip().strip('"').strip()
+                result = tidy_roleplay(text, result)
             except TranslationError:
                 result = ""
             if not plausible_roleplay(text, result):
