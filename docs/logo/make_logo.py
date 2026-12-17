@@ -20,7 +20,8 @@ def P(v):
 
 
 def font(name, size):
-    return ImageFont.truetype(os.path.join(FONTS, name), P(size))
+    # Fork: a full path is taken as it is, so the logo can be drawn without the Windows fonts
+    return ImageFont.truetype(name if os.path.isabs(name) else os.path.join(FONTS, name), P(size))
 
 
 def solid(color):
@@ -156,14 +157,14 @@ back = bubble(back_box, 20, [(142, 210), (168, 210), (130, 240)])
 drop_shadow(img, back, dy=3, size=4, opacity=200)
 put(img, grow(back, 3.5), gold_rim)
 put(img, back, vgrad([(0, (252, 244, 222)), (1, (216, 192, 140))], P(150), P(244)))
-center_text(img, back_box, "A", font("georgiab.ttf", 46), (74, 44, 16), dy=-6, dx=-14)
+center_text(img, back_box, "A", font(os.environ.get("TF_FONT_LATIN", "georgiab.ttf"), 46), (74, 44, 16), dy=-6, dx=-14)
 
 front_box = (182, 196, 278, 268)
 front = bubble(front_box, 20, [(240, 260), (262, 260), (266, 288)])
 drop_shadow(img, front, dy=4, size=5, opacity=220)
 put(img, grow(front, 3.5), gold_rim)
 put(img, front, vgrad([(0, (255, 255, 255)), (1, (190, 214, 240))], P(192), P(286)))
-center_text(img, front_box, "文", font("msyhbd.ttc", 44), (16, 50, 120), dy=-2)
+center_text(img, front_box, "文", font(os.environ.get("TF_FONT_CJK", "msyhbd.ttc"), 44), (16, 50, 120), dy=-2)
 
 
 # ---------------- başlık yazıları ----------------
@@ -207,8 +208,9 @@ def title(base, word, baseline, big, small, max_width=372):
     put(base, shine, (255, 255, 240), 150)
 
 
-title(img, "TRANSLATE", 112, 58, 50)
-title(img, "FOREVER", 362, 62, 54)
+# Fork: the words are settable (TF_TOP, TF_BOTTOM); the defaults draw the original's logo
+title(img, os.environ.get("TF_TOP", "TRANSLATE"), 112, 58, 50)
+title(img, os.environ.get("TF_BOTTOM", "FOREVER"), 362, 62, 54)
 
 NAME = os.environ.get("TF_NAME", "translateforever-logo")
 img.resize((400, 400), Image.LANCZOS).save(os.path.join(OUT, NAME + ".png"), optimize=True)

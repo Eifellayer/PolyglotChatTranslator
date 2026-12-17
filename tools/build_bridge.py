@@ -19,18 +19,18 @@ DIST = os.path.join(ROOT, "dist")
 BUILD = os.path.join(ROOT, "build")
 APP = os.path.join(DIST, "PolyglotChatTranslator")
 TOC = os.path.join(ROOT, "addon", "PolyglotChatTranslator", "PolyglotChatTranslator.toc")
-LOGO = os.path.join(ROOT, "docs", "logo", "translateforever-logo.png")
+LOGO = os.path.join(ROOT, "docs", "logo", "polyglot-logo.png")
 
 VERSION_INFO = """VSVersionInfo(
   ffi=FixedFileInfo(filevers={nums}, prodvers={nums}, mask=0x3f, flags=0x0, OS=0x40004,
                     fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('040904B0', [
-      StringStruct('CompanyName', 'PlusWorks Studio'),
+      StringStruct('CompanyName', 'Polyglot Chat Translator'),
       StringStruct('FileDescription', 'PolyglotChatTranslator desktop bridge'),
       StringStruct('FileVersion', '{text}'),
       StringStruct('InternalName', 'PolyglotChatTranslator'),
-      StringStruct('LegalCopyright', 'MIT License, PlusWorks Studio'),
+      StringStruct('LegalCopyright', 'MIT License, Polyglot Chat Translator contributors and PlusWorks Studio'),
       StringStruct('OriginalFilename', 'PolyglotChatTranslator.exe'),
       StringStruct('ProductName', 'PolyglotChatTranslator'),
       StringStruct('ProductVersion', '{text}')])]),
