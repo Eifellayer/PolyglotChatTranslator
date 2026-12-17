@@ -3155,6 +3155,17 @@ def _alive(g):
     g.NOTES, g.PRINTS, g.CHATLINES = g.lua_table(), g.lua_table(), g.lua_table()
 
 
+def _fetch_after_prefetch(lua, g):
+    """Fork: an incoming line is first sent to be translated ahead (no keyboard taken), the answer is
+    asked for a moment later. Returns the frame of that later request."""
+    frame = bridge.decode(screen(g))
+    assert frame is not None and frame.kind == bridge.KIND_PREFETCH, frame
+    drain(g)
+    lua.execute("NOW = NOW + 2")
+    g.RunTimers()
+    return bridge.decode(screen(g))
+
+
 def _fork_boot(extra=""):
     lua, g = boot(language="de", translate_all=False, saved=FORK + extra)
     g.lua_table = lua.table
@@ -3207,8 +3218,8 @@ def test_fork_foreign_lines_are_translated_on_their_own():
     _alive(g)
 
     g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan-Realm", 10, "Player-1-OTHER")
-    frame = bridge.decode(screen(g))
-    assert frame.kind == bridge.KIND_REQUEST and frame.text == "2L\nmy:lang\n[Party] Ivan-Realm\nкто нибудь идет в мк"
+    frame = _fetch_after_prefetch(lua, g)
+    assert frame.kind == bridge.KIND_REQUEST and frame.text == "2L\nmy:auto\n[Party] Ivan-Realm\nкто нибудь идет в мк"
     g.ReceiverPaste("[[TF:2L:de>en@ru]]geht jemand nach mc")
     assert any("geht jemand nach mc" in line and "(aus Russisch übersetzt)" in line for line in _shown(g)), _shown(g)
     assert tf.PlayerLanguage("Ivan") == "ru" and tf.PlayerLanguage("Ivan-Realm") == "ru"
@@ -3242,7 +3253,7 @@ def test_fork_foreign_lines_are_translated_on_their_own():
     g.Filter("CHAT_MSG_SAY", "can you help me with this quest please", "Bob", 16, "Player-1-OTHER")
     frame = bridge.decode(screen(g))
     # the fork's program translates ahead while the game keeps the keyboard ...
-    assert frame is not None and frame.text.startswith("0\npre\n")
+    assert frame is not None and frame.kind == bridge.KIND_PREFETCH
     assert frame.text.endswith("can you help me with this quest please")
     assert g.FOCUS is None or g.FOCUS == g.ChatFrame1EditBox, "no keyboard taken for translating ahead"
     drain(g)
@@ -3282,7 +3293,11 @@ def test_fork_lines_wait_while_typing_and_go_to_the_window_in_combat():
     _alive(g)
     lua.execute("FOCUS = {}")                        # a text box is open
     g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan", 10, "Player-1-OTHER")
-    assert bridge.decode(screen(g)) is None
+    assert bridge.decode(screen(g)).kind == bridge.KIND_PREFETCH, "translating ahead needs no keyboard"
+    drain(g)
+    lua.execute("NOW = NOW + 2")
+    g.RunTimers()
+    assert bridge.decode(screen(g)) is None, "the answer is not fetched while typing"
     lua.execute("FOCUS = nil")
     g.RunTimers()                                    # tried again a moment later
     assert bridge.decode(screen(g)).kind == bridge.KIND_REQUEST

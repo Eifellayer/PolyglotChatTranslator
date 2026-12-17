@@ -56,6 +56,7 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
                                  -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
+F.KIND_PREFETCH = 11               -- "label\ntext": fork, translate an incoming line ahead (an original program skips it)
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
                                  -- (fısıltıda oyuncunun dili; oyun dilinden farklıysa kullanılır)
 local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
@@ -1139,7 +1140,7 @@ function F.PumpAuto()
                 F.AutoLater()
                 return
             else
-                local sent = TF.Request(DB.bridgeFork and "auto" or "my", "[" .. m.label .. "] " .. m.author, m.text, function(result, _, source)
+                local sent = TF.Request("auto", "[" .. m.label .. "] " .. m.author, m.text, function(result, _, source)
                     F.autoBusy = false
                     if source == "wait" then                  -- fork: still translating, fetch again shortly
                         entry.ready = GetTime() + F.WAIT_AGAIN
@@ -1196,11 +1197,11 @@ function TF.AutoIncoming(lineID, m, chatFrame)
     if #F.autoQueue >= F.AUTO_MAX then table.remove(F.autoQueue, 1) end
     local entry = { line = lineID, at = GetTime() }
     F.autoQueue[#F.autoQueue + 1] = entry
-    -- Fork: the fork's program translates ahead ("pre") while the game keeps the keyboard. The answer is
-    -- fetched later, when the player stands still, and then comes back at once from the program's cache.
-    if DB.bridgeFork and TF.BridgeAlive() and not (InCombatLockdown and InCombatLockdown())
+    -- Fork: the program translates ahead (its own frame kind; an original program skips it) while the game
+    -- keeps the keyboard. The answer is fetched later, when the player stands still, from the program's cache.
+    if TF.BridgeAlive() and not (InCombatLockdown and InCombatLockdown())
             and not MemoryGet("in", m.text) and not PhraseToMine(m.text) then
-        SendToApp(KIND_REQUEST, "0\npre\n" .. Utf8Cut("[" .. m.label .. "] " .. m.author, 90) .. "\n" .. Utf8Cut(m.text, 255))
+        SendToApp(F.KIND_PREFETCH, Utf8Cut("[" .. m.label .. "] " .. m.author, 90) .. "\n" .. Utf8Cut(m.text, 255))
         entry.ready = GetTime() + F.PRE_WAIT
     end
     F.PumpAuto()

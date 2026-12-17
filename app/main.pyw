@@ -91,7 +91,6 @@ AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazma
 # çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
 FORK_MARK = "fork"                                   # "[ping]" yanıtında dil yerine: program bu çatalın sürümü
-PREFETCH_TARGET = "pre"                              # fork: translate ahead, answer later from the cache
 AUTO_TARGET = "my:auto"                              # fork: automatic translation; may answer "@wait"
 PREFETCH_WAIT_SECONDS = 2.0                          # fork: how long an "auto" request waits for its prefetch
 TO_TARGET = "to:"                                    # fork: "to:da" = bu dile çevir (oyun dilinden bağımsız)
@@ -1110,6 +1109,9 @@ class App:
                     return
             self._last_auto = (key, now)
             self._translate(text, game, f"[{label}] " + tr("sen"), "auto", prefix=prefix)
+        elif frame.kind == bridge.KIND_PREFETCH:           # fork: translate ahead, the addon fetches later
+            meta, text = (frame.text.split("\n", 1) + [""])[:2]
+            self._prefetch(text.strip(), my)
         elif frame.kind == bridge.KIND_OUTGOING_TO:
             # Fork: hedef dil karede yazar (fısıltıda oyuncunun dili). Gerisi KIND_OUTGOING_AUTO gibidir.
             to, label, prefix, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
@@ -1153,9 +1155,6 @@ class App:
                 request_id += ":s" if ":" in request_id else "::s"
             if target == QUEST_TARGET:
                 self._translate(text, my, meta, "quest", request_id)
-                return
-            if target == PREFETCH_TARGET:                # fork: only translate; nothing is pasted
-                self._prefetch(text.strip(), my)
                 return
             if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
                 request_id = with_source(request_id, FORK_MARK)   # fork: bu programın yeni kareleri tanıdığını bildirir
