@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/polyglot-logo.png" width="180" alt="Logo von Polyglot Chat Translator"></p>
+
 # Polyglot Chat Translator
 
 Chat-Übersetzung für World of Warcraft (Forever, Classic Era, Retail): Fremdsprachige Zeilen im Chat werden von selbst in deine Sprache übersetzt, deine Antworten auf Wunsch in die Sprache der anderen. Übersetzt wird über einen Online-Dienst oder über eine eingebaute lokale KI, die ohne Internet auf deinem Rechner läuft.
@@ -6,6 +8,18 @@ Hervorgegangen aus [TranslateForever](https://github.com/aktalaybilisim/Translat
 
 Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Programm `PolyglotChatTranslator.exe`, das neben dem Spiel läuft. Addon und Programm gehören zusammen.
 
+## Schnellstart
+
+1. **Laden:** Unter [Releases](../../releases/latest) das Setup `PolyglotChatTranslator-setup-<Version>.exe` und die Addon-Datei `PolyglotChatTranslator-addon-<Version>.zip` holen.
+2. **Addon einspielen:** Den Ordner `PolyglotChatTranslator` aus der Zip-Datei nach `World of Warcraft/_forever_/Interface/AddOns/` entpacken.
+3. **Programm installieren:** Das Setup ausführen und das Programm starten. Es läuft neben dem Spiel und sitzt als Symbol neben der Uhr.
+4. **Prüfen:** Im Spiel `/pct test` eingeben. Kommt „Die Verbindung funktioniert“, ist alles fertig.
+5. **Spielen:** Fremdsprachige Zeilen in Gruppe, Schlachtzug, Gilde, „Sagen“ und Flüstern werden ab jetzt von selbst übersetzt.
+
+Ohne Internet übersetzen: Im Programm die Einstellungen öffnen, „Eingebaute lokale KI“ wählen, ein Modell aussuchen und auf „Lokale KI einrichten“ klicken. Das lädt einmalig das Sprachmodell.
+
+Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
+
 ## Funktionen
 
 - **Deine Sprache frei wählbar.** Beim ersten Start gilt die Sprache des Spielclients, ändern lässt sie sich in den Einstellungen. Oberfläche auf Deutsch, Englisch oder Türkisch (`/pct lang de`, `/pct lang en`, `/pct lang tr`).
@@ -13,7 +27,8 @@ Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Pr
 - **Sprachknöpfe neben dem Chat.** Deine Sprache und Englisch sind immer da; für jede im Chat erkannte Sprache kommt ein Knopf dazu (`RU`, `DA` …). Ein Klick legt fest, in welcher Sprache deine Nachrichten rausgehen.
 - **Sprache je Spieler.** Das Addon merkt sich, in welcher Sprache jemand zuletzt geschrieben hat. Flüstern an diesen Spieler geht in seiner Sprache raus.
 - **Rechtschreibprüfung.** Nachrichten in deiner eigenen Sprache korrigiert das Programm vor dem Senden (Rechtschreibung, Grammatik, Satzzeichen). Braucht einen KI-Dienst, etwa die lokale KI.
-- **Lokale KI ohne Internet.** Ein Knopf in den Einstellungen des Programms lädt einmalig ein Sprachmodell (Gemma 3, 12B mit etwa 8 GB Arbeitsspeicher oder 4B mit etwa 3 GB) und das Programm llama.cpp. Danach läuft alles auf dem Prozessor, ohne Grafikspeicher.
+- **Lokale KI ohne Internet.** Ein Knopf in den Einstellungen des Programms lädt einmalig ein Sprachmodell und das Programm llama.cpp. Zur Wahl stehen mehrere Modelle von etwa 3 bis 19 GB Arbeitsspeicher (Gemma 4 und Gemma 3). Gerechnet wird auf dem Prozessor oder, wenn gewünscht, auf der Grafikkarte; der dafür freigegebene Grafikspeicher ist ab 1 GB einstellbar.
+- **Eigenes Fenster für Übersetzungen** (`/pct window`), damit ein schneller Chat lesbar bleibt, und **RP-Modus** (`/pct rp`) für Rollenspiel-Server.
 - **An/Aus-Knopf** und **Debug-Protokoll** (`/pct debug`) für die Fehlersuche.
 
 ## Bedienung

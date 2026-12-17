@@ -3030,6 +3030,18 @@ def test_fork_program_delivers_translations_on_its_own_also_while_moving():
         g.RunTimers()
         assert not g.ReceiverFocused()
 
+def test_fork_options_open_on_everyday_settings_and_have_a_help_tab():
+    lua, g = _fork_boot()
+    panel = g.PolyglotChatTranslatorOptions
+    panel.scripts.OnShow(panel)
+    texts = [f.text for f in g.FRAMES.values() if f.text]
+    labels = [t for t in lines(g.LABELS)] if g.LABELS else []
+    shown = " | ".join(str(t) for t in texts + labels)
+    for word in ("Übersetzen", "Hilfe", "Schnellnachrichten"):
+        assert word in shown, (word, shown[:400])
+    g.PolyglotChatTranslator.SelectOptionsTab("help")
+    g.PolyglotChatTranslator.SelectOptionsTab("auto")
+
 def test_fork_secret_movement_speed_does_not_stop_automatic_translation():
     lua, g = boot(language="de", translate_all=False, saved=FORK + ", autoIn = true", secrets=True)
     g.lua_table = lua.table

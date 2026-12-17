@@ -25,7 +25,7 @@ TF.optionsPanel = panel
 
 local rows, checks, addButton, picker = {}, {}, nil, nil
 local myLanguageButton, gameLanguageButton, bridgeStatus
-local pages, tabs, selectedTab = {}, {}, "chat"
+local pages, tabs, selectedTab = {}, {}, "auto"         -- fork: opens on the everyday settings
 local quest = {}                                         -- Görevler sekmesinin yazıları ve düğmeleri
 
 --------------------------------------------------------------------------------------------
@@ -306,8 +306,8 @@ local function Page(name)
     return page
 end
 
-local function Tab(name, text, x)
-    local tab = ui.Button(panel, text, 150, function() SelectTab(name) end)
+local function Tab(name, text, x, width)
+    local tab = ui.Button(panel, text, width or 150, function() SelectTab(name) end)
     tab:SetPoint("TOPLEFT", x, -64)
     tab.mark = tab:CreateTexture(nil, "OVERLAY")         -- seçiliyken altında altın çizgi
     tab.mark:SetColorTexture(1, 0.82, 0, 0.9)
@@ -390,7 +390,7 @@ local function BuildAuto(page)
         { "showWindow", T("Show translations in a window of their own"), T("Instead of the chat, translations are collected in a movable window with time and channel, so a fast chat stays readable. Close it with the X; it opens again with the next translation. Also: /pct window.") },
         { "autoInCombat", T("In combat: show in the desktop window"), T("During combat the game does not let the translation be written into the chat. On: it is shown in the desktop window instead. Off: the line keeps its [DE] link for later.") },
     }, -92, 1)
-    Note(page, T("The desktop program translates a line right away in the background. The result is fetched while you stand still and do not type (the game's keyboard is held for a moment); a line waits up to 90 seconds for that and otherwise keeps its link."), -236)
+    Note(page, T("The desktop program translates a line in the background and brings the result into the game by itself, also while you move. The game's keyboard is held for an instant for that. While you type it waits and tries again for up to a minute; otherwise the line keeps its link."), -236)
 
     Section(page, T("Your replies"), -290, T("language buttons next to the chat"))
     Checks(page, {
@@ -399,7 +399,7 @@ local function BuildAuto(page)
         { "spellcheck", T("Check the spelling of messages in your language"), T("A message that goes out untranslated (your own language) is first corrected by the desktop program: spelling, grammar and punctuation, the wording stays. Needs an AI service there, such as the built-in local AI. Start a message with \"!\" to send it as typed.") },
     }, -316, 1)
 
-    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /tf to ru, /tf on, /tf off."), -406)
+    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /pct to ru, /pct on, /pct off."), -406)
 end
 
 local function BuildQuests(page)
@@ -478,13 +478,28 @@ local function BuildReplies(page)
         :SetPoint("LEFT", addButton, "RIGHT", 8, 0)
 end
 
+-- Fork: a short guide inside the game, so nobody has to look up the web page for the first steps.
+local function BuildHelp(page)
+    Section(page, T("First steps"), 0)
+    Note(page, T("1. Start the Windows program \"Polyglot Chat Translator\" and leave it running next to the game. The addon cannot reach the internet; the program does the translating.\n2. Type /pct test here. \"The connection works\" means both have found each other.\n3. That is all: lines in another language in party, raid, guild, say and whispers are now followed by their translation."), -28)
+
+    Section(page, T("Every day"), -122)
+    Note(page, T("Translator on or off: the first chat button, or /pct on and /pct off.\nReply in another language: click a language button next to the chat (for example RU), or /pct to ru. Click your own language to write as typed again.\nTranslate a single line: click the link at its end, for example [EN>DE].\nSend one message exactly as typed: start it with \"!\" or press Shift+Enter.\nTranslations in a window of their own: /pct window. Roleplay speech: /pct rp."), -150)
+
+    Section(page, T("If nothing is translated"), -262)
+    Note(page, T("Is the Windows program running, and is the game the window in front? Translations only arrive then.\nIs the translator on (first chat button), and \"Translate foreign-language messages on their own\" ticked on the first tab?\nGeneral, Trade and yells are only translated when you tick public channels.\nIn battlegrounds, boss fights and Mythic+ the game hides the chat from addons; nothing can be translated there.\nStill stuck: /pct debug switches a log on, /pct debug show prints its last entries."), -290)
+
+    Section(page, T("Without internet"), -398)
+    Note(page, T("In the Windows program, open Settings, choose the built-in local AI and click the set-up button. It downloads a language model once; after that everything runs on your own computer."), -426)
+end
+
 local function Build()
-    local title = ui.Label(panel, "PolyglotChatTranslator", 18)
+    local title = ui.Label(panel, "Polyglot Chat Translator", 17)
     title:SetPoint("TOPLEFT", LEFT, -14)
-    ui.Label(panel, TF.VERSION, 13, GREY):SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
+    ui.Label(panel, TF.VERSION, 12, GREY):SetPoint("TOPRIGHT", panel, "TOPRIGHT", -LEFT, -40)
 
     -- Arayüz dili: seçili olan pasif görünür; değişince arayüz yeniden yüklenir.
-    ui.Label(panel, T("Arayüz dili:"), 13, GREY):SetPoint("TOPLEFT", LEFT + 215, -19)
+    ui.Label(panel, T("Arayüz dili:"), 13, GREY):SetPoint("TOPLEFT", LEFT + 255, -19)
     local german = ui.Button(panel, "Deutsch", 84, function() TF.SetLanguage("de") end)
     german:SetPoint("TOPLEFT", LEFT + 332, -12)
     german:SetOn(TF.GetSetting("uiLanguage") ~= "de")
@@ -494,13 +509,16 @@ local function Build()
     local english = ui.Button(panel, "English", 84, function() TF.SetLanguage("en") end)
     english:SetPoint("TOPLEFT", LEFT + 508, -12)
     english:SetOn(TF.GetSetting("uiLanguage") ~= "en")
-    ui.Label(panel, T("Pencere: /tf  ·  Çark: /tf cark  ·  Bu sayfa: /tf ayar"), 12, GREY):SetPoint("TOPLEFT", LEFT, -40)
+    ui.Label(panel, T("Window: /pct  ·  This page: /pct settings  ·  First steps: tab \"Help\""), 12, GREY):SetPoint("TOPLEFT", LEFT, -40)
 
-    Tab("chat", T("Sohbet"), LEFT)
-    Tab("quests", T("Görevler"), LEFT + 156)
-    Tab("replies", T("Hazır mesajlar"), LEFT + 312)
-    Tab("auto", T("Automatic"), LEFT + 468)
+    -- Fork: the everyday settings come first, the guide last
+    Tab("auto", T("Translate"), LEFT, 120)
+    Tab("chat", T("Sohbet"), LEFT + 124, 120)
+    Tab("replies", T("Hazır mesajlar"), LEFT + 248, 130)
+    Tab("quests", T("Görevler"), LEFT + 382, 110)
+    Tab("help", T("Help"), LEFT + 496, 110)
     BuildAuto(Page("auto"))
+    BuildHelp(Page("help"))
     BuildChat(Page("chat"))
     BuildQuests(Page("quests"))
     BuildReplies(Page("replies"))
