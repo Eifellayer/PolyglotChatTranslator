@@ -26,7 +26,7 @@ Die eingebaute lokale KI lädt erst auf Knopfdruck in den Einstellungen zwei Dat
 | Quelle | Lizenz | Bewertung |
 | --- | --- | --- |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp), Windows-Fassung für den Prozessor (fester Stand im Code: `app/localai.py`) | MIT | Wird als eigenes Programm gestartet und über eine lokale Schnittstelle angesprochen; kein Code übernommen |
-| [Gemma 3 4B](https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF), 4-Bit-Fassung von ggml-org | Gemma-Nutzungsbedingungen von Google | Erlaubt Nutzung und Weitergabe unter den Bedingungen und der Richtlinie zur verbotenen Nutzung; hier nur heruntergeladen und lokal benutzt |
+| [Gemma 3 12B](https://huggingface.co/ggml-org/gemma-3-12b-it-GGUF) und [Gemma 3 4B](https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF), 4-Bit-Fassungen von ggml-org | Gemma-Nutzungsbedingungen von Google | Erlaubt Nutzung und Weitergabe unter den Bedingungen und der Richtlinie zur verbotenen Nutzung; hier nur heruntergeladen und lokal benutzt |
 
 ## Dienste zur Laufzeit
 

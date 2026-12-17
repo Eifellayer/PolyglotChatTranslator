@@ -4,6 +4,11 @@ name: Lokale KI prüfen
 
 on:
   workflow_dispatch:
+    inputs:
+      compare:
+        description: "Modelle vergleichen statt das Programm durchzuspielen"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,4 +26,5 @@ jobs:
         shell: pwsh
         env:
           PYTHONIOENCODING: utf-8
-        run: python tools/check_local_ai.py
+        run: |
+          if ("${{ inputs.compare }}" -eq "true") { python tools/compare_local_models.py } else { python tools/check_local_ai.py }

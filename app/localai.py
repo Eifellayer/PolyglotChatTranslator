@@ -2,10 +2,10 @@
 
 One click in the settings downloads two things once into %LOCALAPPDATA%\\TranslateForever\\local-ai:
 - llama.cpp (MIT), the CPU-only Windows build, from GitHub;
-- the Gemma 3 4B model (Google's Gemma Terms of Use), 4-bit, about 2.5 GB, from Hugging Face.
+- a Gemma 3 model (Google's Gemma Terms of Use), 4-bit, 12B (about 7.3 GB) or 4B (about 2.5 GB), from Hugging Face.
 After that the program starts llama.cpp in the background (CPU only, few threads, below normal priority so
 the game stays smooth) and talks to it like any OpenAI compatible service on 127.0.0.1.
-Uses about 3 GB of RAM while the program runs.
+Uses about 8 GB (12B) or 3 GB (4B) of RAM while the program runs.
 
 The exe is stored as tf-llama-server.exe so the installer can stop exactly this process without
 touching any other llama.cpp on the computer.
@@ -24,11 +24,32 @@ import zipfile
 LLAMA_TAG = "b12939"
 LLAMA_ZIP = f"llama-{LLAMA_TAG}-bin-win-cpu-x64.zip"
 LLAMA_URL = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/{LLAMA_ZIP}"
-MODEL_FILE = "gemma-3-4b-it-Q4_K_M.gguf"
-MODEL_URL = f"https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/{MODEL_FILE}"
-MODEL_NAME = "gemma-3-4b-it"
-MODEL_MIN_BYTES = 2_000_000_000                      # smaller means a broken download
-DOWNLOAD_MB = 2600                                   # shown in the settings window
+# Two sizes of Gemma 3 (ggml-org, 4-bit). "large" translates chat noticeably better but needs about
+# 8 GB of RAM and is slower; "small" fits in about 3 GB.
+MODELS = {
+    "large": {"file": "gemma-3-12b-it-Q4_K_M.gguf", "repo": "ggml-org/gemma-3-12b-it-GGUF",
+              "name": "gemma-3-12b-it", "min_bytes": 6_500_000_000, "download_mb": 7300, "ram_gb": 8},
+    "small": {"file": "gemma-3-4b-it-Q4_K_M.gguf", "repo": "ggml-org/gemma-3-4b-it-GGUF",
+              "name": "gemma-3-4b-it", "min_bytes": 2_000_000_000, "download_mb": 2600, "ram_gb": 3},
+}
+DEFAULT_MODEL = "large"
+# The chosen model (select()); module values so the rest of the code reads them in one place.
+MODEL_KEY = MODEL_FILE = MODEL_URL = MODEL_NAME = ""
+MODEL_MIN_BYTES = DOWNLOAD_MB = RAM_GB = 0
+
+
+def select(key: str | None) -> str:
+    """Chooses the model by key ("large" / "small"); an unknown key chooses the default."""
+    global MODEL_KEY, MODEL_FILE, MODEL_URL, MODEL_NAME, MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB
+    MODEL_KEY = key if key in MODELS else DEFAULT_MODEL
+    model = MODELS[MODEL_KEY]
+    MODEL_FILE, MODEL_NAME = model["file"], model["name"]
+    MODEL_URL = f"https://huggingface.co/{model['repo']}/resolve/main/{MODEL_FILE}"
+    MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB = model["min_bytes"], model["download_mb"], model["ram_gb"]
+    return MODEL_KEY
+
+
+select(DEFAULT_MODEL)
 SERVER_EXE = "tf-llama-server.exe"
 HOST, PORT = "127.0.0.1", 8573
 BASE_URL = f"http://{HOST}:{PORT}/v1"
@@ -152,6 +173,16 @@ def command(root: str | None = None) -> list[str]:
             "--swa-full", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]
 
 
+def running_model(timeout: float = 1.0) -> str:
+    """Name (alias) of the model the server on our port serves, "" if none answers."""
+    try:
+        with urllib.request.urlopen(f"http://{HOST}:{PORT}/v1/models", timeout=timeout) as response:
+            data = json.loads(response.read().decode("utf-8") or "{}").get("data") or []
+            return str(data[0].get("id", "")) if data else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def healthy(timeout: float = 1.0) -> bool:
     try:
         with urllib.request.urlopen(f"http://{HOST}:{PORT}/health", timeout=timeout) as response:
@@ -165,7 +196,10 @@ def start(wait: float = 120.0, root: str | None = None) -> None:
     global _process
     with _lock:
         if healthy():
-            return
+            if running_model() in ("", MODEL_NAME):
+                return
+            _stop_locked()                            # another size is running: restart with the chosen one
+            _kill_strays()
         if not installed(root):
             raise LocalAIError("The local AI is not set up")
         if _process is None or _process.poll() is not None:
@@ -185,16 +219,28 @@ def start(wait: float = 120.0, root: str | None = None) -> None:
     raise LocalAIError("llama.cpp does not answer")
 
 
-def stop() -> None:
+def _stop_locked() -> None:
     global _process
+    if _process is not None and _process.poll() is None:
+        _process.terminate()
+        try:
+            _process.wait(5)
+        except subprocess.TimeoutExpired:
+            _process.kill()
+    _process = None
+
+
+def _kill_strays() -> None:
+    """A server left over from an earlier run of the program (only our renamed exe is touched)."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/IM", SERVER_EXE], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        time.sleep(1)
+
+
+def stop() -> None:
     with _lock:
-        if _process is not None and _process.poll() is None:
-            _process.terminate()
-            try:
-                _process.wait(5)
-            except subprocess.TimeoutExpired:
-                _process.kill()
-        _process = None
+        _stop_locked()
 
 
 def remove(root: str | None = None) -> None:

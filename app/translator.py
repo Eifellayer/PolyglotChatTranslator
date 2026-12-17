@@ -43,8 +43,8 @@ SERVICES = [
     {"id": "local", "label": "Bilgisayarımdaki model (Ollama)", "base_url": "http://localhost:11434/v1", "model": "",
      "key_url": "", "extra": {}},
     # Fork: llama.cpp with a small model on this computer, set up with one click (localai.py).
-    {"id": "builtin", "label": "Built-in local AI (no internet, about 3 GB RAM)", "base_url": localai.BASE_URL,
-     "model": localai.MODEL_NAME, "key_url": "", "extra": {"temperature": 0}},
+    {"id": "builtin", "label": "Built-in local AI (no internet)", "base_url": localai.BASE_URL,
+     "model": "", "key_url": "", "extra": {"temperature": 0}},
     {"id": "custom", "label": "Başka bir servis (OpenAI uyumlu)", "base_url": "", "model": "", "key_url": "", "extra": {}},
 ]
 SERVICE_BY_ID = {service["id"]: service for service in SERVICES}

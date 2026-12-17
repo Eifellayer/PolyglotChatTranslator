@@ -144,6 +144,17 @@ def open_settings(app) -> None:
     local_state = tk.StringVar(value="")
     ttk.Label(local_frame, textvariable=local_state, wraplength=300, style="TF.Hint.TLabel").pack(side="left", padx=8)
     local_busy = {"on": False}
+    localai.select(config.get("local_model"))
+    size_labels = {"large": tr("Large: Gemma 3 12B (better, about 8 GB RAM)"), "small": tr("Small: Gemma 3 4B (about 3 GB RAM)")}
+    size_of = {label: key for key, label in size_labels.items()}
+    local_size = tk.StringVar(value=size_labels[localai.MODEL_KEY])
+    size_box = ttk.Combobox(body, textvariable=local_size, values=list(size_labels.values()), state="readonly",
+                            width=34, style="TF.TCombobox")
+
+    def size_changed(_event=None) -> None:
+        localai.select(size_of[local_size.get()])
+        local_refresh()
+    size_box.bind("<<ComboboxSelected>>", size_changed)
 
     def local_refresh() -> None:
         if local_busy["on"]:
@@ -153,7 +164,7 @@ def open_settings(app) -> None:
             local_state.set(tr("Local AI is set up."))
         else:
             local_button.configure(text=tr("Set up local AI (downloads about {} MB once)").format(localai.DOWNLOAD_MB), state="normal")
-            local_state.set(tr("Not set up yet. Downloads llama.cpp and the Gemma 3 4B model once; after that everything runs on this computer, on the processor only."))
+            local_state.set(tr("Not set up yet. Downloads llama.cpp and the language model once; after that everything runs on this computer, on the processor only."))
 
     def local_click() -> None:
         if localai.installed():
@@ -209,9 +220,13 @@ def open_settings(app) -> None:
                 offline.set(True)
             key_link.grid_remove()
             local_frame.grid(row=13, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            model_entry.grid_remove()
+            size_box.grid(row=10, column=1, sticky="w", pady=3)
             local_refresh()
         else:
             local_frame.grid_remove()
+            size_box.grid_remove()
+            model_entry.grid()
             key_link.grid()
         style_box.configure(state="disabled" if is_google else "readonly")
         offline_box.configure(state="disabled" if is_google else "normal")
@@ -221,7 +236,7 @@ def open_settings(app) -> None:
                                    "bir yapay zekâ servisi seçin.") + " "
                            + tr("Konuşma tarzı yalnızca yapay zekâ servislerinde geçerlidir."))
         elif builtin:
-            hint.configure(text=tr("Runs on this computer with no internet, on the processor and normal RAM only (about 3 GB while the program runs). Slower than an online service: a chat line takes a few seconds."))
+            hint.configure(text=tr("Runs on this computer with no internet, on the processor and normal RAM only, while the program runs. Slower than an online service: a chat line takes a few seconds."))
         elif preset["id"] == "local":
             hint.configure(text=tr("Bilgisayarınızda çalışan bir model (Ollama gibi). Anahtar gerekmez; model adını siz yazın."))
         else:
@@ -234,6 +249,7 @@ def open_settings(app) -> None:
     def llm_settings() -> dict:
         preset = chosen()
         if preset["id"] == "builtin":
+            localai.select(size_of[local_size.get()])
             return localai.settings()
         extra = preset["extra"] if preset["id"] != "custom" else (saved.get("extra") or {})
         return {"base_url": base_url.get().strip(), "model": model.get().strip(),
@@ -289,6 +305,7 @@ def open_settings(app) -> None:
         config["style"] = style_code_of[style.get()]
         config["hotkey"] = hotkey_code_of[hotkey_choice.get()]
         config["offline"] = bool(offline.get()) and preset["id"] != "google"
+        config["local_model"] = size_of[local_size.get()]
         if preset["id"] == "google":
             config["provider"] = "google"
         else:

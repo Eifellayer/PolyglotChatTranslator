@@ -294,15 +294,17 @@ DE = {
 }
 # Texts added by this fork: the source text is English (also shown as is for Turkish).
 DE.update({
-    'Built-in local AI (no internet, about 3 GB RAM)': 'Eingebaute lokale KI (ohne Internet, ca. 3 GB Arbeitsspeicher)',
+    'Built-in local AI (no internet)': 'Eingebaute lokale KI (ohne Internet)',
+    'Large: Gemma 3 12B (better, about 8 GB RAM)': 'Groß: Gemma 3 12B (besser, ca. 8 GB Arbeitsspeicher)',
+    'Small: Gemma 3 4B (about 3 GB RAM)': 'Klein: Gemma 3 4B (ca. 3 GB Arbeitsspeicher)',
     'Set up local AI (downloads about {} MB once)': 'Lokale KI einrichten (lädt einmalig ca. {} MB)',
     'Remove local AI': 'Lokale KI entfernen',
     'Local AI is set up.': 'Lokale KI ist eingerichtet.',
-    'Not set up yet. Downloads llama.cpp and the Gemma 3 4B model once; after that everything runs on this computer, on the processor only.': 'Noch nicht eingerichtet. Lädt einmalig llama.cpp und das Sprachmodell Gemma 3 4B; danach läuft alles auf diesem Rechner, nur auf dem Prozessor.',
+    'Not set up yet. Downloads llama.cpp and the language model once; after that everything runs on this computer, on the processor only.': 'Noch nicht eingerichtet. Lädt einmalig llama.cpp und das Sprachmodell; danach läuft alles auf diesem Rechner, nur auf dem Prozessor.',
     'Downloading llama.cpp… {} %': 'llama.cpp wird geladen… {} %',
     'Downloading the language model… {} %': 'Sprachmodell wird geladen… {} %',
     'Setup failed: {}': 'Einrichten fehlgeschlagen: {}',
-    'Runs on this computer with no internet, on the processor and normal RAM only (about 3 GB while the program runs). Slower than an online service: a chat line takes a few seconds.': 'Läuft auf diesem Rechner ohne Internet, nur auf Prozessor und normalem Arbeitsspeicher (ca. 3 GB, solange das Programm läuft). Langsamer als ein Online-Dienst: eine Chatzeile braucht ein paar Sekunden.',
+    'Runs on this computer with no internet, on the processor and normal RAM only, while the program runs. Slower than an online service: a chat line takes a few seconds.': 'Läuft auf diesem Rechner ohne Internet, nur auf Prozessor und normalem Arbeitsspeicher, solange das Programm läuft. Langsamer als ein Online-Dienst: eine Chatzeile braucht ein paar Sekunden.',
     'Loading the local AI… (takes a moment after the start)': 'Lokale KI wird geladen… (dauert nach dem Start einen Moment)',
     '✔ Local AI ready.': '✔ Lokale KI bereit.',
     'The local AI could not be started: {}': 'Die lokale KI ließ sich nicht starten: {}',
