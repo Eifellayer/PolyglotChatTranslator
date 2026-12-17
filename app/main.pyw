@@ -1,4 +1,4 @@
-"""TranslateForever masaüstü köprüsü: oyundan gelen kareleri çevirir, sonucu oyuna geri yazar
+"""PolyglotChatTranslator masaüstü köprüsü: oyundan gelen kareleri çevirir, sonucu oyuna geri yazar
 ya da kendi penceresinde gösterir. Arka planda açık kalmalıdır; ✕ pencereyi yalnızca gizler."""
 from __future__ import annotations
 
@@ -32,7 +32,15 @@ sys.path.insert(0, APP_DIR)
 UNINSTALLER = "unins000.exe"                         # Inno Setup kurulumun yanına koyar
 INSTALLED = getattr(sys, "frozen", False) and os.path.exists(os.path.join(ROOT_DIR, UNINSTALLER))
 if INSTALLED:
-    DATA_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "TranslateForever")
+    DATA_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "PolyglotChatTranslator")
+    # Fork: the program was called TranslateForever before; its settings, memory and log move over once.
+    _OLD_DATA_DIR = os.path.join(os.path.dirname(DATA_DIR), "TranslateForever")
+    if not os.path.isdir(DATA_DIR) and os.path.isdir(_OLD_DATA_DIR):
+        try:
+            import shutil
+            shutil.copytree(_OLD_DATA_DIR, DATA_DIR)
+        except OSError:
+            pass
     os.makedirs(DATA_DIR, exist_ok=True)
 else:
     DATA_DIR = ROOT_DIR
@@ -53,9 +61,9 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 LOG_PATH = os.path.join(DATA_DIR, "app.log")
 TRACE_PATH = os.path.join(DATA_DIR, "bridge.log")    # sorun ayıklama: hangi kare geldi, ne oldu (metin yazılmaz)
 SHOW_FLAG = os.path.join(DATA_DIR, "show.flag")      # ikinci kez başlatılınca pencereyi geri çağırır
-MUTEX_NAME = "TranslateForeverBridgeSingleInstance"
+MUTEX_NAME = "PolyglotChatTranslatorBridgeSingleInstance"
 # Kurulum programı bu olayı işaretleyince köprü ayarlarını kaydedip kapanır (güncelleme ve kaldırma).
-QUIT_EVENT_NAME = "TranslateForeverBridgeQuit"
+QUIT_EVENT_NAME = "PolyglotChatTranslatorBridgeQuit"
 DEFAULT_CONFIG = {
     "my_language": "de",                             # fork: Almanca (özgün programda "tr")
     "game_language": "en",
@@ -119,7 +127,7 @@ MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", None, "Temizle",
 # Windows açılışında başlatma: kullanıcının "Run" kaydı (yönetici izni gerekmez). Bu yolla başlayan
 # köprü gizli bekler; oyun penceresi bulununca görünür, oyun kapanınca yine gizlenir.
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_NAME = "TranslateForever"
+RUN_NAME = "PolyglotChatTranslator"
 WITH_GAME_ARG = "--with-game"
 
 
@@ -303,7 +311,7 @@ def find_old_config() -> str:
     for base in ("Downloads", "Desktop", "Documents", os.path.join("OneDrive", "Desktop"),
                  os.path.join("OneDrive", "Documents")):
         for depth in ("", "*", os.path.join("*", "*")):
-            found += glob.glob(os.path.join(home, base, depth, "TranslateForever", "config.json"))
+            found += glob.glob(os.path.join(home, base, depth, "PolyglotChatTranslator", "config.json"))
     found = [path for path in set(found) if os.path.isfile(path)]
     return max(found, key=_old_config_rank) if found else ""
 
@@ -483,7 +491,7 @@ class App:
         self._asking_name = False                        # yazı kutusu fısıltı alıcısının adını soruyor
 
         self.root = root = tk.Tk()
-        root.title(f"TranslateForever {self.version}".strip())
+        root.title(f"Polyglot Chat Translator {self.version}".strip())
         root.overrideredirect(True)
         root.attributes("-topmost", True)
         root.attributes("-alpha", float(self.config["opacity"]))
@@ -504,7 +512,7 @@ class App:
 
         self.header = header = tk.Frame(body, bg=PANEL)
         header.pack(fill="x")
-        title = tk.Label(header, text="TranslateForever", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
+        title = tk.Label(header, text="Polyglot Chat Translator", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
         title.pack(side="left", padx=(8, 4), pady=2)
         version = tk.Label(header, text=self.version, bg=PANEL, fg=DIM, font=small)
         version.pack(side="left", padx=(0, 8))
@@ -645,7 +653,7 @@ class App:
 
     def toggle_collapse(self):
         """Pencereyi küçük bir "TF ●" düğmesine küçültür ya da eski boyutuna getirir. Sol üst köşe
-        yerinde kalır: düğme başlığın ("TranslateForever") olduğu yerde durur. Açılırken pencere ekranın
+        yerinde kalır: düğme başlığın ("PolyglotChatTranslator") olduğu yerde durur. Açılırken pencere ekranın
         sağından taşacaksa sola kaydırılır."""
         x, y = self.root.winfo_x(), self.root.winfo_y()
         if self.collapsed:
@@ -744,13 +752,13 @@ class App:
         Klasör taşındıysa yeniden seçmek kısayolu yeni yere günceller."""
         target, arguments, icon = shortcut_target()
         try:
-            shortcut.create(target, arguments, ROOT_DIR, icon, "TranslateForever")
+            shortcut.create(target, arguments, ROOT_DIR, icon, "Polyglot Chat Translator")
         except Exception:                                # pencereli exe'de yakalanmayan hata sessizce kaybolur
             logging.exception("Kısayol oluşturulamadı")
             self._write([(tr("Kısayol oluşturulamadı."), "error")])
             return False
         self._remember_shortcuts(target)
-        self._write([(tr("Kısayol eklendi: masaüstünde ve Başlat menüsünde TranslateForever. "
+        self._write([(tr("Kısayol eklendi: masaüstünde ve Başlat menüsünde Polyglot Chat Translator. "
                          "Programı kapattıktan sonra oradan açabilirsiniz."), "note")])
         return True
 

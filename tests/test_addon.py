@@ -10,7 +10,7 @@ from lupa import lua51
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def _toc_files():
     """TOC'taki yükleme sırası (Bindings.xml oyun tarafından ayrıca yüklenir)."""
-    with open(os.path.join(ROOT, "addon", "TranslateForever", "TranslateForever.toc"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", "PolyglotChatTranslator.toc"), encoding="utf-8") as f:
         return tuple(line.strip() for line in f if line.strip().endswith(".lua") and not line.startswith("#"))
 
 
@@ -211,28 +211,30 @@ function FilterLanguage(event, msg, author, lineID, language, languageID)
 end
 function Click(lineID) LinkUtil.handlers.tforever("tforever:" .. lineID, "[TR]", nil, { frame = CHAT_FRAME }) end
 function ReceiverType(text)
-    local r = TranslateForeverReceiver
+    local r = PolyglotChatTranslatorReceiver
     r.text = text
     r.scripts.OnTextChanged(r, true)
     return r.text
 end
 function ReceiverPaste(text)                      -- uygulamanın Ctrl+V ve Enter'ı
-    local r = TranslateForeverReceiver
+    local r = PolyglotChatTranslatorReceiver
     r.text = text
     r.scripts.OnTextChanged(r, true)
     r.scripts.OnEnterPressed(r)
 end
-function ReceiverFocused() return FOCUS == TranslateForeverReceiver end
+function ReceiverFocused() return FOCUS == PolyglotChatTranslatorReceiver end
 """
 
 
-def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=False, saved=""):
+def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=False, saved="", client=None):
     """language: "tr" / "en" kayıtlı dil; None ise hiç kaydı olmayan yeni kurulum.
     strip: geniş ekran (2560 piksel); testlerin çoğu dar ekranla çalışır. Kare her iki durumda da sol üstte.
     secrets: gizli değerleri olan istemci (Forever, Retail); SECRET gizli bir değerdir.
     saved: önceki oturumdan kalan kayıt alanları (Lua), örneğin 'bridgeMy = "tr"'."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(WOW_STUBS)
+    if client:                                       # the game client's language, e.g. "deDE"
+        lua.execute('function GetLocale() return "%s" end' % client)
     if secrets:
         lua.execute("SECRET = {}; function issecretvalue(v) return v == SECRET end")
     if not strip:
@@ -241,23 +243,23 @@ def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=Fa
         # forkDefaults: the fork's one-time switch to German is already done; autoIn off: the older tests
         # were written for lines that are only translated on a click.
         fork = "" if "forkDefaults" in saved else "forkDefaults = 1, autoIn = false, "
-        lua.execute('TranslateForeverDB = { uiLanguage = "%s", %s%s }' % (language, fork, saved))
+        lua.execute('PolyglotChatTranslatorDB = { uiLanguage = "%s", %s%s }' % (language, fork, saved))
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
-        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
-            load(f.read(), "@" + name)("TranslateForever", lua.table())
+        with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", name), encoding="utf-8") as f:
+            load(f.read(), "@" + name)("PolyglotChatTranslator", lua.table())
     g = lua.globals()
-    lua.execute("NOTES = {}; TranslateForever.rethrow = true")     # eklenti hataları testte gizlenmesin
+    lua.execute("NOTES = {}; PolyglotChatTranslator.rethrow = true")     # eklenti hataları testte gizlenmesin
     if not toast:
-        lua.execute('TranslateForever.On("notify", function(message) NOTES[#NOTES + 1] = message end)')
+        lua.execute('PolyglotChatTranslator.On("notify", function(message) NOTES[#NOTES + 1] = message end)')
     for frame in g.FRAMES.values():
         if frame.scripts.OnEvent:
-            frame.scripts.OnEvent(frame, "ADDON_LOADED", "TranslateForever")
+            frame.scripts.OnEvent(frame, "ADDON_LOADED", "PolyglotChatTranslator")
     for frame in list(g.FRAMES.values()):
         if frame.scripts.OnEvent:
             frame.scripts.OnEvent(frame, "PLAYER_LOGIN")
     if translate_all:                                # testlerin çoğu "her mesajı çevir" açıkken yazıldı
-        lua.execute('TranslateForever.SetSetting("auto", true)')
+        lua.execute('PolyglotChatTranslator.SetSetting("auto", true)')
     return lua, g
 
 
@@ -265,10 +267,10 @@ def screen(g, noise_seed=1):
     """Sahte dokulardan, oyun ekranının sol üst köşesini BGRA olarak üretir."""
     rng = random.Random(noise_seed)
     pixels = bytearray(rng.randrange(256) for _ in range(bridge.WIDTH * bridge.HEIGHT * 4))
-    if not g.TranslateForeverBridge.shown:
+    if not g.PolyglotChatTranslatorBridge.shown:
         return pixels
     for tex in g.TEXTURES.values():
-        if not tex.shown or tex.owner != "TranslateForeverBridge":
+        if not tex.shown or tex.owner != "PolyglotChatTranslatorBridge":
             continue
         x0, y0, size = int(tex.x), int(-tex.y), int(tex.size)
         color = bytes((int(tex.b) * 255, int(tex.g) * 255, int(tex.r) * 255, 255))
@@ -279,7 +281,7 @@ def screen(g, noise_seed=1):
 
 
 def advance(g, seconds):
-    frame = g.TranslateForeverBridge
+    frame = g.PolyglotChatTranslatorBridge
     if frame.shown:
         frame.scripts.OnUpdate(frame, seconds)
 
@@ -294,14 +296,14 @@ def lines(table):
 
 
 def slash(g, text):
-    g.SlashCmdList.TRANSLATEFOREVER(text)
+    g.SlashCmdList.POLYGLOTCHAT(text)
 
 
 # ---- piksel köprüsü ---------------------------------------------------------------------
 def test_scale_is_one_physical_pixel():
     _, g = boot()
     slash(g, "kare")
-    assert abs(g.TranslateForeverBridge.scale * 0.64 * 1440 / 768 - 1) < 1e-9
+    assert abs(g.PolyglotChatTranslatorBridge.scale * 0.64 * 1440 / 768 - 1) < 1e-9
 
 
 def test_ping_and_idle():
@@ -328,7 +330,7 @@ def test_queue_shows_frames_in_order():
         advance(g, 0.05)
     assert [f.text.split("\n")[3] for f in seen] == ["bir", "iki", "üç"], seen
     assert [f.seq for f in seen] == [1, 2, 3]
-    assert not g.TranslateForeverBridge.shown
+    assert not g.PolyglotChatTranslatorBridge.shown
 
 
 def test_long_utf8_message_is_cut_cleanly():
@@ -338,8 +340,8 @@ def test_long_utf8_message_is_cut_cleanly():
     g.Click(9)
     frame = bridge.decode(screen(g))
     assert frame and frame.text == "1L\nmy:lang\n[Guild] Uzun İsimli Oyuncu\n" + text, frame
-    assert g.TranslateForeverBridge.h <= bridge.HEIGHT
-    assert g.TranslateForever.Utf8Cut("ab" + "ş" * 10, 5) == "abş"   # 5. bayt bir 'ş'nin ortası
+    assert g.PolyglotChatTranslatorBridge.h <= bridge.HEIGHT
+    assert g.PolyglotChatTranslator.Utf8Cut("ab" + "ş" * 10, 5) == "abş"   # 5. bayt bir 'ş'nin ortası
 
 
 def test_corruption_is_rejected():
@@ -378,7 +380,7 @@ def test_incoming_click_round_trip():
 
     g.ReceiverPaste("[[TF:1]][Thunderfury] lazım | lütfen")
     assert lines(g.CHATLINES) == ["|cff5fb4d6[TR]|r |cffffd100Thrall-Realm:|r [Thunderfury] lazım || lütfen"]
-    assert not g.ReceiverFocused() and not g.TranslateForeverReceiver.shown, "odak geri verilmeli"
+    assert not g.ReceiverFocused() and not g.PolyglotChatTranslatorReceiver.shown, "odak geri verilmeli"
 
     # kanal mesajında kanal adı etiket olur
     drain(g)
@@ -436,10 +438,10 @@ def test_chat_hidden_by_the_game_is_explained_once():
               "yeniden çalışır.")
     g.FireEvent("CHAT_MSG_INSTANCE_CHAT", "inc mid", "Bob")          # açık mesaj: açıklama yok
     assert lines(g.NOTES) == []
-    g.TranslateForever.SetSetting("marker", False)                   # dil bağlantısı kapalı: söylenecek bir şey yok
+    g.PolyglotChatTranslator.SetSetting("marker", False)                   # dil bağlantısı kapalı: söylenecek bir şey yok
     g.FireEvent("CHAT_MSG_INSTANCE_CHAT", g.SECRET, g.SECRET)
     assert lines(g.NOTES) == []
-    g.TranslateForever.SetSetting("marker", True)
+    g.PolyglotChatTranslator.SetSetting("marker", True)
     g.FireEvent("CHAT_MSG_INSTANCE_CHAT", g.SECRET, g.SECRET)
     assert lines(g.NOTES) == [hidden], lines(g.NOTES)
     g.FireEvent("CHAT_MSG_SAY", g.SECRET, g.SECRET)
@@ -488,7 +490,7 @@ def test_unanswered_request_frame_is_shown_again_once():
     g.ReceiverPaste("[[TF:1:tr]]bana yaz, ne istersen bahşiş ver")
     assert lines(g.CHATLINES) == ["|cff5fb4d6[TR]|r |cffffd100Mauri:|r bana yaz, ne istersen bahşiş ver"]
     g.RunTimers()                                    # 6,5 sn: yanıt gelmişti, zaman aşımı yok
-    assert lines(g.NOTES) == [] and not g.TranslateForever.BridgeKnownDown()
+    assert lines(g.NOTES) == [] and not g.PolyglotChatTranslator.BridgeKnownDown()
 
     # yanıt yinelemeden önce geldiyse kare yinelenmez
     drain(g)
@@ -507,7 +509,7 @@ def test_unanswered_request_frame_is_shown_again_once():
         g2.Click(3)
         drain(g2)
         if setup == "pasting":
-            g2.TranslateForeverReceiver.text = "[[TF:1]]ölü"
+            g2.PolyglotChatTranslatorReceiver.text = "[[TF:1]]ölü"
         else:
             lua2.execute("FOCUS = NewEditBox('SAY')")
         lua2.eval("function() local t = table.remove(TIMERS, 1); t() end")()
@@ -519,7 +521,7 @@ def test_unanswered_request_frame_is_shown_again_once():
     g3.Click(4)
     g3.RunTimers()
     notes = lines(g3.NOTES)
-    assert "Masaüstü programı yanıt vermiyor" in notes[0] and g3.TranslateForever.BridgeKnownDown(), notes
+    assert "Masaüstü programı yanıt vermiyor" in notes[0] and g3.PolyglotChatTranslator.BridgeKnownDown(), notes
 
 
 def test_late_duplicate_answer_does_not_cancel_the_next_request():
@@ -540,7 +542,7 @@ def test_late_duplicate_answer_does_not_cancel_the_next_request():
 
 def test_tag_shows_my_language():
     _, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     msg = g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Ivan", 501, "Player-1-OTHER")[1]
     assert (msg.endswith("TR]|h|r") and "|h[" in msg), "köprü dilini söylemeden önce sözlüğün dili"
     g.Click(501)
@@ -586,7 +588,7 @@ def test_unanswered_request_times_out_and_app_is_not_retried_for_a_while():
     assert not g.ReceiverFocused(), "zaman aşımında klavye geri verilmeli"
     notes = lines(g.NOTES)
     assert "Masaüstü programı yanıt vermiyor" in notes[0], notes
-    assert "github.com/Eifellayer/TranslateForever" in notes[0], "nereden indirileceği yazmalı"
+    assert "github.com/Eifellayer/PolyglotChatTranslator" in notes[0], "nereden indirileceği yazmalı"
     assert notes[1:] == ["Çevrimdışı sözlükte bu mesajın karşılığı yok."], "sözlük denendi, karşılık yok"
     assert lines(g.PRINTS) == [], "bilgi mesajları sohbete yazılmamalı"
 
@@ -613,7 +615,7 @@ def test_return_that_lost_focus_is_not_blamed_on_a_missing_bridge():
 
 def test_missing_bridge_puts_ready_messages_in_the_chat_box():
     lua, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     assert tf.SendNow("Ready!") is True
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_TYPE, 1, "/s Ready!")
     g.RunTimers()                                    # 6 sn geçti, köprü satırı yazmadı
@@ -723,7 +725,7 @@ def test_enter_pressed_while_the_bridge_types_sends_again_then_puts_it_back():
     assert lines(g.NOTES) == [], "ilk denemede uyarı yok"
     last = _frames_until_idle(g)[-1]
     assert last.kind == bridge.KIND_OUTGOING_AUTO and last.text == "Guild\n/g\n" + text, last
-    assert not g.TranslateForever.BridgeKnownDown()
+    assert not g.PolyglotChatTranslator.BridgeKnownDown()
 
     lua.execute("NOW = NOW + 1")                     # ikinci yazmada da Enter'a basıldı
     g.FocusLost(box)
@@ -731,7 +733,7 @@ def test_enter_pressed_while_the_bridge_types_sends_again_then_puts_it_back():
     assert g.OPENED.text == text, "özgün mesaj kutuya geri konmalı"
     assert "Enter'a basıldı" in lines(g.NOTES)[-1]
     assert "yanıt vermiyor" not in "".join(lines(g.NOTES)), "köprü çalışıyor: uyarı yok"
-    assert not g.TranslateForever.BridgeKnownDown(), "çevrimdışına geçilmemeli"
+    assert not g.PolyglotChatTranslator.BridgeKnownDown(), "çevrimdışına geçilmemeli"
     drain(g)
     g.PreSend(g.OPENED)                              # yeniden gönderilince yine köprüyle çevrilir
     assert g.OPENED.text == ""
@@ -754,7 +756,7 @@ def test_enter_pressed_while_the_bridge_types_sends_again_then_puts_it_back():
 # ---- çevrimdışı çeviri ------------------------------------------------------------------
 def test_offline_dictionary_translates_game_phrases():
     _, g = boot()
-    offline = g.TranslateForever.Offline
+    offline = g.PolyglotChatTranslator.Offline
     tr = lambda text, a, b: offline.Translate(text, a, b)[:2]
     assert tr("selam, tank lazım", "tr", "en") == ("hello, need tank", 1)
     assert tr("tank ve healer lazım", "tr", "en") == ("need tank and healer", 1), "sözcük sırası kalıpla çevrilir"
@@ -860,7 +862,7 @@ def test_offline_dictionary_translates_game_phrases():
 
 def test_offline_mode_translates_without_the_bridge():
     lua, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     assert tf.GetSetting("offlineMy") == "tr" and tf.GetSetting("offlineGame") == "en"
     assert tf.GetSetting("offlineAlways") is False
     slash(g, "offline")
@@ -916,7 +918,7 @@ def test_offline_mode_translates_without_the_bridge():
 
     prints = len(g.PRINTS)                               # /tf sözlük: sözlük kendi penceresinde açılır
     slash(g, "sözlük")
-    window = g.TranslateForeverDictionary
+    window = g.PolyglotChatTranslatorDictionary
     assert window.shown and len(g.PRINTS) == prints, "sohbete hiçbir şey yazılmaz"
     rows = [window.rows[i] for i in range(1, len(window.rows) + 1)]
     shown = lambda: [(r.left.text, r.right.text) for r in rows if r.shown]
@@ -970,7 +972,7 @@ def test_offline_mode_translates_without_the_bridge():
 
 def test_offline_languages_can_be_changed_in_the_options():
     _, g = boot()
-    panel = g.TranslateForeverOptions
+    panel = g.PolyglotChatTranslatorOptions
     panel.scripts.OnShow(panel)
     buttons = [f for f in g.FRAMES.values() if isinstance(f.text, str) and f.text.startswith("Benim dilim: ")]
     assert len(buttons) == 1 and buttons[0].text == "Benim dilim: Türkçe"
@@ -979,7 +981,7 @@ def test_offline_languages_can_be_changed_in_the_options():
     assert len(items) == 35 and items["tr"].label.text.endswith("Türkçe|r"), "seçili dil işaretli"
     assert "8c8c8c" in items["ja"].label.text and "8c8c8c" not in items["pt"].label.text, "sözlükte olmayan gri"
     items["pt"].scripts.OnClick(items["pt"], "LeftButton")
-    assert g.TranslateForever.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
+    assert g.PolyglotChatTranslator.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen"), "masaüstü programına gider"
 
 
@@ -991,7 +993,7 @@ def _frames_of(g, kind):
 
 def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     lua, g = boot()
-    tf, db = g.TranslateForever, g.TranslateForeverDB
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
     assert db.languagesSet is None and (db.offlineMy, db.offlineGame) == ("tr", "en")
     g.FireEvent("PLAYER_ENTERING_WORLD")
     g.RunTimers()
@@ -1005,7 +1007,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     drain(g)
     assert (db.offlineMy, db.offlineGame, db.languagesSet, db.bridgeFollows) == ("ru", "de", True, True)
     assert lines(g.NOTES)[-1] == ("Diller masaüstü programından alındı: Rusça > Almanca. Artık oyunda seçilir: "
-                                  "TranslateForever penceresi > Ayarlar.")
+                                  "Polyglot Chat Translator penceresi > Ayarlar.")
 
     # Oyunda seçilen dil programa gider (kaçırılmasın diye bir kez daha)
     tf.SetLanguages("tr", "en")
@@ -1028,7 +1030,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
 
     # Girişte (ping'den sonra) programa gönderilir
     _, again = boot()
-    again.TranslateForever.SetLanguages("de", "fr")
+    again.PolyglotChatTranslator.SetLanguages("de", "fr")
     drain(again)
     again.RunTimers()
     drain(again)
@@ -1040,7 +1042,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
 
 def test_old_desktop_program_is_told_once_to_update():
     _, g = boot()
-    tf, db = g.TranslateForever, g.TranslateForeverDB
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
     tf.SetLanguages("tr", "ru")
     drain(g)
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
@@ -1064,7 +1066,7 @@ def test_old_desktop_program_is_told_once_to_update():
 
 def test_chat_tag_follows_the_chosen_language_at_once():
     _, g = boot()
-    tf, db = g.TranslateForever, g.TranslateForeverDB
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
     db.bridgeMy, db.bridgeFollows = "tr", False           # eski programın son yanıtından kalan
     tf.SetLanguages("bg", "el")
     msg = g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")[1]
@@ -1087,7 +1089,7 @@ def test_chat_tag_follows_the_chosen_language_at_once():
 
 def test_outgoing_shortcuts_when_the_program_follows_the_addon():
     _, g = boot()
-    tf, db = g.TranslateForever, g.TranslateForeverDB
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
     tf.SetLanguages("tr", "en")
     drain(g)
     g.RunTimers()
@@ -1130,7 +1132,7 @@ def test_outgoing_shortcuts_when_the_program_follows_the_addon():
 
 def test_language_missing_from_the_dictionary_is_explained():
     _, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     tf.SetLanguages("ja", "en")
     slash(g, "offline")                                  # her zaman çevrimdışı
     box = g.NewEditBox("SAY")
@@ -1144,18 +1146,18 @@ def test_language_missing_from_the_dictionary_is_explained():
                                   "çevrilir.")
 
     slash(g, "dict")                                     # sözlük penceresi sözlükteki bir dille açılır
-    assert g.TranslateForeverDictionary.myLanguage.text == "Benim dilim: İngilizce"
+    assert g.PolyglotChatTranslatorDictionary.myLanguage.text == "Benim dilim: İngilizce"
 
 
 def test_addon_languages_match_the_desktop_program():
     main = _bridge_main()
     lua, g = boot()
-    tf = g.TranslateForever
-    count = lua.eval("#TranslateForever.LANGUAGES")
+    tf = g.PolyglotChatTranslator
+    count = lua.eval("#PolyglotChatTranslator.LANGUAGES")
     codes = [tf.LANGUAGES[i] for i in range(1, count + 1)]
     assert codes == [code for code, _, _ in main.translator.LANGUAGES], "aynı diller, aynı sırada"
     assert [tf.LanguageName(c) for c in codes] == [name for _, name, _ in main.translator.LANGUAGES]
-    g.TranslateForeverDB.uiLanguage = "en"
+    g.PolyglotChatTranslatorDB.uiLanguage = "en"
     assert [tf.LanguageName(c) for c in codes] == [english for _, _, english in main.translator.LANGUAGES]
     assert tf.LanguageCode("ZH-tw") == "zh-TW" and tf.LanguageCode("xx") is None
 
@@ -1190,7 +1192,7 @@ def test_bridge_takes_the_languages_from_the_addon():
 
 def test_desktop_button_says_when_the_program_is_not_running():
     lua, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     tf.ToggleApp()
     drain(g)
     g.RunTimers()                                    # köprü "[ping]"e yanıt vermedi
@@ -1206,7 +1208,7 @@ def test_desktop_button_says_when_the_program_is_not_running():
     ok.Click(1)
     ok.ReceiverPaste("[[TF:1]]selam")
     drain(ok)
-    ok.TranslateForever.ToggleApp()
+    ok.PolyglotChatTranslator.ToggleApp()
     advance(ok, 0.35)
     assert bridge.decode(screen(ok)) is None and lines(ok.NOTES) == []
 
@@ -1216,7 +1218,7 @@ def test_receiver_swallows_typing_and_enter_cancels():
     g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
     g.Click(1)
     assert g.ReceiverType("w") == "" and g.ReceiverType("ş") == "", "yazılan harfler yutulmalı"
-    r = g.TranslateForeverReceiver
+    r = g.PolyglotChatTranslatorReceiver
     r.scripts.OnEnterPressed(r)                      # kullanıcı Enter'a bastı
     assert not g.ReceiverFocused()
     assert lines(g.CHATLINES) == []
@@ -1322,7 +1324,7 @@ def test_item_and_quest_links_are_not_translated():
     g.PreSend(box)                                   # köprünün yazdığı çeviri: adlar yine bağlantı olur
     assert box.text == "who has this sword " + item + " and the " + quest + " quest", box.text
 
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     assert tf.RestoreLinks("[Speedsteel Rapier] lazım", item + " needed") == item + " lazım"
     assert tf.RestoreLinks("translated name", item) == "translated name"
 
@@ -1354,26 +1356,26 @@ def test_raw_prefix_auto_off_and_non_chat_types():
 def test_window_builds_and_toggles():
     _, g = boot()
     slash(g, "")
-    frame = g.TranslateForeverFrame
+    frame = g.PolyglotChatTranslatorFrame
     assert frame.shown and frame.scale == 1
     assert frame.toChat.on is False, "çeviri yokken Sohbete yaz pasif olmalı"
     slash(g, "")
-    assert not g.TranslateForeverFrame.shown
-    assert lines(g.UISpecialFrames) == ["TranslateForeverFrame"]
-    g.TranslateForever_OnAddonCompartmentClick()
-    assert g.TranslateForeverFrame.shown
+    assert not g.PolyglotChatTranslatorFrame.shown
+    assert lines(g.UISpecialFrames) == ["PolyglotChatTranslatorFrame"]
+    g.PolyglotChatTranslator_OnAddonCompartmentClick()
+    assert g.PolyglotChatTranslatorFrame.shown
 
 
 def test_window_translate_and_put_in_chat():
     _, g = boot()
     got = []
-    how = g.TranslateForever.TranslateOutgoing("bir dakika bekleyin", lambda result: got.append(result))
+    how = g.PolyglotChatTranslator.TranslateOutgoing("bir dakika bekleyin", lambda result: got.append(result))
     assert how == "request"
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_REQUEST, 1, "1L\ngame\n[pencere] sen\nbir dakika bekleyin")
     g.ReceiverPaste("[[TF:1]]wait a minute")
     assert got == ["wait a minute"]
 
-    g.TranslateForever.PutInChat("wait a minute")    # "Sohbete yaz": gönderirken yeniden çevrilmez
+    g.PolyglotChatTranslator.PutInChat("wait a minute")    # "Sohbete yaz": gönderirken yeniden çevrilmez
     box = g.OPENED
     g.PreSend(box)
     assert box.text == "wait a minute"
@@ -1381,7 +1383,7 @@ def test_window_translate_and_put_in_chat():
 
 def test_dictionary_sentences_skip_the_service_only_when_incoming():
     _, g = boot()
-    offline = g.TranslateForever.Offline
+    offline = g.PolyglotChatTranslator.Offline
     phrase = lambda text, a="tr", b="en": offline.Translate(text, a, b)[5]
     for text in ("selam", "selam, nasılsın", "teşekkürler", "inv atar mısın", "çantam dolu", "tank ve healer lazım"):
         assert phrase(text), text
@@ -1391,7 +1393,7 @@ def test_dictionary_sentences_skip_the_service_only_when_incoming():
 
     # giden: köprü açıkken sözlük kullanılmaz. Oyun dilini köprü seçer ve eklenti onu bilmez: köprüde
     # Rusça seçiliyken sözlüğün oyun dili (İngilizce) "selam"ı "hello" diye gönderiyordu.
-    assert g.TranslateForever.GetSetting("offlineGame") == "en"
+    assert g.PolyglotChatTranslator.GetSetting("offlineGame") == "en"
     box = g.NewEditBox("PARTY")
     box.text = "selam, nasılsın"
     g.PreSend(box)
@@ -1410,7 +1412,7 @@ def test_dictionary_sentences_skip_the_service_only_when_incoming():
 
     # pencere ve hazır mesaj da köprüye gider
     got = []
-    assert g.TranslateForever.TranslateOutgoing("teşekkürler", lambda result, *rest: got.append(result)) == "request"
+    assert g.PolyglotChatTranslator.TranslateOutgoing("teşekkürler", lambda result, *rest: got.append(result)) == "request"
     frame = bridge.decode(screen(g))
     assert frame.kind == bridge.KIND_REQUEST and frame.text.split("\n")[1:4:2] == ["game", "teşekkürler"], frame
     g.ReceiverPaste("[[TF:%s]]спасибо" % frame.text.split("\n")[0])
@@ -1418,7 +1420,7 @@ def test_dictionary_sentences_skip_the_service_only_when_incoming():
     assert got == ["спасибо"]
 
     # köprünün "kendi dilim"i sözlükte yoksa gelen sözlük cümlesi de köprüye gider
-    g.TranslateForever.SetSetting("bridgeMy", "ja")
+    g.PolyglotChatTranslator.SetSetting("bridgeMy", "ja")
     g.Filter("CHAT_MSG_SAY", "need tank for sm", "Bob", 32, "Player-1-OTHER")
     g.Click(32)
     assert bridge.decode(screen(g)).kind == bridge.KIND_REQUEST
@@ -1426,7 +1428,7 @@ def test_dictionary_sentences_skip_the_service_only_when_incoming():
 
 def test_bridge_translations_are_kept_in_the_memory():
     _, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     plain = "kale kapısında buluşalım"
     box = g.NewEditBox("SAY")
     box.text = plain
@@ -1478,7 +1480,7 @@ def test_bridge_translations_are_kept_in_the_memory():
 
     # pencerenin Ayarlar sekmesinde sayısı ve iki tıklamayla temizleme
     slash(g, "")
-    frame = g.TranslateForeverFrame
+    frame = g.PolyglotChatTranslatorFrame
     frame.RefreshPages()
     assert frame.memory.text == "Kayıtlı: 3 çeviri"
     frame.clearMemory.scripts.OnClick(frame.clearMemory, "LeftButton")
@@ -1498,7 +1500,7 @@ def test_bridge_translations_are_kept_in_the_memory():
 
 def test_memory_can_be_added_to_the_dictionary():
     _, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     plain = "kale kapısında buluşalım"
     box = g.NewEditBox("SAY")
     box.text = plain
@@ -1513,7 +1515,7 @@ def test_memory_can_be_added_to_the_dictionary():
     assert tf.MemoryCount() == 2
 
     slash(g, "")
-    frame = g.TranslateForeverFrame
+    frame = g.PolyglotChatTranslatorFrame
     frame.addMemory.scripts.OnClick(frame.addMemory, "LeftButton")
     assert tf.UserPhraseCount() == 2 and tf.MemoryCount() == 2, "bellek de kalır"
     assert frame.memory.text.startswith("Kayıtlı: 2 çeviri") and "sözlükte: 2" in frame.memory.text
@@ -1528,7 +1530,7 @@ def test_memory_can_be_added_to_the_dictionary():
     assert any(item[1] == plain for item in lines(offline.List("tr", "en", "kale kapısında").phrases))
 
     # kayıt yeniden yüklenince de sözlükte (SavedVariables)
-    saved = g.TranslateForeverDB.userPhrases
+    saved = g.PolyglotChatTranslatorDB.userPhrases
     offline.SetUserPhrases(None)
     assert offline.Translate(plain, "tr", "en")[0] != "let's meet at the castle gate"
     offline.SetUserPhrases(saved)
@@ -1561,7 +1563,7 @@ def test_raw_mark_from_desktop_window_is_sent_untranslated():
 
 def test_split_command():
     _, g = boot()
-    split = g.TranslateForever.SplitCommand
+    split = g.PolyglotChatTranslator.SplitCommand
     assert split("/1 merhaba dünya") == ("/1", "merhaba dünya")
     assert split("/w Jaina selam nasılsın") == ("/w Jaina", "selam nasılsın")
     assert split("/cw Dark Mage selam") == ("/cw Dark Mage", "selam")
@@ -1571,7 +1573,7 @@ def test_split_command():
 
 def test_ready_message_is_typed_by_the_bridge_into_the_current_channel():
     lua, g = boot()
-    send = g.TranslateForever.SendNow
+    send = g.PolyglotChatTranslator.SendNow
     box = g.ChatFrameUtil.ChooseBoxForSend()
 
     def typed():
@@ -1609,7 +1611,7 @@ def test_ready_message_is_typed_by_the_bridge_into_the_current_channel():
 
 def test_replies_can_be_added_and_removed():
     _, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     assert len(tf.GetReplies()) == 8 and tf.GetReplies()[2].text == "Ready!"
 
     slash(g, "ekle tank hazır mı?")                  # İngilizcesi köprüden gelir
@@ -1636,45 +1638,45 @@ def test_wheel_hold_sweep_release_and_click():
         return frame and frame.text
 
     cursor(0, 0)
-    g.TranslateForever_Wheel("down")                 # tuşa basıldı: çark imlecin olduğu yerde açılır
-    wheel = g.TranslateForeverWheel
+    g.PolyglotChatTranslator_Wheel("down")                 # tuşa basıldı: çark imlecin olduğu yerde açılır
+    wheel = g.PolyglotChatTranslatorWheel
     items = wheel["items"]                           # lupa: .items Python yöntemiyle çakışır
     assert wheel.shown and sum(1 for item in items.values() if item.shown) == 8
     cursor(0, 100)                                   # fare yukarı çekildi: 1. mesaj
     wheel.scripts.OnUpdate(wheel, 0.02)
     assert wheel.aimed == 1
-    g.TranslateForever_Wheel("up")
+    g.PolyglotChatTranslator_Wheel("up")
     assert not wheel.shown and typed() == "/s Hello!"
 
     cursor(0, 0)
-    g.TranslateForever_Wheel("down")
-    g.TranslateForever_Wheel("up")                   # fare oynamadan bırakıldı: tıklama bekler
+    g.PolyglotChatTranslator_Wheel("down")
+    g.PolyglotChatTranslator_Wheel("up")                   # fare oynamadan bırakıldı: tıklama bekler
     assert wheel.shown and typed() is None
     cursor(100, 0)                                   # sağ: 8 mesajda 3. sıra
     wheel.scripts.OnMouseUp(wheel, "LeftButton")
     assert not wheel.shown and typed() == "/s One sec, brb"
 
-    g.TranslateForever_Wheel("down", "click")        # düğmeden açıldı (imleç sağda kaldı: merkez orası)
+    g.PolyglotChatTranslator_Wheel("down", "click")        # düğmeden açıldı (imleç sağda kaldı: merkez orası)
     cursor(100, 100)
     wheel.scripts.OnMouseUp(wheel, "RightButton")    # sağ tık vazgeçer
     assert not wheel.shown and typed() is None
-    g.TranslateForever_Wheel("down", "click")
+    g.PolyglotChatTranslator_Wheel("down", "click")
     wheel.scripts.OnMouseUp(wheel, "LeftButton")     # fare oynamadan ortadaki X'e tık vazgeçer
     assert not wheel.shown and typed() is None
-    g.TranslateForever_Wheel("down")
-    g.TranslateForever_Wheel("down")                 # tuşa yeniden basmak kapatır
+    g.PolyglotChatTranslator_Wheel("down")
+    g.PolyglotChatTranslator_Wheel("down")                 # tuşa yeniden basmak kapatır
     assert not wheel.shown
 
 
 def test_wheel_uses_the_game_wheel_art_with_eight_fixed_slots():
     lua, g = boot()
     lua.execute("C_Texture = { GetAtlasInfo = function() return {} end }")     # çizimler istemcide var
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     for _ in range(3):
         tf.RemoveReply(8 - _)                        # 5 mesaj kalsın: 6-8. dilimler boş
     lua.execute("CURSOR_X, CURSOR_Y = 640, 640")
-    g.TranslateForever_Wheel("down", "click")
-    wheel = g.TranslateForeverWheel
+    g.PolyglotChatTranslator_Wheel("down", "click")
+    wheel = g.PolyglotChatTranslatorWheel
     assert wheel.native is True and wheel.count == 5
 
     def aim(dx, dy):
@@ -1690,14 +1692,14 @@ def test_wheel_uses_the_game_wheel_art_with_eight_fixed_slots():
     assert not wheel.shown and bridge.decode(screen(g)) is None
 
     tf.AddReply("a", "b"); tf.AddReply("c", "d"); tf.AddReply("e", "f"); tf.AddReply("g", "h")
-    g.TranslateForever_Wheel("down", "click")        # 9 mesaj: sekiz dilime sığmaz, sade düzen
+    g.PolyglotChatTranslator_Wheel("down", "click")        # 9 mesaj: sekiz dilime sığmaz, sade düzen
     assert wheel.native is False and wheel.count == 9
 
 
 def test_window_reply_buttons():
     lua, g = boot()
     slash(g, "")
-    buttons = g.TranslateForeverFrame.replyButtons
+    buttons = g.PolyglotChatTranslatorFrame.replyButtons
     assert [buttons[i].shown for i in range(1, 11)] == [True] * 8 + [False] * 2
     buttons[1].scripts.OnClick(buttons[1], "LeftButton")
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_TYPE, 1, "/s Hello!")
@@ -1706,7 +1708,7 @@ def test_window_reply_buttons():
     buttons[1].scripts.OnClick(buttons[1], "LeftButton")          # Shift+tık: sohbet kutusuna
     assert g.OPENED.text == "Hello!" and bridge.decode(screen(g)) is None
     buttons[1].scripts.OnClick(buttons[1], "RightButton")         # Shift+sağ tık: sil
-    assert len(g.TranslateForever.GetReplies()) == 7 and not buttons[8].shown
+    assert len(g.PolyglotChatTranslator.GetReplies()) == 7 and not buttons[8].shown
     for i in (1, 2):
         buttons[i].hooks.OnEnter(buttons[i])                      # ipucu hatasız açılmalı
         buttons[i].hooks.OnLeave(buttons[i])
@@ -1714,7 +1716,7 @@ def test_window_reply_buttons():
 
 def test_ready_messages_are_throttled_against_spam():
     lua, g = boot()
-    send = g.TranslateForever.SendNow
+    send = g.PolyglotChatTranslator.SendNow
     assert send("Ready!") is True
     drain(g)
     assert send("Ready!") is False and bridge.decode(screen(g)) is None, "aynı mesaj art arda gitmemeli"
@@ -1733,7 +1735,7 @@ def test_ready_messages_are_throttled_against_spam():
 
 def test_replies_can_be_edited_reordered_and_given_icons():
     _, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     assert tf.ReplyIcon(1).endswith("Spell_Holy_WordFortitude") and tf.ReplyIcon(2).endswith("Ability_Warrior_BattleShout")
     tf.UpdateReply(1, "label", "Merhaba")
     tf.UpdateReply(1, "text", "Hi there!")
@@ -1752,11 +1754,11 @@ def test_replies_can_be_edited_reordered_and_given_icons():
 
 def test_options_page_is_registered_and_edits_the_wheel():
     lua, g = boot()
-    assert g.REGISTERED_CATEGORY == "TranslateForever", "Options > AddOns listesine kaydolmalı"
+    assert g.REGISTERED_CATEGORY == "Polyglot Chat Translator", "Options > AddOns listesine kaydolmalı"
     slash(g, "ayar")
     assert g.OPENED_CATEGORY == 7
 
-    panel = g.TranslateForeverOptions
+    panel = g.PolyglotChatTranslatorOptions
     panel.scripts.OnShow(panel)                      # sayfa ilk açılışta kurulur
     rows = lua.eval("function() local t = {} for _, f in ipairs(FRAMES) do if rawget(f, 'saved') then t[#t + 1] = f end end return t end")()
     boxes = list(rows.values())                      # sırayla: 1. satır yazı, 1. satır mesaj, 2. satır yazı, ...
@@ -1764,21 +1766,21 @@ def test_options_page_is_registered_and_edits_the_wheel():
 
     boxes[0].text = "  Selamlar  "                   # yazıyı değiştirip Enter
     boxes[0].scripts.OnEnterPressed(boxes[0])
-    assert g.TranslateForever.GetReplies()[1].label == "Selamlar"
+    assert g.PolyglotChatTranslator.GetReplies()[1].label == "Selamlar"
     boxes[1].text = "Greetings!"                     # kutudan çıkınca da kaydedilir
     boxes[1].scripts.OnEditFocusLost(boxes[1])
-    assert g.TranslateForever.GetReplies()[1].text == "Greetings!"
+    assert g.PolyglotChatTranslator.GetReplies()[1].text == "Greetings!"
     boxes[1].text = "yarım"
     boxes[1].scripts.OnEscapePressed(boxes[1])       # Esc vazgeçer
-    assert boxes[1].text == "Greetings!" and g.TranslateForever.GetReplies()[1].text == "Greetings!"
+    assert boxes[1].text == "Greetings!" and g.PolyglotChatTranslator.GetReplies()[1].text == "Greetings!"
 
-    g.TranslateForever_Wheel("down", "click")        # çark yeni yazıyı gösterir
-    assert g.TranslateForeverWheel["items"][1].label.text == "Selamlar"
+    g.PolyglotChatTranslator_Wheel("down", "click")        # çark yeni yazıyı gösterir
+    assert g.PolyglotChatTranslatorWheel["items"][1].label.text == "Selamlar"
 
 
 def test_chat_box_font_without_turkish_letters_is_replaced():
     lua, g = boot()
-    assert g.TranslateForever.GetSetting("fixFont") is True, "varsayılan: açık"
+    assert g.PolyglotChatTranslator.GetSetting("fixFont") is True, "varsayılan: açık"
     lua.execute(r"""
         function FontBox(file)
             local box = NewEditBox("SAY")
@@ -1803,7 +1805,7 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
     font = lua.eval("function(box) return table.concat(box.font, '|') end")
     box, header, other = g.ChatFrame1EditBox, g.ChatFrame1EditBox.header, g.ChatFrame2EditBox
 
-    g.TranslateForever.SetSetting("fixFont", True)   # kutular yeniden taranır
+    g.PolyglotChatTranslator.SetSetting("fixFont", True)   # kutular yeniden taranır
     assert font(box) == "Fonts\\ARIALN.TTF|12|", "ş, ğ içermeyen yazı tipi sohbet yazı tipiyle değişmeli"
     assert font(header) == "Fonts\\ARIALN.TTF|12|", "baştaki 'Say:' yazısı da"
     assert font(other) == g.ROBOTO + "|12|", "Türkçe harfleri olan yazı tipine dokunulmaz"
@@ -1815,7 +1817,7 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
     other.SetFont(other, g.ROBOTO, 13, "")
     assert font(other) == g.ROBOTO + "|13|"
 
-    g.TranslateForever.SetSetting("fixFont", False)  # kapatılınca özgün yazı tipi geri gelir
+    g.PolyglotChatTranslator.SetSetting("fixFont", False)  # kapatılınca özgün yazı tipi geri gelir
     assert font(box) == g.FRIZ + "|14|OUTLINE" and font(header) == g.FRIZ + "|12|"
     assert font(g.BUBBLE_ROMAN) == g.FRIZ + "|13|"
     box.SetFont(box, g.FRIZ, 12, "")
@@ -1824,8 +1826,8 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
 
 def test_by_default_enter_sends_as_typed_and_shift_enter_translates():
     lua, g = boot(translate_all=False)
-    assert g.TranslateForever.GetSetting("auto") is False
-    assert g.TranslateForeverChatBar.autoToggle.label.text == "Translator: on"   # fork: main switch
+    assert g.PolyglotChatTranslator.GetSetting("auto") is False
+    assert g.PolyglotChatTranslatorChatBar.autoToggle.label.text == "Translator: on"   # fork: main switch
     box = g.NewEditBox("PARTY")
     box.text = "kale kapısında buluşalım"
     g.PreSend(box)                                   # Enter: olduğu gibi gider
@@ -1847,20 +1849,20 @@ def test_by_default_enter_sends_as_typed_and_shift_enter_translates():
 def test_upgrade_turns_translate_all_off_once():
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(WOW_STUBS)
-    lua.execute("TranslateForeverDB = { auto = true, marker = true, autosend = true }")   # önceki sürümün kaydı
+    lua.execute("PolyglotChatTranslatorDB = { auto = true, marker = true, autosend = true }")   # önceki sürümün kaydı
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
-        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
-            load(f.read(), "@" + name)("TranslateForever", lua.table())
+        with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", name), encoding="utf-8") as f:
+            load(f.read(), "@" + name)("PolyglotChatTranslator", lua.table())
     g = lua.globals()
     events = [f for f in g.FRAMES.values() if f.scripts.OnEvent]
     for frame in events:
-        frame.scripts.OnEvent(frame, "ADDON_LOADED", "TranslateForever")
-    assert g.TranslateForeverDB.auto is False, "geçişte bir kez kapatılır"
-    g.TranslateForeverDB.auto = True                 # kullanıcı sonradan açarsa
+        frame.scripts.OnEvent(frame, "ADDON_LOADED", "PolyglotChatTranslator")
+    assert g.PolyglotChatTranslatorDB.auto is False, "geçişte bir kez kapatılır"
+    g.PolyglotChatTranslatorDB.auto = True                 # kullanıcı sonradan açarsa
     for frame in events:
-        frame.scripts.OnEvent(frame, "ADDON_LOADED", "TranslateForever")
-    assert g.TranslateForeverDB.auto is True, "sonraki girişlerde kullanıcının seçimi korunur"
+        frame.scripts.OnEvent(frame, "ADDON_LOADED", "PolyglotChatTranslator")
+    assert g.PolyglotChatTranslatorDB.auto is True, "sonraki girişlerde kullanıcının seçimi korunur"
 
 
 def test_shift_enter_sends_untranslated():
@@ -1879,11 +1881,11 @@ def test_chat_bar_translate_toggle():
     _, g = boot()
     # Fork: the first chat button is the translator's main switch (the language buttons choose
     # whether and into what your messages are translated).
-    toggle = g.TranslateForeverChatBar.autoToggle
+    toggle = g.PolyglotChatTranslatorChatBar.autoToggle
     assert toggle.label.text == "Translator: on"
     toggle.scripts.OnClick(toggle, "LeftButton")
-    assert g.TranslateForever.Active() is False and toggle.label.text == "Translator: off"
-    assert g.TranslateForever.GetSetting("auto") is True, "the chosen reply language is kept"
+    assert g.PolyglotChatTranslator.Active() is False and toggle.label.text == "Translator: off"
+    assert g.PolyglotChatTranslator.GetSetting("auto") is True, "the chosen reply language is kept"
     box = g.NewEditBox("SAY")
     box.text = "kale kapısında buluşalım"
     g.PreSend(box)
@@ -1895,7 +1897,7 @@ def test_chat_bar_translate_toggle():
 
 def test_chat_buttons_can_be_unlocked_moved_and_reset():
     _, g = boot()
-    tf, bar = g.TranslateForever, g.TranslateForeverChatBar
+    tf, bar = g.PolyglotChatTranslator, g.PolyglotChatTranslatorChatBar
     lock = bar.lock
     assert tf.GetSetting("chatBarLocked") is True
 
@@ -1933,23 +1935,23 @@ def test_chat_buttons_snap_to_the_chat_tabs_like_a_magnet():
     lua.execute(WOW_STUBS)
     # gerçek bir sohbet sekmesi: sağ alt köşesi (400, 300), sohbet penceresi %80 ölçekte
     lua.execute("""
-        TranslateForeverDB = { uiLanguage = "tr", forkDefaults = 1 }
+        PolyglotChatTranslatorDB = { uiLanguage = "tr", forkDefaults = 1 }
         ChatFrame1 = { isDocked = true }
         local tab = CreateFrame("Button", "ChatFrame1Tab")
         tab.cx, tab.cy, tab.w, tab.scale = 380, 300, 20, 0.8
     """)
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
-        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
-            load(f.read(), "@" + name)("TranslateForever", lua.table())
+        with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", name), encoding="utf-8") as f:
+            load(f.read(), "@" + name)("PolyglotChatTranslator", lua.table())
     g = lua.globals()
-    lua.execute("NOTES = {}; TranslateForever.rethrow = true")
-    lua.execute('TranslateForever.On("notify", function(message) NOTES[#NOTES + 1] = message end)')
+    lua.execute("NOTES = {}; PolyglotChatTranslator.rethrow = true")
+    lua.execute('PolyglotChatTranslator.On("notify", function(message) NOTES[#NOTES + 1] = message end)')
     for event in ("ADDON_LOADED", "PLAYER_LOGIN"):
         for frame in list(g.FRAMES.values()):
             if frame.scripts.OnEvent:
-                frame.scripts.OnEvent(frame, event, "TranslateForever")
-    tf, bar = g.TranslateForever, g.TranslateForeverChatBar
+                frame.scripts.OnEvent(frame, event, "PolyglotChatTranslator")
+    tf, bar = g.PolyglotChatTranslator, g.PolyglotChatTranslatorChatBar
     assert abs(bar.scale - 0.8) < 1e-9, "yapışıkken sohbet sekmesinin ölçeğini alır"
 
     tf.SetSetting("chatBarLocked", False)
@@ -1971,21 +1973,21 @@ TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
 
 def test_english_interface_has_no_untranslated_text():
     lua, g = boot(language="en", translate_all=False, saved='offlineMy = "en"')
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
 
     # arayüzün her parçasını kur ve her ipucunu aç
     slash(g, "")                                     # pencere
-    panel = g.TranslateForeverOptions
+    panel = g.PolyglotChatTranslatorOptions
     panel.scripts.OnShow(panel)                      # ayar sayfası
-    g.TranslateForever_Wheel("down", "click")        # çark
-    g.TranslateForeverWheel.scripts.OnMouseUp(g.TranslateForeverWheel, "RightButton")
+    g.PolyglotChatTranslator_Wheel("down", "click")        # çark
+    g.PolyglotChatTranslatorWheel.scripts.OnMouseUp(g.PolyglotChatTranslatorWheel, "RightButton")
     for frame in list(g.FRAMES.values()):
         hook = lua.eval("function(f) return rawget(f.hooks, 'OnEnter') end")(frame)
         if hook:
             hook(frame)
 
     # bildirim ve sohbet çıktısı veren yollar
-    bar = g.TranslateForeverChatBar
+    bar = g.PolyglotChatTranslatorChatBar
     for command in ("yardim", "kare", "errors", "add", "lang", "service", "keys", "keys", "marker", "marker",
                     "auto", "auto", "lock", "lock", "offline", "offline", "offline xx yy", "dict", "dict tank",
                     "dict qwzx", "offline tr en"):
@@ -2025,9 +2027,16 @@ def test_english_interface_has_no_untranslated_text():
 
 
 def test_language_default_and_switch():
-    lua, g = boot(language=None, translate_all=False)                # yeni kurulum
-    tf = g.TranslateForever
-    # Fork: a new installation is German (interface and "my language") and does not ask.
+    _, english = boot(language=None, translate_all=False, client="enUS")
+    tf = english.PolyglotChatTranslator
+    # Fork: a new installation takes the game client's language and does not ask.
+    assert tf.GetSetting("uiLanguage") == "en" and tf.GetSetting("offlineMy") == "en"
+    assert tf.GetSetting("offlineGame") == "de"
+    _, french = boot(language=None, translate_all=False, client="frFR")
+    assert french.PolyglotChatTranslator.GetSetting("uiLanguage") == "en"
+    assert french.PolyglotChatTranslator.GetSetting("offlineMy") == "fr"
+    lua, g = boot(language=None, translate_all=False, client="deDE")                # yeni kurulum
+    tf = g.PolyglotChatTranslator
     assert tf.GetSetting("uiLanguage") == "de" and not tf.GetSetting("askLanguage")
     assert tf.GetSetting("offlineMy") == "de" and tf.GetSetting("offlineGame") == "en"
     assert tf.GetReplies()[1].label == "Hallo" and tf.GetReplies()[1].text == "Hello!"
@@ -2049,17 +2058,17 @@ def test_language_default_and_switch():
     assert tf.GetSetting("uiLanguage") == "en" and g.RELOADS == 2 and tf.GetReplies()[1].label == "Hello"
 
     _, old = boot(language="en", translate_all=False)
-    assert old.TranslateForever.T("Çevir") == "Translate"
+    assert old.PolyglotChatTranslator.T("Çevir") == "Translate"
     _, turkish = boot()                              # önceki sürümden gelen kayıt: Türkçe kalır
-    assert turkish.TranslateForever.GetSetting("uiLanguage") == "tr" and turkish.TranslateForever.T("Çevir") == "Çevir"
+    assert turkish.PolyglotChatTranslator.GetSetting("uiLanguage") == "tr" and turkish.PolyglotChatTranslator.T("Çevir") == "Çevir"
 
 
 def test_errors_are_caught_and_recorded():
     lua, g = boot()
-    lua.execute("TranslateForever.rethrow = false")
-    broken = g.TranslateForever.Safe(lua.eval("function() error('bozuk') end"), "yedek")
+    lua.execute("PolyglotChatTranslator.rethrow = false")
+    broken = g.PolyglotChatTranslator.Safe(lua.eval("function() error('bozuk') end"), "yedek")
     assert broken() == "yedek"
-    assert "bozuk" in g.TranslateForeverDB.errors[1] and any("Hata" in n for n in lines(g.NOTES))
+    assert "bozuk" in g.PolyglotChatTranslatorDB.errors[1] and any("Hata" in n for n in lines(g.NOTES))
 
 
 def test_timeout_reports_receiver_state():
@@ -2080,7 +2089,7 @@ def test_notifications_use_the_toast_not_the_chat():
 
 def test_chat_tab_shows_desktop_window_while_selected():
     _, g = boot()
-    bar = g.TranslateForeverChatBar
+    bar = g.PolyglotChatTranslatorChatBar
     assert bar.shown
     tab = bar.appTab
     tab.scripts.OnClick(tab, "LeftButton")
@@ -2097,7 +2106,7 @@ def test_chat_tab_shows_desktop_window_while_selected():
     assert bridge.decode(screen(g)) is None
 
     slash(g, "")                                     # "Sohbet sekmesi" ayarı kapatılınca gizlenir
-    g.TranslateForever.SetSetting("chatBar", False)
+    g.PolyglotChatTranslator.SetSetting("chatBar", False)
     assert not bar.shown
 
 
@@ -2110,7 +2119,7 @@ def test_update_check_compares_versions():
     assert not updates.is_newer("1.6.2", "1.6.2")
     assert not updates.is_newer("1.6.1", "1.6.2")
     assert not updates.is_newer("", "1.6.2") and not updates.is_newer("1.6.3", "")
-    with open(os.path.join(ROOT, "addon", "TranslateForever", "TranslateForever.toc"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", "PolyglotChatTranslator.toc"), encoding="utf-8") as f:
         toc = f.read()
     assert "## Version: " + updates.current_version() in toc, "kaynaktan çalışırken sürüm .toc'tan gelir"
 
@@ -2118,7 +2127,7 @@ def test_update_check_compares_versions():
 # ---- sol üst kare --------------------------------------------------------------------------
 def test_frames_are_always_the_top_left_block_even_on_wide_screens():
     _, g = boot(strip=True)
-    assert g.TranslateForeverStrip is None, "üst kenar şeridi yok"
+    assert g.PolyglotChatTranslatorStrip is None, "üst kenar şeridi yok"
     slash(g, "test")
     frame = bridge.decode(screen(g))
     assert frame and frame.text == "1L\nmy:lang\n[test]\nThe connection works."
@@ -2131,14 +2140,14 @@ def test_frames_are_always_the_top_left_block_even_on_wide_screens():
 
 def test_long_quest_parts_are_shown_as_blocks_one_after_another():
     lua, g = boot(strip=True)
-    lua.execute('TranslateForever.Request("quest", "[q]", string.rep("x", 1000), function() end)')
+    lua.execute('PolyglotChatTranslator.Request("quest", "[q]", string.rep("x", 1000), function() end)')
     seen = []
     for _ in range(100):
         frame = bridge.decode(screen(g))
         if frame and (not seen or seen[-1] != frame):
             seen.append(frame)
         advance(g, 0.05)
-        if not g.TranslateForeverBridge.shown:
+        if not g.PolyglotChatTranslatorBridge.shown:
             break
     assert len(seen) == 3 and all(f.kind == bridge.KIND_PART for f in seen), seen
 
@@ -2225,8 +2234,8 @@ function QuestInfo_Display()                      -- oyunun yaptığı gibi yaz�
     QuestInfoObjectivesText:SetText(GetObjectiveText())
 end
 """
-BODY_FONT = "Interface\\AddOns\\TranslateForever\\Fonts\\Alegreya.ttf"
-TITLE_FONT = "Interface\\AddOns\\TranslateForever\\Fonts\\Metamorphous-Regular.ttf"
+BODY_FONT = "Interface\\AddOns\\PolyglotChatTranslator\\Fonts\\Alegreya.ttf"
+TITLE_FONT = "Interface\\AddOns\\PolyglotChatTranslator\\Fonts\\Metamorphous-Regular.ttf"
 
 
 def _bridge_main():
@@ -2389,7 +2398,7 @@ def _collect_frames(g):
         if frame and (not seen or seen[-1] != frame):
             seen.append(frame)
         advance(g, 0.05)
-        if not g.TranslateForeverBridge.shown:
+        if not g.PolyglotChatTranslatorBridge.shown:
             break
     return seen
 
@@ -2410,7 +2419,7 @@ ANSWER = ("Aranıyor: Hogger\n\nHogger ve gnollları |cff Elwynn çiftliklerine 
 
 def test_quest_translation_replaces_the_quest_text_in_place():
     lua, g = _quest_boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     lua.execute("QuestInfo_Display()")
     _fire(g, "QUEST_DETAIL")
     button = tf.QuestButtons[1]
@@ -2442,21 +2451,21 @@ def test_quest_translation_replaces_the_quest_text_in_place():
     assert button.label.text == "[TR]" and tf.QuestPanel() is None, "çeviri yerinde: panel açılmaz"
     assert not g.ReceiverFocused()
 
-    entry = g.TranslateForeverDB.quests.tr[176]          # görev kütüphanesi (hesap geneli)
+    entry = g.PolyglotChatTranslatorDB.quests.tr[176]          # görev kütüphanesi (hesap geneli)
     assert entry.title == "Aranıyor: Hogger" and entry.who == "Sabri"
     assert entry.objective == "Hogger'ı öldür."
 
     button.scripts.OnClick(button)                       # özgün metne dön
     assert title.text == "Wanted: Hogger" and goal.text == "Kill Hogger."
     assert body.font[1] == "Fonts\\FRIZQT__.TTF" and title.font[1] == "Fonts\\MORPHEUS.TTF"
-    assert g.TranslateForeverDB.questAuto is False
+    assert g.PolyglotChatTranslatorDB.questAuto is False
 
     button.scripts.OnClick(button)                       # yeniden: kütüphaneden, köprüye sorulmaz
-    assert not g.TranslateForeverBridge.shown and title.text == "Araniyor: Hogger"
+    assert not g.PolyglotChatTranslatorBridge.shown and title.text == "Araniyor: Hogger"
 
     lua.execute('PLAYER = "Ali"; QuestInfo_Display()')   # başka karakter, aynı görev: çevrimdışı
     g.RunTimers()                                        # çeviri bir sonraki karede yazılır
-    assert not g.TranslateForeverBridge.shown
+    assert not g.PolyglotChatTranslatorBridge.shown
     assert body.text.endswith("Pençesini getir, Ali."), body.text
     assert title.text == "Araniyor: Hogger"
 
@@ -2476,7 +2485,7 @@ def _translated_quest(lang="tr", setup=""):
     lua.execute(setup + "\nQuestInfo_Display()")
     _fire(g, "QUEST_DETAIL")
     g.RunTimers()
-    button = g.TranslateForever.QuestButtons[1]
+    button = g.PolyglotChatTranslator.QuestButtons[1]
     button.scripts.OnClick(button)
     _collect_frames(g)
     g.ReceiverPaste("[[TF:1:" + lang + "]]" + _bridge_main().quest_line(ANSWER))
@@ -2522,7 +2531,7 @@ def test_quest_title_decoration_is_kept_and_not_translated():
 
 def test_quest_translation_with_changed_paragraphs_opens_the_panel():
     lua, g = _quest_boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     lua.execute("QuestInfo_Display()")
     _fire(g, "QUEST_DETAIL")
     button = tf.QuestButtons[1]
@@ -2532,12 +2541,12 @@ def test_quest_translation_with_changed_paragraphs_opens_the_panel():
     panel = tf.QuestPanel()
     assert panel.shown and panel.text.text == "Aranıyor: Hogger\n\nHepsi tek paragrafta."
     assert g.QuestInfoTitleHeader.text == "Wanted: Hogger", "yerine yazılamayan çeviri pencereye dokunmaz"
-    assert not g.TranslateForeverDB.quests, "parçaları tutmayan çeviri saklanmaz"
+    assert not g.PolyglotChatTranslatorDB.quests, "parçaları tutmayan çeviri saklanmaz"
 
 
 def test_quest_progress_page_and_missing_bridge():
     lua, g = _quest_boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     _fire(g, "QUEST_PROGRESS")
     lua.execute("QuestProgressTitleText:SetText(GetTitleText()); QuestProgressText:SetText(GetProgressText())")
     button = tf.QuestButtons[1]
@@ -2546,7 +2555,7 @@ def test_quest_progress_page_and_missing_bridge():
     assert len(frames) == 1 and frames[0].text.endswith("\nWanted: Hogger\n\nIs Hogger dead yet?"), frames
     g.RunTimers()                                    # köprü yanıt vermedi
     panel = tf.QuestPanel()
-    assert "TranslateForever.exe" in panel.text.text, panel.text.text
+    assert "PolyglotChatTranslator.exe" in panel.text.text, panel.text.text
     assert button.label.text == "[TR]"
 
     _fire(g, "QUEST_DETAIL")                         # yeni sayfa: eski not kapanır
@@ -2557,9 +2566,9 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     """Pakette görevin başlığı var, ilerleme metni yok (95776): başlık yine çevrilir; eksik bölüm önce
     tıklamayla, köprü yanıt verdikten sonra kendiliğinden istenir ve kütüphaneye girer."""
     lua, g = _quest_boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     lua.execute("""
-        TranslateForeverQuestPacks = { tr = { Get = function(id)
+        PolyglotChatTranslatorQuestPacks = { tr = { Get = function(id)
             if id == 95776 or id == 95777 then return { title = "Tek İyi Brinescale...", reward = "Döndün." } end
         end } }
         QUEST_ID = 95776
@@ -2578,10 +2587,10 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     open_page()
     assert title.text == "Tek Iyi Brinescale...", "paketteki başlık, ilerleme metni olmasa da yazılır"
     assert body.text == "They are a foe worthy of my blade.", "çevirisi olmayan bölüm özgün kalır"
-    assert not g.TranslateForeverBridge.shown, "köprü yanıt vermediyse kendiliğinden istek gönderilmez"
+    assert not g.PolyglotChatTranslatorBridge.shown, "köprü yanıt vermediyse kendiliğinden istek gönderilmez"
 
     button.scripts.OnClick(button)                   # köprü hiç yanıt vermedi: tıklama özgün metne döner
-    assert title.text == "The Only Good Brinescale..." and not g.TranslateForeverBridge.shown
+    assert title.text == "The Only Good Brinescale..." and not g.PolyglotChatTranslatorBridge.shown
     button.scripts.OnClick(button)                   # çeviri yeniden açılır: yalnızca eksik bölüm istenir
     assert button.label.text == "[...]" and title.text == "Tek Iyi Brinescale..."
     frames = _collect_frames(g)
@@ -2589,22 +2598,22 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     assert "Brinescale" not in frames[0].text, "paketteki başlık yeniden çevirtilmez"
     g.ReceiverPaste("[[TF:1:tr]]Kılıcıma layık bir düşman.")
     assert body.text == "Kilicima layik bir düsman." and title.text == "Tek Iyi Brinescale..."
-    entry = g.TranslateForeverDB.quests.tr[95776]
+    entry = g.PolyglotChatTranslatorDB.quests.tr[95776]
     assert entry.progress == "Kılıcıma layık bir düşman." and entry.title is None, "yalnızca gelen bölüm saklanır"
 
     lua.execute("QuestFrame.hooks.OnHide(QuestFrame)")
     open_page()                                      # yeniden: başlık paketten, ilerleme kütüphaneden
     assert body.text == "Kilicima layik bir düsman." and title.text == "Tek Iyi Brinescale..."
-    assert not g.TranslateForeverBridge.shown
+    assert not g.PolyglotChatTranslatorBridge.shown
     button.scripts.OnClick(button)                   # tamamı çevrili: tıklama özgün metne döner
     assert body.text == "They are a foe worthy of my blade." and title.text == "The Only Good Brinescale..."
     button.scripts.OnClick(button)
 
     lua.execute('QUEST_ID = 95777; PROGRESS = "Is their leader dead?"')
-    lua.execute("REAL_PENDING = TranslateForever.ChatPending; TranslateForever.ChatPending = function() return true end")
+    lua.execute("REAL_PENDING = PolyglotChatTranslator.ChatPending; PolyglotChatTranslator.ChatPending = function() return true end")
     open_page()                                      # köprü sohbete bir çeviri yazmak üzere: araya girilmez
-    assert title.text == "Tek Iyi Brinescale..." and not g.TranslateForeverBridge.shown
-    lua.execute("TranslateForever.ChatPending = REAL_PENDING; QuestFrame.hooks.OnHide(QuestFrame)")
+    assert title.text == "Tek Iyi Brinescale..." and not g.PolyglotChatTranslatorBridge.shown
+    lua.execute("PolyglotChatTranslator.ChatPending = REAL_PENDING; QuestFrame.hooks.OnHide(QuestFrame)")
     assert not tf.ChatPending()
     open_page()                                      # köprü artık yanıt verdi: eksik bölüm kendiliğinden istenir
     assert title.text == "Tek Iyi Brinescale..." and button.label.text == "[...]"
@@ -2612,7 +2621,7 @@ def test_quest_page_with_a_part_missing_from_the_pack():
     assert len(frames) == 1 and frames[0].text.endswith("\nIs their leader dead?"), frames
     g.ReceiverPaste("[[TF:2:tr]]Liderleri öldü mü?")
     assert body.text == "Liderleri öldü mü?" and tf.QuestPanel() is None
-    assert g.TranslateForeverDB.quests.tr[95777].progress == "Liderleri öldü mü?"
+    assert g.PolyglotChatTranslatorDB.quests.tr[95777].progress == "Liderleri öldü mü?"
 
     lua.execute('QUEST_ID = 95777; PROGRESS = "A third text."')
     open_page()
@@ -2622,23 +2631,23 @@ def test_quest_page_with_a_part_missing_from_the_pack():
 
     lua.execute('NOW = NOW + 61; PROGRESS = "A fourth text."')
     open_page()                                      # bekleme doldu ama köprü yanıt vermedi: kendiliğinden istek yok
-    assert not g.TranslateForeverBridge.shown and body.text == "A fourth text."
+    assert not g.PolyglotChatTranslatorBridge.shown and body.text == "A fourth text."
     assert not tf.BridgeAlive()
     button.scripts.OnClick(button)                   # köprü yanıt vermiyor: tıklama özgün metne döner
-    assert title.text == "The Only Good Brinescale..." and not g.TranslateForeverBridge.shown
+    assert title.text == "The Only Good Brinescale..." and not g.PolyglotChatTranslatorBridge.shown
     button.scripts.OnClick(button)                   # çeviri yeniden açılır, eksik bölüm istenir; köprü çeviremedi
     _collect_frames(g)
     g.ReceiverPaste("[[TF:4:tr]](çeviri yapılamadı: zaman aşımı)")
     assert body.text == "A fourth text.", "köprünün hata satırı görevin yerine yazılmaz"
     assert "zaman aşımı" in tf.QuestPanel().text.text, "hata, not panelinde gösterilir"
-    assert g.TranslateForeverDB.quests.tr[95777].progress == "Liderleri öldü mü?", "hata satırı kütüphaneye girmez"
+    assert g.PolyglotChatTranslatorDB.quests.tr[95777].progress == "Liderleri öldü mü?", "hata satırı kütüphaneye girmez"
 
 
 def test_quest_texts_missing_from_the_pack_are_captured():
     """Toplayıcı: paketin bilmediği görev metni, karakter adı ayıklanarak kayda yazılır."""
     lua, g = _quest_boot()
     lua.execute("""
-        TranslateForeverQuestPacks = { tr = { Get = function(id)
+        PolyglotChatTranslatorQuestPacks = { tr = { Get = function(id)
             if id == 95776 then return { title = "Tek İyi Brinescale..." } end
             if id == 176 then return { title = "Aranıyor: Hogger", progress = "Hogger öldü mü?" } end
         end } }
@@ -2652,7 +2661,7 @@ def test_quest_texts_missing_from_the_pack_are_captured():
         function GetLocale() return "enUS" end
         function GetBuildInfo() return "1.60.1", "71346" end
     """)
-    db = g.TranslateForeverDB
+    db = g.PolyglotChatTranslatorDB
     _fire(g, "QUEST_PROGRESS")
     entry = db.questTexts[95776]
     assert entry.progress.text == "They are a foe worthy of my blade, $N.\n\nReturn when it is done."
@@ -2668,115 +2677,13 @@ def test_quest_texts_missing_from_the_pack_are_captured():
     lua.execute('QUEST_ID = 176; PROGRESS = "Is Hogger dead yet?"')
     _fire(g, "QUEST_PROGRESS")
     assert db.questTexts[176] is None, "paketin bildiği görev kaydedilmez"
-    lua.execute('QUEST_ID = 95999; TranslateForeverDB.questAuto = false')
+    lua.execute('QUEST_ID = 95999; PolyglotChatTranslatorDB.questAuto = false')
     _fire(g, "QUEST_PROGRESS")
     assert db.questTexts[95999] is None, "görev çevirisi kapalıyken toplanmaz"
-    lua.execute('TranslateForeverDB.questAuto = true; TranslateForeverQuestPacks = nil')
+    lua.execute('PolyglotChatTranslatorDB.questAuto = true; PolyglotChatTranslatorQuestPacks = nil')
     _fire(g, "QUEST_PROGRESS")
     assert db.questTexts[95999] is None, "paket yoksa neyin eksik olduğu bilinmez: toplanmaz"
 
-
-def _capture_tool():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "tf_import_quest_captures", os.path.join(ROOT, "tools", "import_quest_captures.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def test_captured_quest_texts_are_imported_without_names():
-    """tools/import_quest_captures.py: SavedVariables kaydını okur, adları ayıklar, şüpheli metni işaretler."""
-    import contextlib
-    import io
-    import json
-    import tempfile
-    tool = _capture_tool()
-    quiet = contextlib.redirect_stdout(io.StringIO())
-    saved = '''
-TranslateForeverDB = {
-["uiLanguage"] = "tr",
-["replies"] = {
-"Thanks!", -- [1]
-{
-["label"] = "Ready",
-}, -- [2]
-},
-["quests"] = {
-["tr"] = {
-[95776] = {
-["progress"] = "Kılıcıma layık, Sabri.",
-["who"] = "Sabri",
-["by"] = {
-["progress"] = "Ayşe",
-},
-},
-},
-},
-["questTexts"] = {
-[95776] = {
-["progress"] = {
-["text"] = "They are a \\"foe\\" worthy of my blade, $N.\\n\\nAsk Ayşe; even an orc knows. Orcs do.",
-["class"] = "Warrior",
-["race"] = "Orc",
-["locale"] = "enUS",
-["build"] = "1.60.1.71346",
-},
-["reward"] = {
-["text"] = "You have done well, $N.",
-["class"] = "Warrior",
-["race"] = "Orc",
-["locale"] = "enUS",
-},
-},
-[176] = {
-["progress"] = {
-["text"] = "Is Hogger dead yet?",
-["locale"] = "enUS",
-},
-},
-[300] = {
-["progress"] = {
-["text"] = "Ist er tot?",
-["locale"] = "deDE",
-},
-},
-},
-["ratio"] = -1.5,
-["flag"] = false,
-}
-'''
-    with tempfile.TemporaryDirectory() as folder:
-        path = os.path.join(folder, "TranslateForever.lua")
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(saved)
-        db = tool.read_saved_variables(path)
-        assert db["replies"] == {1: "Thanks!", 2: {"label": "Ready"}} and db["ratio"] == -1.5 and db["flag"] is False
-        assert tool.character_names(db) == {"Sabri", "Ayşe"}
-
-        found, stats = tool.collect([db], {"176": {"progress": "Is Hogger dead yet?"}})
-        assert stats == {"seen": 4, "otherLocale": 1, "alreadyInDataset": 1} and set(found) == {"95776"}
-        progress = found["95776"]["progress"]
-        assert progress["text"] == 'They are a "foe" worthy of my blade, $N.\n\nAsk $N; even an orc knows. Orcs do.'
-        assert "'Orc' (race" in progress["review"] and "Warrior" not in progress["review"]
-        assert found["95776"]["reward"] == {"text": "You have done well, $N."}
-
-        out = os.path.join(folder, "captures", "en-US.json")
-        with quiet:
-            assert tool.main([path, "--out", out]) == 0
-        with open(out, encoding="utf-8") as f:
-            written = f.read()
-        assert "Sabri" not in written and "Ayşe" not in written and folder not in written
-        data = json.loads(written)
-        assert data["95776"]["progress"] == progress and "300" not in data
-        # elle düzeltilen alan yeniden aktarmada korunur
-        data["95776"]["progress"] = {"text": "Edited by hand."}
-        with open(out, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        with quiet:
-            assert tool.main([path, "--out", out]) == 0
-        with open(out, encoding="utf-8") as f:
-            assert json.load(f)["95776"]["progress"] == {"text": "Edited by hand."}
 
 
 def test_quest_command_without_open_quest():
@@ -2810,35 +2717,12 @@ def _load_quest_pack(lua, addon_name):
     return True
 
 
-def test_every_quest_pack_loads_and_has_its_curseforge_settings():
-    packs = sorted(n for n in os.listdir(os.path.join(ROOT, "addon")) if n.startswith("TranslateForever_Quests_"))
-    assert {"TranslateForever_Quests_trTR", "TranslateForever_Quests_daDK", "TranslateForever_Quests_svSE",
-            "TranslateForever_Quests_hrHR", "TranslateForever_Quests_plPL", "TranslateForever_Quests_roRO"} <= set(packs)
-    for name in packs:
-        lua = lua51.LuaRuntime(unpack_returned_tuples=True)
-        _load_quest_pack(lua, name)
-        short = name.rsplit("_", 1)[1][:2].lower()
-        pack = lua.globals().TranslateForeverQuestPacks[short]
-        assert pack and pack.count > 6000, name
-        quest = pack.Get(6)                                  # Bounty on Garrick Padfoot
-        text = quest and (quest.title or quest.description or quest.progress)  # Lehçede bazı alanlar eksik
-        assert text and not text.startswith("Bounty on Garrick"), (name, text)
-        assert os.path.isfile(os.path.join(ROOT, "addon", name, "LICENSES", "ForeverRosettaStone-MIT.md")), name
-        locale = name.rsplit("_", 1)[1]
-        with open(os.path.join(ROOT, ".pkgmeta-quests-" + locale), encoding="utf-8") as f:
-            meta = f.read()
-        assert "package-as: " + name in meta and "  - addon/TranslateForever\n" in meta, name
-    with open(os.path.join(ROOT, ".pkgmeta"), encoding="utf-8") as f:
-        main_meta = f.read()
-    assert '"addon/TranslateForever_Quests_*"' in main_meta and "  - tools" in main_meta
-
-
 def test_romanian_titles_use_the_gothic_font_with_a_close_letter():
     lua, g = _quest_boot()
     lua.execute("QuestInfo_Display()")
     _fire(g, "QUEST_DETAIL")
     g.RunTimers()
-    button = g.TranslateForever.QuestButtons[1]
+    button = g.PolyglotChatTranslator.QuestButtons[1]
     button.scripts.OnClick(button)
     _collect_frames(g)
     answer = "Țintă: Hogger\n\nP1 ț.\n\nP2, Sabri.\n\nUcide-l.\n"
@@ -2846,64 +2730,6 @@ def test_romanian_titles_use_the_gothic_font_with_a_close_letter():
     title = g.QuestInfoTitleHeader
     assert title.text == "Ţintă: Hogger" and title.font[1] == TITLE_FONT, (title.text, title.font[1])
     assert g.QuestInfoDescriptionText.text.startswith("P1 ț."), "metin yazı tipinde ț var"
-
-
-def test_the_only_installed_pack_sets_the_quest_language_without_the_bridge():
-    lua, g = _quest_boot()
-    g._py_load_addon = lambda name: name == "TranslateForever_Quests_daDK" and _load_quest_pack(lua, name)
-    lua.execute("""
-        function LoadAddOn(name) return _py_load_addon(name) end
-        function GetAddOnInfo(name)
-            if name == "TranslateForever_Quests_daDK" then return name, "x", "", true, "DEMAND_LOADED" end
-            return nil, nil, nil, false, "MISSING"
-        end
-        QUEST_ID = 6
-        function GetTitleText() return "Bounty on Garrick Padfoot" end
-        function GetQuestText() return "Garrick Padfoot is at the shack." end
-        function GetObjectiveText() return "Kill Garrick Padfoot." end
-        QuestInfo_Display()
-    """)
-    _fire(g, "QUEST_DETAIL")
-    g.RunTimers()
-    button = g.TranslateForever.QuestButtons[1]
-    assert button.label.text == "[DA]", button.label.text
-    # tıklamadan: paketteki görev açılır açılmaz yerinde çevrili, panel açılmaz
-    assert not g.TranslateForeverBridge.shown, "paket kurulu: köprüye sorulmaz"
-    assert g.QuestInfoTitleHeader.text not in ("Bounty on Garrick Padfoot", ""), g.QuestInfoTitleHeader.text
-    assert g.TranslateForever.QuestPanel() is None
-    assert not [n for n in lines(g.NOTES) if "TranslateQuest Forever" in n]
-
-    button.scripts.OnClick(button)                       # özgün metne dön: kendiliğinden çeviri kapanır
-    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot"
-    lua.execute("QuestInfo_Display()")
-    g.RunTimers()
-    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot", "kapatılınca kendiliğinden çevrilmez"
-    button.scripts.OnClick(button)                       # yeniden aç
-    assert g.QuestInfoTitleHeader.text != "Bounty on Garrick Padfoot"
-    lua.execute("QUEST_ID = 999999; function GetTitleText() return 'Unknown quest' end; QuestInfo_Display()")
-    g.RunTimers()
-    assert g.QuestInfoTitleHeader.text == "Unknown quest", "çevirisi olmayan görev özgün kalır"
-
-    # Ayarlar sayfası: "Görevleri kendiliğinden çevir" varsayılan açık; kapatınca açık görev özgün metne döner
-    lua.execute("QUEST_ID = 6; function GetTitleText() return 'Bounty on Garrick Padfoot' end; QuestInfo_Display()")
-    g.RunTimers()
-    assert g.QuestInfoTitleHeader.text != "Bounty on Garrick Padfoot"
-    options = g.TranslateForeverOptions
-    options.scripts.OnShow(options)
-    check = [f for f in g.FRAMES.values() if f.key == "questAuto"]
-    assert len(check) == 1 and check[0].checked, "ayar sayfasında, işaretli"
-    check[0].checked = False
-    check[0].scripts.OnClick(check[0])
-    g.RunTimers()
-    assert g.TranslateForeverDB.questAuto is False
-    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot", "kapatılınca hemen özgün metin"
-    lua.execute("QuestInfo_Display()")
-    g.RunTimers()
-    assert g.QuestInfoTitleHeader.text == "Bounty on Garrick Padfoot", "yeni açılan görev de özgün"
-    check[0].checked = True
-    check[0].scripts.OnClick(check[0])
-    g.RunTimers()
-    assert g.QuestInfoTitleHeader.text != "Bounty on Garrick Padfoot", "açılınca hemen çevrili"
 
 
 def test_missing_quest_pack_is_recommended_once():
@@ -2915,112 +2741,15 @@ def test_missing_quest_pack_is_recommended_once():
     assert len([n for n in lines(g.NOTES) if "TranslateQuest Forever" in n]) == 1, "oturumda bir kez"
 
 
-def test_offline_quest_pack_loads_on_demand_and_expands_tokens():
-    lua, g = _quest_boot()
-    loaded_names = []
-
-    def fake_load_addon(name):
-        loaded_names.append(name)
-        if name == "TranslateForever_Quests_trTR":
-            return _load_quest_pack(lua, name)
-        return False
-
-    g._py_load_addon = fake_load_addon
-    lua.execute("""
-        function LoadAddOn(name) return _py_load_addon(name) end
-        PLAYER = "Sabri"
-        function UnitClass() return "Mage", "MAGE" end
-        function UnitRace() return "Human", "Human" end
-        function UnitSex() return 2 end
-        QUEST_ID = 6
-        function GetTitleText() return "Bounty on Garrick Padfoot" end
-        function GetQuestText() return "Garrick Padfoot is at the shack." end
-        function GetObjectiveText() return "Kill Garrick Padfoot." end
-        QuestInfo_Display()
-    """)
-    _fire(g, "QUEST_DETAIL")
-    button = g.TranslateForever.QuestButtons[1]
-    button.scripts.OnClick(button)
-
-    assert loaded_names == ["TranslateForever_Quests_trTR"], loaded_names
-    assert not g.TranslateForeverBridge.shown, "çevrimdışı paketten gelince köprü açılmaz"
-    assert g.QuestInfoTitleHeader.text == "Garrick Padfoot'un Basina Ödül"
-    assert "Ama dikkatli ol, Sabri." in g.QuestInfoDescriptionText.text, g.QuestInfoDescriptionText.text
-    assert "{name}" not in g.QuestInfoDescriptionText.text
-    assert "\n\n" in g.QuestInfoDescriptionText.text
-    assert "Garrick Padfoot'u öldür" in g.QuestInfoObjectivesText.text
-
-    # İlerleme / ödül sayfasında $n / $N yer tutucusu da açılır (Horde görev #788)
-    _fire(g, "QUEST_COMPLETE")
-    lua.execute("""
-        QUEST_ID = 788
-        QuestInfoRewardText = QuestFrame:CreateFontString()
-        QuestInfoRewardText.font = { "Fonts\\\\FRIZQT__.TTF", 13, "" }
-        function QuestInfoRewardText:GetFont() return unpack(self.font) end
-        function QuestInfoRewardText:SetFont(f, s, fl) self.font = { f, s, fl } end
-        function GetTitleText() return "Cutting Teeth" end
-        function GetRewardText() return "Hmmm, not bad, Sabri." end
-        QuestInfoTitleHeader:SetText(GetTitleText())
-        QuestInfoRewardText:SetText(GetRewardText())
-    """)
-    g.RunTimers()
-    assert g.QuestInfoTitleHeader.text == "Dis Bileme"
-    assert "Sabri" in g.QuestInfoRewardText.text and "$n" not in g.QuestInfoRewardText.text
-
-
-def test_options_quest_tab_shows_the_pack_and_clears_the_library():
-    lua, g = _quest_boot()
-    tf = g.TranslateForever
-    options = g.TranslateForeverOptions
-    options.scripts.OnShow(options)
-
-    def shown(prefix):
-        return [fs.text for fs in g.FONTSTRINGS.values() if isinstance(fs.text, str) and fs.text.startswith(prefix)]
-
-    # paket kurulu değil: hangi eklentinin kurulacağı söylenir
-    tf.SelectOptionsTab("quests")
-    assert shown("Kurulu değil: CurseForge'dan \"TranslateQuest Forever TR\""), shown("Kurulu")
-    assert shown("Görev dili: Türkçe (TR)") and shown("Yazı tipi: oyunun kendi yazı tipi; ")
-
-    # Danca paket kurulu (eklenti listesi oturumda bir kez okunur: yeni oturum): sekme açılınca paket
-    # yüklenir, sayısı görünür; kütüphanede bu dilde iki görev var
-    lua2, g2 = _quest_boot()
-    g2._py_load_addon = lambda name: name == "TranslateForever_Quests_daDK" and _load_quest_pack(lua2, name)
-    lua2.execute("""
-        function LoadAddOn(name) return _py_load_addon(name) end
-        function GetAddOnInfo(name)
-            if name == "TranslateForever_Quests_daDK" then return name, "x", "", true, "DEMAND_LOADED" end
-            return nil, nil, nil, false, "MISSING"
-        end
-        TranslateForeverDB.quests = { da = { [6] = { title = "A" }, [7] = { title = "B" } }, tr = { [8] = { title = "C" } } }
-    """)
-    g, tf, options = g2, g2.TranslateForever, g2.TranslateForeverOptions
-    options.scripts.OnShow(options)
-    tf.SelectOptionsTab("quests")
-    assert shown("Görev dili: Dansk (DA)") and "kurulu tek görev paketi" in shown("Görev dili: ")[0]
-    pack = shown("Kurulu: TranslateQuest Forever DA  ·  ")
-    assert pack and " görev  ·  WoW Forever 1.60" in pack[0], pack
-    assert shown("Yazı tipi: oyunun kendi yazı tipi.") and shown("Bu dilde kayıtlı: 2 görev")
-
-    clear = [f for f in g.FRAMES.values() if f.text == "Kütüphaneyi temizle"]
-    assert len(clear) == 1 and clear[0].on
-    clear[0].scripts.OnClick(clear[0])                    # ilk tıklama sorar, silmez
-    assert clear[0].text == "Emin misiniz? Yine tıklayın" and sorted(g.TranslateForeverDB.quests.da.keys()) == [6, 7]
-    clear[0].scripts.OnClick(clear[0])                    # ikinci tıklama siler
-    assert g.TranslateForeverDB.quests.da is None and g.TranslateForeverDB.quests.tr[8].title == "C", "yalnızca bu dil"
-    assert shown("Bu dilde kayıtlı: 0 görev") and not clear[0].on and clear[0].text == "Kütüphaneyi temizle"
-    assert lines(g.NOTES)[-1].startswith("Görev kütüphanesi temizlendi: 2 görev silindi.")
-
-
 def test_window_has_the_quest_option_and_opens_the_quest_settings():
     lua, g = boot()
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     tf.ToggleWindow()
     check = [f for f in g.FRAMES.values() if f.key == "questAuto"]
     assert len(check) == 1 and check[0].checked, "pencerede, varsayılan açık"
     check[0].checked = False
     check[0].scripts.OnClick(check[0])
-    assert g.TranslateForeverDB.questAuto is False
+    assert g.PolyglotChatTranslatorDB.questAuto is False
     tf.SetSetting("questAuto", True)                     # görev penceresindeki düğme de aynı ayarı değiştirir
     assert check[0].checked is True
     button = [f for f in g.FRAMES.values() if f.text == "Görev ayarları"]
@@ -3036,7 +2765,7 @@ def test_offline_quest_pack_respects_user_library_and_retail_guard():
         function UnitClass() return "Warrior", "WARRIOR" end
         function UnitRace() return "Orc", "Orc" end
         function UnitSex() return 3 end
-        TranslateForeverQuestPacks = {
+        PolyglotChatTranslatorQuestPacks = {
             tr = {
                 flavors = { forever = true, classic = true },
                 Get = function(id)
@@ -3053,95 +2782,27 @@ def test_offline_quest_pack_respects_user_library_and_retail_guard():
         QuestInfo_Display()
     """)
     _fire(g, "QUEST_DETAIL")
-    button = g.TranslateForever.QuestButtons[1]
+    button = g.PolyglotChatTranslator.QuestButtons[1]
     button.scripts.OnClick(button)
     assert g.QuestInfoTitleHeader.text == "Paket Baslik"
     assert g.QuestInfoDescriptionText.text == "Selam Sabri, Warrior Orc bayan Sabri!"
 
     # Kullanıcının kendi kayıtlı çevirisi çevrimdışı paketten önceliklidir
     lua.execute("""
-        TranslateForeverDB.quests = { tr = { [176] = {
+        PolyglotChatTranslatorDB.quests = { tr = { [176] = {
             title = "Kendi Cevirim",
             description = "Kendi Aciklamam",
             objective = "Kendi Hedefim",
             who = "Sabri",
         } } }
     """)
-    g.TranslateForever.QuestRefresh()
+    g.PolyglotChatTranslator.QuestRefresh()
     assert g.QuestInfoTitleHeader.text == "Kendi Cevirim"
 
     # Retail istemcide Forever/Classic paketi kullanılmaz
-    lua.execute("TranslateForeverDB.quests = nil; WOW_PROJECT_ID = 1; WOW_PROJECT_MAINLINE = 1")
-    assert g.TranslateForever.QuestPack("tr") is None
+    lua.execute("PolyglotChatTranslatorDB.quests = nil; WOW_PROJECT_ID = 1; WOW_PROJECT_MAINLINE = 1")
+    assert g.PolyglotChatTranslator.QuestPack("tr") is None
 
-
-def test_offline_quest_pack_expands_objective_amounts_and_unicode_tokens():
-    """$1oa/$2oa/$3oa sayıları, $N”/$rs/$nSavaşa gibi yer tutucular hiçbir zaman ham $ bırakmaz."""
-    lua, g = _quest_boot()
-    _load_quest_pack(lua, "TranslateForever_Quests_trTR")
-    lua.execute("""
-        PLAYER = "Sabri"
-        function UnitClass() return "Mage", "MAGE" end
-        function UnitRace() return "Human", "Human" end
-        function UnitSex() return 2 end
-        -- 1) Henüz alınmamış görev: sabit sayı (3000) atlanır, $1oa özgün hedef metninden alınır (Q91568)
-        QUEST_ID = 91568
-        function GetTitleText() return "Highborne Treasures" end
-        function GetQuestText() return "Dig them up." end
-        function GetObjectiveText()
-            return "Use the Treasure Trowel 3000 to dig up 8 Highborne Treasure Fragments for Izvi Glidfizz."
-        end
-        QuestInfo_Display()
-    """)
-    _fire(g, "QUEST_DETAIL")
-    g.RunTimers()
-    assert "$1oa" not in g.QuestInfoObjectivesText.text and "8 Highborne Hazine" in g.QuestInfoObjectivesText.text, (
-        g.QuestInfoObjectivesText.text
-    )
-
-    # 2) Alınmış görev: C_QuestLog.GetQuestObjectives doğrudan sayıları verir (Q86792: $1oa, $2oa, $3oa)
-    lua.execute("""
-        C_QuestLog = { GetQuestObjectives = function(id)
-            if id == 86792 then return { { numRequired = 12 }, { numRequired = 10 }, { numRequired = 6 } } end
-        end }
-        QUEST_ID = 86792
-        function GetTitleText() return "Legashi" end
-        function GetQuestText() return "Kill demons." end
-        function GetObjectiveText() return "Kill Legashi demons." end
-        QuestInfo_Display()
-    """)
-    g.RunTimers()
-    obj = g.QuestInfoObjectivesText.text
-    assert "$" not in obj and "12 Legashi" in obj and "10 Legashi" in obj and "6 Legashi" in obj, obj
-
-    # 3) $N” (UTF-8 tırnak, Q94242) ve $rs (Q1046): ham $ kalmaz
-    lua.execute("""
-        QUEST_ID = 94242
-        QuestInfoRewardText = QuestFrame:CreateFontString()
-        QuestInfoRewardText.font = { "Fonts\\\\FRIZQT__.TTF", 13, "" }
-        function QuestInfoRewardText:GetFont() return unpack(self.font) end
-        function QuestInfoRewardText:SetFont(f, s, fl) self.font = { f, s, fl } end
-        function GetTitleText() return "Syndicate" end
-        function GetRewardText() return "Good work." end
-        QuestInfoTitleHeader:SetText(GetTitleText())
-        QuestInfoRewardText:SetText(GetRewardText())
-    """)
-    _fire(g, "QUEST_COMPLETE")
-    g.RunTimers()
-    assert "$" not in g.QuestInfoRewardText.text and "Sendika üyesi Sabri" in g.QuestInfoRewardText.text, (
-        g.QuestInfoRewardText.text
-    )
-
-    lua.execute("""
-        QUEST_ID = 1046
-        function GetTitleText() return "Raene" end
-        function GetProgressText() return "Thanks to humans like you." end
-        QuestProgressTitleText:SetText(GetTitleText())
-        QuestProgressText:SetText(GetProgressText())
-    """)
-    _fire(g, "QUEST_PROGRESS")
-    g.RunTimers()
-    assert "$" not in g.QuestProgressText.text and "Human" in g.QuestProgressText.text, g.QuestProgressText.text
 
 # ---- fork: German default, recognised languages, automatic translation, reply languages -----------
 FORK = 'forkDefaults = 1, offlineMy = "de", offlineGame = "en", languagesSet = true'
@@ -3179,17 +2840,18 @@ def _shown(g):
 def test_fork_first_start_makes_a_turkish_installation_german():
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(WOW_STUBS)
-    lua.execute('TranslateForeverDB = { uiLanguage = "tr", offlineMy = "tr", offlineGame = "en", bridgeMy = "tr", marker = true }')
+    lua.execute('function GetLocale() return "deDE" end')
+    lua.execute('PolyglotChatTranslatorDB = { uiLanguage = "tr", offlineMy = "tr", offlineGame = "en", bridgeMy = "tr", marker = true }')
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
-        with open(os.path.join(ROOT, "addon", "TranslateForever", name), encoding="utf-8") as f:
-            load(f.read(), "@" + name)("TranslateForever", lua.table())
+        with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", name), encoding="utf-8") as f:
+            load(f.read(), "@" + name)("PolyglotChatTranslator", lua.table())
     g = lua.globals()
     for event in ("ADDON_LOADED", "PLAYER_LOGIN"):
         for frame in list(g.FRAMES.values()):
             if frame.scripts.OnEvent:
-                frame.scripts.OnEvent(frame, event, "TranslateForever")
-    tf = g.TranslateForever
+                frame.scripts.OnEvent(frame, event, "PolyglotChatTranslator")
+    tf = g.PolyglotChatTranslator
     assert tf.GetSetting("uiLanguage") == "de" and tf.GetSetting("offlineMy") == "de"
     assert tf.GetSetting("languagesSet") is True and tf.MyTag() == "DE"
     assert tf.Active() and tf.GetSetting("autoIn") is True and tf.GetSetting("perPlayer") is True
@@ -3199,7 +2861,7 @@ def test_fork_first_start_makes_a_turkish_installation_german():
 
 def test_fork_language_guess():
     lua, g = _fork_boot()
-    guess = g.TranslateForeverDetect.Language
+    guess = g.PolyglotChatTranslatorDetect.Language
     for text, want in (("Hallo, hat jemand Lust auf Kloster?", "de"), ("suche heiler für dm", "de"),
                        ("anyone need a healer?", "en"), ("hej er der nogen der vil med", "da"),
                        ("кто нибудь идет в мк", "ru"), ("Є хто з України?", "uk"), ("tack så mycket", "sv"),
@@ -3212,7 +2874,7 @@ def test_fork_language_guess():
 
 def test_fork_foreign_lines_are_translated_on_their_own():
     lua, g = _fork_boot(", autoIn = true")
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     g.Filter("CHAT_MSG_PARTY", "кто пойдет в подземелье сегодня", "Ivan", 5, "Player-1-OTHER")
     frame = bridge.decode(screen(g))
     assert frame.kind == bridge.KIND_REQUEST and frame.text.split("\n")[2] == "[ping]", \
@@ -3291,7 +2953,7 @@ def test_fork_foreign_lines_are_translated_on_their_own():
     tf.SetActive(False)
     g.Filter("CHAT_MSG_PARTY", "я уже иду к вам", "Ivan", 18, "Player-1-OTHER")
     assert bridge.decode(screen(g)) is None
-    assert lines(tf.ReplyLanguages()) and not g.TranslateForeverChatBar.languages[1].shown, "language buttons hide"
+    assert lines(tf.ReplyLanguages()) and not g.PolyglotChatTranslatorChatBar.languages[1].shown, "language buttons hide"
     g.Click(18)
     assert bridge.decode(screen(g)).text.endswith("я уже иду к вам")
 
@@ -3315,7 +2977,7 @@ def test_fork_secret_movement_speed_does_not_stop_automatic_translation():
 
 def test_fork_debug_log_notes_what_happens_to_a_line():
     lua, g = _fork_boot(", autoIn = true")
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     g.Filter("CHAT_MSG_PARTY", "can you wait for me at the entrance", "Bob", 20, "Player-1-OTHER")
     assert tf.GetSetting("debugLog") is None, "off by default, nothing kept"
     slash(g, "debug")
@@ -3355,7 +3017,7 @@ def test_fork_lines_wait_while_typing_and_go_to_the_window_in_combat():
 
 def test_fork_reply_language_buttons_and_whispers_in_the_players_language():
     lua, g = _fork_boot()
-    tf, bar = g.TranslateForever, g.TranslateForeverChatBar
+    tf, bar = g.PolyglotChatTranslator, g.PolyglotChatTranslatorChatBar
     assert tf.WriteLanguage() == "de" and lines(tf.ReplyLanguages()) == ["de", "en"]
     assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN"]
 
@@ -3480,8 +3142,8 @@ def test_fork_german_interface_covers_every_english_text():
     lua, g = _fork_boot()
     missing = lua.eval("""(function()
         local list = {}
-        for key in pairs(TranslateForeverLocale.en) do
-            if TranslateForeverLocale.de[key] == nil then list[#list + 1] = key end
+        for key in pairs(PolyglotChatTranslatorLocale.en) do
+            if PolyglotChatTranslatorLocale.de[key] == nil then list[#list + 1] = key end
         end
         return #list
     end)()""")
@@ -3659,7 +3321,7 @@ def test_fork_program_translates_ahead_and_answers_wait():
 
 def test_fork_a_lost_answer_is_fetched_again_and_the_program_stays_up():
     lua, g = _fork_boot(", autoIn = true")
-    tf = g.TranslateForever
+    tf = g.PolyglotChatTranslator
     _alive(g)
     g.Filter("CHAT_MSG_PARTY", "my cat ate the quest item yesterday", "Bob", 20, "Player-1-OTHER")
     frame = _fetch_after_prefetch(lua, g)
@@ -3677,7 +3339,7 @@ def test_fork_a_lost_answer_is_fetched_again_and_the_program_stays_up():
 
 def test_fork_spelling_check_of_own_messages():
     lua, g = _fork_boot()
-    tf, db = g.TranslateForever, g.TranslateForeverDB
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
     assert db.spellcheck is True
     box = g.NewEditBox("PARTY")
     box.text = "ich bin glech wieder da"

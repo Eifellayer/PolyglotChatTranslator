@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="TRANSLATEFOREVER_WHEEL" category="BINDING_HEADER_TRANSLATEFOREVER" runOnUp="true">
+		PolyglotChatTranslator_Wheel(keystate)
+	</Binding>
+	<Binding name="TRANSLATEFOREVER_WINDOW" category="BINDING_HEADER_TRANSLATEFOREVER">
+		PolyglotChatTranslator.ToggleWindow()
+	</Binding>
+</Bindings>

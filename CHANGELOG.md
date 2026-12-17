@@ -2,6 +2,16 @@
 
 Änderungen dieses Forks gegenüber dem Original. Die Versionsnummer hängt an die des Originals eine vierte Stelle an.
 
+## 2.0.0 – Polyglot Chat Translator
+
+- Eigenes Addon unter neuem Namen: Addon-Ordner `PolyglotChatTranslator`, Programm `PolyglotChatTranslator.exe`, eigene Lua-Globals, eigener Slash-Befehl `/pct` (auch `/polyglot`, das alte `/tf` geht weiter). Original und dieses Addon stören sich nicht mehr gegenseitig.
+- Eigene Sprache beim ersten Start aus der Sprache des Spielclients statt fest Deutsch; wählbar wie bisher in den Einstellungen.
+- Das Setup entfernt ein installiertes TranslateForever-Programm. Einstellungen und eine bereits geladene lokale KI ziehen in die neuen Ordner um, das Modell wird nicht neu geladen.
+- Die Questpakete des Originals und ihre Werkzeuge sind entfernt; Quests übersetzt das Windows-Programm.
+- Einstellungen des Addons aus `TranslateForever` werden nicht übernommen (eigene SavedVariables-Datei).
+- Burning Crusade Classic ist nicht mehr eingetragen.
+- Nur durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.7.1.1 – Nachträge (Dateien am selben Release ersetzt)
 
 - Addon: Die automatische Übersetzung blieb in Instanzen oder im Kampf stehen, weil das Spiel dort die Laufgeschwindigkeit als geschützten Wert liefert und der Vergleich damit einen Fehler auslöste. Die Bewegungsprüfung fängt das jetzt ab.

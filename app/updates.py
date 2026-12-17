@@ -11,14 +11,14 @@ import sys
 import urllib.request
 from ctypes import wintypes
 
-REPO = "Eifellayer/TranslateForever"              # fork: yeni sürümler çatalın kendi sayfasından
+REPO = "Eifellayer/PolyglotChatTranslator"              # fork: yeni sürümler çatalın kendi sayfasından
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
 TIMEOUT = 10
 CHECK_EVERY_SECONDS = 24 * 60 * 60                   # açık kalan köprü günde bir kez yeniden sorar
 
 TOC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                   "addon", "TranslateForever", "TranslateForever.toc")
+                   "addon", "PolyglotChatTranslator", "PolyglotChatTranslator.toc")
 
 
 class _FixedFileInfo(ctypes.Structure):
@@ -90,7 +90,7 @@ def is_newer(latest: str, current: str) -> bool:
 def latest_version() -> str:
     """GitHub'daki son sürümün etiketi ("v1.6.3"). Ağ ya da GitHub hatasında OSError/ValueError yükselir."""
     request = urllib.request.Request(API_URL, headers={
-        "User-Agent": "TranslateForever-bridge", "Accept": "application/vnd.github+json"})
+        "User-Agent": "PolyglotChatTranslator-bridge", "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
         data = json.loads(response.read().decode("utf-8"))
     tag = data.get("tag_name") or ""

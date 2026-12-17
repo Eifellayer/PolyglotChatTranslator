@@ -1,47 +1,49 @@
-# TranslateForever (DE)
+# Polyglot Chat Translator
 
-Deutscher Fork von [TranslateForever](https://github.com/aktalaybilisim/TranslateForever) (PlusWorks Studio, MIT): Chat-Übersetzung für World of Warcraft (Forever, Classic Era, Retail). Die Anleitung des Originals steht unverändert in [README.original.md](README.original.md).
+Chat-Übersetzung für World of Warcraft (Forever, Classic Era, Retail): Fremdsprachige Zeilen im Chat werden von selbst in deine Sprache übersetzt, deine Antworten auf Wunsch in die Sprache der anderen. Übersetzt wird über einen Online-Dienst oder über eine eingebaute lokale KI, die ohne Internet auf deinem Rechner läuft.
 
-Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Programm `TranslateForever.exe`, das neben dem Spiel läuft. Addon und Programm gehören zusammen; für die neuen Funktionen dieses Forks müssen **beide** aus diesem Fork stammen.
+Hervorgegangen aus [TranslateForever](https://github.com/aktalaybilisim/TranslateForever) von PlusWorks Studio (MIT). Dessen Anleitung steht unverändert in [README.original.md](README.original.md).
 
-## Was dieser Fork anders macht
+Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Programm `PolyglotChatTranslator.exe`, das neben dem Spiel läuft. Addon und Programm gehören zusammen.
 
-- **Deutsch statt Türkisch.** Oberfläche im Spiel auf Deutsch, „Meine Sprache“ ist Deutsch. Beim ersten Start des Forks wird eine türkische Voreinstellung einmalig umgestellt. Umschalten: `/tf lang de`, `/tf lang en`, `/tf lang tr`.
-- **Fremdsprachiges wird von selbst übersetzt.** Schreibt jemand in Gruppe, Schlachtzug, Instanz, Gilde, „Sagen“ oder per Flüstern nicht in deiner Sprache, folgt auf die Zeile die Übersetzung mit Herkunft, zum Beispiel `(aus Russisch übersetzt)`. Deutsche Zeilen und Spielkürzel wie „gz“ bleiben unberührt.
-- **Sprachknöpfe neben dem Chat.** `DE` und `EN` sind immer da; für jede im Chat erkannte Sprache kommt ein Knopf dazu (`RU`, `DA` …). Ein Klick legt fest, in welcher Sprache deine Nachrichten rausgehen. `DE` sendet so, wie du tippst.
-- **Sprache je Spieler.** Das Addon merkt sich, in welcher Sprache jemand zuletzt geschrieben hat. Flüstern an diesen Spieler geht in seiner Sprache raus, egal welcher Knopf gewählt ist.
-- **An/Aus-Knopf.** Der erste Chatknopf schaltet den Übersetzer ganz ab: dann wird nichts von selbst übersetzt und nichts läuft im Hintergrund. Ein Klick auf einen `[DE]`-Link übersetzt eine einzelne Zeile weiterhin.
+## Funktionen
+
+- **Deine Sprache frei wählbar.** Beim ersten Start gilt die Sprache des Spielclients, ändern lässt sie sich in den Einstellungen. Oberfläche auf Deutsch, Englisch oder Türkisch (`/pct lang de`, `/pct lang en`, `/pct lang tr`).
+- **Fremdsprachiges wird von selbst übersetzt.** Schreibt jemand in Gruppe, Schlachtzug, Instanz, Gilde, „Sagen“ oder per Flüstern nicht in deiner Sprache, folgt auf die Zeile die Übersetzung mit Herkunft, zum Beispiel `(aus Russisch übersetzt)`. Zeilen in deiner Sprache und Spielkürzel wie „gz“ bleiben unberührt.
+- **Sprachknöpfe neben dem Chat.** Deine Sprache und Englisch sind immer da; für jede im Chat erkannte Sprache kommt ein Knopf dazu (`RU`, `DA` …). Ein Klick legt fest, in welcher Sprache deine Nachrichten rausgehen.
+- **Sprache je Spieler.** Das Addon merkt sich, in welcher Sprache jemand zuletzt geschrieben hat. Flüstern an diesen Spieler geht in seiner Sprache raus.
+- **Rechtschreibprüfung.** Nachrichten in deiner eigenen Sprache korrigiert das Programm vor dem Senden (Rechtschreibung, Grammatik, Satzzeichen). Braucht einen KI-Dienst, etwa die lokale KI.
+- **Lokale KI ohne Internet.** Ein Knopf in den Einstellungen des Programms lädt einmalig ein Sprachmodell (Gemma 3, 12B mit etwa 8 GB Arbeitsspeicher oder 4B mit etwa 3 GB) und das Programm llama.cpp. Danach läuft alles auf dem Prozessor, ohne Grafikspeicher.
+- **An/Aus-Knopf** und **Debug-Protokoll** (`/pct debug`) für die Fehlersuche.
 
 ## Bedienung
 
 | Was | Wie |
 | --- | --- |
-| Übersetzer an / aus | erster Chatknopf, oder `/tf on` und `/tf off` |
-| Antwortsprache wählen | Sprachknopf anklicken, oder `/tf to ru` |
-| Einzelne Zeile übersetzen | auf `[DE]` am Zeilenende klicken |
-| Ausnahmsweise unübersetzt senden | Umschalt+Enter, oder Nachricht mit `!` beginnen |
-| Einstellungen | `/tf settings`, Reiter „Automatik“ |
-| Verbindung zum Windows-Programm prüfen | `/tf test` |
+| Übersetzer an / aus | erster Chatknopf, oder `/pct on` und `/pct off` |
+| Antwortsprache wählen | Sprachknopf anklicken, oder `/pct to ru` |
+| Einzelne Zeile übersetzen | auf den Link am Zeilenende klicken (`[EN>DE]`) |
+| Ausnahmsweise wie getippt senden | Umschalt+Enter, oder Nachricht mit `!` beginnen |
+| Einstellungen | `/pct settings`, Reiter „Automatik“ |
+| Verbindung zum Windows-Programm prüfen | `/pct test` |
+| Debug-Protokoll an / aus, anzeigen, leeren | `/pct debug`, `/pct debug show`, `/pct debug clear` |
 
-Im Reiter „Automatik“ lässt sich einstellen, ob auch englische Zeilen und öffentliche Kanäle (Handel, Allgemein, Schreien) von selbst übersetzt werden.
+`/polyglot` und das alte `/tf` funktionieren ebenso.
 
 ## Grenzen
 
-- Jede Übersetzung holt das Windows-Programm über die Zwischenablage ins Spiel. Dabei ist die Tastatur im Spiel etwa eine Sekunde belegt. Solange du tippst oder läufst, wird nichts geholt; solche Zeilen warten bis zu 30 Sekunden und behalten sonst ihren `[DE]`-Link.
+- Jede Übersetzung holt das Windows-Programm über die Zwischenablage ins Spiel. Dabei ist die Tastatur im Spiel kurz belegt. Solange du tippst oder läufst, wird nichts geholt; solche Zeilen warten bis zu 90 Sekunden und behalten sonst ihren Link.
 - Im Kampf schreibt das Spiel keine Übersetzung in den Chat. Die Zeile behält ihren Link; wahlweise zeigt das Windows-Fenster die Übersetzung.
 - In Schlachtfeldern, Bosskämpfen und Mythisch+ verbirgt das Spiel den Chat vor Addons. Dort geht keine Übersetzung.
 - Die eingebaute Spracherkennung ist eine Schätzung anhand häufiger Wörter und Schriftzeichen. Die genaue Sprache meldet das Windows-Programm mit der Übersetzung zurück.
-- Das Windows-Programm selbst ist weiterhin englisch oder türkisch beschriftet.
-- Burning Crusade Classic ist eingetragen, aber noch nicht ausprobiert. Die Questpakete gelten nur für WoW Forever.
+- Die Questpakete des Originals gehören nicht zu diesem Addon. Quests übersetzt das Windows-Programm.
 
 ## Installation
 
-1. Unter [Releases](../../releases/latest) `TranslateForever-addon-<Version>.zip` und `TranslateForever-setup-<Version>.exe` laden.
-2. Den Ordner `TranslateForever` aus der Zip-Datei nach `World of Warcraft/_forever_/Interface/AddOns/` entpacken (Classic Era: `_classic_era_`, Burning Crusade Classic: `_anniversary_`, Retail: `_retail_`). Ein vorhandener Ordner wird ersetzt; die Einstellungen bleiben erhalten.
-3. Das Setup ausführen. Es ersetzt ein installiertes Original-Programm.
-4. Im Spiel `/tf test` eingeben.
-
-Das Addon nicht über die CurseForge-App aktualisieren: sie würde es wieder durch das Original ersetzen.
+1. Unter [Releases](../../releases/latest) `PolyglotChatTranslator-addon-<Version>.zip` und `PolyglotChatTranslator-setup-<Version>.exe` laden.
+2. Den Ordner `PolyglotChatTranslator` aus der Zip-Datei nach `World of Warcraft/_forever_/Interface/AddOns/` entpacken (Classic Era: `_classic_era_`, Retail: `_retail_`). Ein Ordner `TranslateForever` vom Original oder vom Vorgänger dieses Addons wird nicht mehr gebraucht und sollte gelöscht werden.
+3. Das Setup ausführen. Ein installiertes TranslateForever-Programm wird dabei entfernt; seine Einstellungen und eine bereits geladene lokale KI werden übernommen.
+4. Im Spiel `/pct test` eingeben.
 
 ## Entwicklung
 
@@ -49,4 +51,4 @@ Tests: `pip install lupa`, dann `python tests/test_addon.py` (unter Windows). Ar
 
 ## Lizenz
 
-MIT, wie das Original. Unabhängiges Fanprojekt, nicht mit Blizzard Entertainment verbunden.
+MIT, wie das Original (siehe [LICENSE](LICENSE)). Unabhängiges Fanprojekt, nicht mit Blizzard Entertainment verbunden.

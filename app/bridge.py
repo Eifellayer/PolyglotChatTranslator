@@ -3,7 +3,7 @@
 İki biçim okunur: eski büyük kare (64 sütun, 4 piksellik hücreler) ve ince şerit (pencerenin en üst
 kenarı boyunca tüm genişlikte, 2 piksellik hücreler, en çok 2 satır). İçerik ve sağlama aynıdır.
 
-Protokol addon/TranslateForever/Core.lua ile birebir aynı olmalı. Oyunun belleği okunmaz,
+Protokol addon/PolyglotChatTranslator/Core.lua ile birebir aynı olmalı. Oyunun belleği okunmaz,
 oyuna hiçbir girdi gönderilmez; yalnızca ekranın küçük bir bölgesi kopyalanır.
 """
 from __future__ import annotations

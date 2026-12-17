@@ -1,6 +1,6 @@
-"""Kurulum programını derler: dist/TranslateForever-setup-<sürüm>.exe
+"""Kurulum programını derler: dist/PolyglotChatTranslator-setup-<sürüm>.exe
 
-Önce tools/build_bridge.py çalışmış olmalı (dist/TranslateForever klasörü ve build/TranslateForever.ico).
+Önce tools/build_bridge.py çalışmış olmalı (dist/PolyglotChatTranslator klasörü ve build/PolyglotChatTranslator.ico).
 Inno Setup 6 gerekir; ISCC.exe ISCC ortam değişkeninden, PATH'ten ya da Inno Setup'ın olağan
 kurulum klasörlerinden bulunur. GitHub'daki derleme iş akışı ve Derle.bat bunu kullanır.
 """
@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_bridge import DIST, version  # noqa: E402
 
-SCRIPT = os.path.join(ROOT, "installer", "TranslateForever.iss")
+SCRIPT = os.path.join(ROOT, "installer", "PolyglotChatTranslator.iss")
 
 
 def find_iscc() -> str:
@@ -29,14 +29,14 @@ def find_iscc() -> str:
 
 
 def main() -> int:
-    if not os.path.isfile(os.path.join(DIST, "TranslateForever", "TranslateForever.exe")):
+    if not os.path.isfile(os.path.join(DIST, "PolyglotChatTranslator", "PolyglotChatTranslator.exe")):
         sys.exit("Önce exe'yi derleyin: python tools/build_bridge.py")
     text = version()
     for old in os.listdir(DIST):                       # önceki sürümlerin kurulumu karışmasın
-        if old.startswith("TranslateForever-setup") and old.endswith(".exe"):
+        if old.startswith("PolyglotChatTranslator-setup") and old.endswith(".exe"):
             os.remove(os.path.join(DIST, old))
     subprocess.run([find_iscc(), "/Q", f"/DAppVersion={text}", SCRIPT], check=True)
-    print("->", os.path.join(DIST, f"TranslateForever-setup-{text}.exe"))
+    print("->", os.path.join(DIST, f"PolyglotChatTranslator-setup-{text}.exe"))
     return 0
 
 

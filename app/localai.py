@@ -1,6 +1,6 @@
 """Fork: built-in local AI, no internet and no graphics memory needed.
 
-One click in the settings downloads two things once into %LOCALAPPDATA%\\TranslateForever\\local-ai:
+One click in the settings downloads two things once into %LOCALAPPDATA%\\PolyglotChatTranslator\\local-ai:
 - llama.cpp (MIT), the CPU-only Windows build, from GitHub;
 - a Gemma 3 model (Google's Gemma Terms of Use), 4-bit, 12B (about 7.3 GB) or 4B (about 2.5 GB), from Hugging Face.
 After that the program starts llama.cpp in the background (CPU only, few threads, below normal priority so
@@ -66,7 +66,17 @@ class LocalAIError(Exception):
 
 def base_dir() -> str:
     root = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(root, "TranslateForever", "local-ai")
+    path = os.path.join(root, "PolyglotChatTranslator", "local-ai")
+    # The program was called TranslateForever before: a model downloaded then (several GB) is moved, not
+    # downloaded again.
+    old = os.path.join(root, "TranslateForever", "local-ai")
+    if not os.path.isdir(path) and os.path.isdir(old):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            os.replace(old, path)
+        except OSError:
+            pass
+    return path
 
 
 def server_path(root: str | None = None) -> str:
@@ -101,7 +111,7 @@ def _download(url: str, target: str, progress=None, opener=urllib.request.urlope
     """Downloads url to target. An interrupted download (.part) is resumed."""
     part = target + ".part"
     have = os.path.getsize(part) if os.path.exists(part) else 0
-    headers = {"User-Agent": "TranslateForever"}
+    headers = {"User-Agent": "PolyglotChatTranslator"}
     if have:
         headers["Range"] = f"bytes={have}-"
     try:

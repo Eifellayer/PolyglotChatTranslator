@@ -1,18 +1,19 @@
 # GitHub'da bir sürüm (release) yayınlanınca:
-#   1. Masaüstü köprüsünü (TranslateForever.exe) bu depodaki koddan, GitHub'ın Windows sunucusunda
+#   1. Masaüstü köprüsünü (PolyglotChatTranslator.exe) bu depodaki koddan, GitHub'ın Windows sunucusunda
 #      derler. Exe'yi kimsenin kendi bilgisayarında derlemediği, herkesin görebildiği bir ortamdır.
-#      Tek dosya değil klasör olarak derlenir ve TranslateForever-windows-<sürüm>.zip'e konur (tools/build_bridge.py):
+#      Tek dosya değil klasör olarak derlenir ve PolyglotChatTranslator-windows-<sürüm>.zip'e konur (tools/build_bridge.py):
 #      tek dosyalık exe'ler antivirüslerin yapay zekâ tahminlerinde sık yanlış alarm verir.
-#   2. Aynı klasörden kurulum programını (TranslateForever-setup-<sürüm>.exe, Inno Setup) derler:
+#   2. Aynı klasörden kurulum programını (PolyglotChatTranslator-setup-<sürüm>.exe, Inno Setup) derler:
 #      Program Files'a ya da kullanıcının klasörüne kurar, Başlat menüsüne ve Uygulamalar listesine kaldırma ekler.
-#   3. Eklenti zip'ini (TranslateForever-addon-<sürüm>.zip) ve her görev paketinin zip'ini (TranslateForever-quests-<dil>-<sürüm>.zip) oluşturur ve dosyaların SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
+#   3. Eklenti zip'ini (PolyglotChatTranslator-addon-<sürüm>.zip) ve her görev paketinin zip'ini (PolyglotChatTranslator-quests-<dil>-<sürüm>.zip) oluşturur ve dosyaların SHA-256 parmak izlerini SHA256SUMS.txt'ye yazar.
 #   4. Derleme kanıtı (build provenance attestation) ekler: "bu dosya şu commit'ten, bu iş akışıyla
-#      derlendi". Doğrulamak için: gh attestation verify TranslateForever-windows-<sürüm>.zip -R Eifellayer/TranslateForever
+#      derlendi". Doğrulamak için: gh attestation verify PolyglotChatTranslator-windows-<sürüm>.zip -R Eifellayer/PolyglotChatTranslator
 #   5. Dosyaları sürüme yükler (README'deki indirme bağlantıları bunları verir).
 #   6. VT_API_KEY gizli değeri varsa zip'i ve kurulumu VirusTotal'da taratır ve sonuç bağlantısını sürüm
 #      notunun sonuna ekler. Gizli değer yoksa bu adım atlanır.
 # Von Hand gestartet (workflow_dispatch) ohne Angabe: Das Release bleibt unberührt, die Dateien hängen nur am Lauf.
-# Von Hand gestartet mit Angabe eines Tags (z. B. v1.7.1.1): Die Dateien werden an dieses bestehende Release gehängt.
+# Von Hand gestartet mit Angabe eines Tags (z. B. v2.0.0): Die Dateien werden an dieses Release gehängt; gibt es
+# es noch nicht, wird es mit dem passenden Abschnitt aus CHANGELOG.md angelegt.
 name: Build
 
 on:
@@ -21,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag eines bestehenden Releases, an das die Dateien gehängt werden (leer = nur bauen)"
+        description: "Tag des Releases, an das die Dateien gehängt werden; fehlt es, wird es angelegt (leer = nur bauen)"
         required: false
         default: ""
 
@@ -72,12 +73,12 @@ jobs:
           subject-path: |
             dist/*.zip
             dist/*.exe
-            dist/TranslateForever/TranslateForever.exe
+            dist/PolyglotChatTranslator/PolyglotChatTranslator.exe
 
       - name: Dosyaları iş akışına ekle
         uses: actions/upload-artifact@v6
         with:
-          name: TranslateForever
+          name: PolyglotChatTranslator
           path: |
             dist/*.zip
             dist/*.exe
@@ -91,6 +92,16 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           $files = @(Get-ChildItem dist/*.zip, dist/*.exe | ForEach-Object { $_.FullName }) + "dist/SHA256SUMS.txt"
+          # Fork: a manual run may name a release that does not exist yet; it is created from the
+          # changelog section of that version (heading "## <version>" without the leading "v").
+          gh release view "$env:RELEASE_TAG" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            $version = $env:RELEASE_TAG.TrimStart("v")
+            $notes = python -c "import re,sys; t=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## '+re.escape(sys.argv[1])+r'\b.*?\n(.*?)(?=^## |\Z)', t, re.S|re.M); print(m.group(1).strip() if m else '')" $version
+            Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+            gh release create "$env:RELEASE_TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Polyglot Chat Translator $version" --notes-file release-notes.md
+          }
+          $global:LASTEXITCODE = 0
           gh release upload "$env:RELEASE_TAG" @files --clobber --repo "${{ github.repository }}"
 
       - name: VirusTotal taraması
@@ -99,7 +110,7 @@ jobs:
         with:
           vt_api_key: ${{ secrets.VT_API_KEY }}
           files: |
-            ^TranslateForever-windows-.*\.zip$
-            ^TranslateForever-setup-.*\.exe$
+            ^PolyglotChatTranslator-windows-.*\.zip$
+            ^PolyglotChatTranslator-setup-.*\.exe$
           update_release_body: true
           request_rate: 4

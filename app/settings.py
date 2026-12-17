@@ -45,7 +45,7 @@ def open_settings(app) -> None:
     config = app.config
     saved = config.get("openai") or {}
     win = app.settings_window = tk.Toplevel(app.root)
-    win.title(f'{tr("TranslateForever ayarları")} {getattr(app, "version", "")}'.strip())
+    win.title(f'{tr("Polyglot Chat Translator ayarları")} {getattr(app, "version", "")}'.strip())
     win.attributes("-topmost", True)
     win.resizable(False, False)
     theme.apply(win)
@@ -103,7 +103,7 @@ def open_settings(app) -> None:
     # değiştirilen dil, eklentinin bir sonraki gönderiminde geri alınırdı.
     from_game = getattr(app, "languages_from_game", False)
     language_state = "disabled" if from_game else "readonly"
-    heading(2, tr("Diller (oyunda seçilir: TranslateForever penceresi > Ayarlar)") if from_game else tr("Diller"))
+    heading(2, tr("Diller (oyunda seçilir: Polyglot Chat Translator penceresi > Ayarlar)") if from_game else tr("Diller"))
     row(3, tr("Benim dilim (gelen mesajlar buna çevrilir)"),
         ttk.Combobox(body, textvariable=my_language, values=language_names, state=language_state, width=34,
                      style="TF.TCombobox"))

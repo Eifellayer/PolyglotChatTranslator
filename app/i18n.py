@@ -49,8 +49,8 @@ EN = {
     "Windows başlangıç ayarı değiştirilemedi.": "Could not change the Windows startup setting.",
     "Masaüstüne ve Başlat menüsüne kısayol ekle": "Add shortcuts to the desktop and Start menu",
     "Kısayol oluşturulamadı.": "Could not create the shortcuts.",
-    "Kısayol eklendi: masaüstünde ve Başlat menüsünde TranslateForever. Programı kapattıktan sonra oradan açabilirsiniz.":
-        "Shortcuts added: TranslateForever on the desktop and in the Start menu. Open the program from there after closing it.",
+    "Kısayol eklendi: masaüstünde ve Başlat menüsünde Polyglot Chat Translator. Programı kapattıktan sonra oradan açabilirsiniz.":
+        "Shortcuts added: Polyglot Chat Translator on the desktop and in the Start menu. Open the program from there after closing it.",
     "Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
     "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
     "tık geri çağırır. Yazmak için alttaki kutuya tıklayın; Enter gönderir, Ctrl+Enter yalnızca "
@@ -88,11 +88,11 @@ EN = {
     "[elle] sen": "[typed] you",
     "[elle {}] sen": "[typed {}] you",
     # ayar penceresi
-    "TranslateForever ayarları": "TranslateForever settings",
+    "Polyglot Chat Translator ayarları": "Polyglot Chat Translator settings",
     "Arayüz dili": "Interface language",
     "Diller": "Languages",
-    "Diller (oyunda seçilir: TranslateForever penceresi > Ayarlar)":
-        "Languages (chosen in game: TranslateForever window > Settings)",
+    "Diller (oyunda seçilir: Polyglot Chat Translator penceresi > Ayarlar)":
+        "Languages (chosen in game: Polyglot Chat Translator window > Settings)",
     "Diller oyundaki eklentiden alındı.": "Languages taken from the game addon.",
     "Benim dilim (gelen mesajlar buna çevrilir)": "My language (incoming messages are translated into it)",
     "Oyunda yazılan dil (yazdıklarım buna çevrilir)": "Language used in game (what I type is translated into it)",
@@ -190,8 +190,8 @@ DE = {
     "Windows başlangıç ayarı değiştirilemedi.": "Die Autostart-Einstellung von Windows ließ sich nicht ändern.",
     "Masaüstüne ve Başlat menüsüne kısayol ekle": "Verknüpfungen auf dem Desktop und im Startmenü anlegen",
     "Kısayol oluşturulamadı.": "Die Verknüpfungen ließen sich nicht anlegen.",
-    "Kısayol eklendi: masaüstünde ve Başlat menüsünde TranslateForever. Programı kapattıktan sonra oradan açabilirsiniz.":
-        "Verknüpfungen angelegt: TranslateForever auf dem Desktop und im Startmenü. Von dort lässt sich das "
+    "Kısayol eklendi: masaüstünde ve Başlat menüsünde Polyglot Chat Translator. Programı kapattıktan sonra oradan açabilirsiniz.":
+        "Verknüpfungen angelegt: Polyglot Chat Translator auf dem Desktop und im Startmenü. Von dort lässt sich das "
         "Programm nach dem Schließen wieder öffnen.",
     "Bu pencere arka planda açık kalmalı; çeviriler oyunun içinde görünür.\n"
     "✕ gizler, — küçültür. Oyunda sohbetteki Masaüstü düğmesi ya da minimap düğmesine sağ "
@@ -231,11 +231,11 @@ DE = {
     "sen": "du",
     "[elle] sen": "[getippt] du",
     "[elle {}] sen": "[getippt {}] du",
-    "TranslateForever ayarları": "TranslateForever-Einstellungen",
+    "Polyglot Chat Translator ayarları": "Polyglot Chat Translator – Einstellungen",
     "Arayüz dili": "Sprache der Oberfläche",
     "Diller": "Sprachen",
-    "Diller (oyunda seçilir: TranslateForever penceresi > Ayarlar)":
-        "Sprachen (werden im Spiel gewählt: TranslateForever-Fenster > Einstellungen)",
+    "Diller (oyunda seçilir: Polyglot Chat Translator penceresi > Ayarlar)":
+        "Sprachen (werden im Spiel gewählt: Polyglot Chat Translator-Fenster > Einstellungen)",
     "Diller oyundaki eklentiden alındı.": "Sprachen vom Addon im Spiel übernommen.",
     "Benim dilim (gelen mesajlar buna çevrilir)": "Meine Sprache (eingehende Nachrichten werden in sie übersetzt)",
     "Oyunda yazılan dil (yazdıklarım buna çevrilir)": "Sprache im Spiel (was ich schreibe, wird in sie übersetzt)",

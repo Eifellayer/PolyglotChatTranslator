@@ -1,4 +1,4 @@
-"""Masaüstüne ve Başlat menüsüne TranslateForever kısayolu (.lnk) koyar.
+"""Masaüstüne ve Başlat menüsüne PolyglotChatTranslator kısayolu (.lnk) koyar.
 
 Köprü kurulumsuz bir zip olarak gelir; kapatıldıktan sonra yeniden açmak için kısayol işe yarar.
 Kısayol Windows'un kendi kabuk nesnesiyle (IShellLink) yazılır; ek paket ya da PowerShell gerekmez.
@@ -10,7 +10,7 @@ import ctypes
 import os
 from ctypes import wintypes
 
-NAME = "TranslateForever.lnk"
+NAME = "Polyglot Chat Translator.lnk"
 FOLDER_DESKTOP = "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}"
 FOLDER_PROGRAMS = "{A77F5D77-2E2B-44C3-A6A2-ABA601054A51}"     # Başlat menüsü > Programlar
 CLSID_SHELL_LINK = "{00021401-0000-0000-C000-000000000046}"

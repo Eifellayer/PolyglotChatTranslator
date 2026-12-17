@@ -58,7 +58,7 @@ def show(root: tk.Tk, original: str, result: str, error: str, on_copy, on_replac
 
     header = tk.Frame(body, bg=theme.PANEL)
     header.pack(fill="x")
-    tk.Label(header, text="TranslateForever", bg=theme.PANEL, fg=theme.GOLD,
+    tk.Label(header, text="Polyglot Chat Translator", bg=theme.PANEL, fg=theme.GOLD,
              font=(theme.TITLE_FONT, 11, "bold")).pack(side="left", padx=8, pady=2)
     close = tk.Label(header, text="✕", bg=theme.CLOSE_BG, fg=theme.GOLD, font=(theme.BODY_FONT, 10, "bold"),
                      width=3, cursor="hand2")
