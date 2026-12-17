@@ -1,7 +1,6 @@
-# BigWigs packager ayarı: ana eklenti (CurseForge 1844802).
-# Paketleyici taşınan klasörü paketin köküyle birleştirir; bu yüzden pakete girmemesi gereken her şey
-# aşağıda göz ardı edilir (nokta ile başlayan dosyalar zaten girmez). Görev paketleri ayrı eklentilerdir:
-# her birinin ayarı .pkgmeta-quests-<dil> dosyasındadır (tools/build_quest_packs.py yazar).
+# Settings for the BigWigs packager, which uploads the addon to CurseForge (job "curseforge" in
+# .github/workflows/build.yml). The packager merges the moved folder with the package root, so everything
+# that must not be in the addon is ignored below (files starting with a dot are left out anyway).
 package-as: PolyglotChatTranslator
 
 move-folders:
@@ -15,10 +14,13 @@ ignore:
   - tools
   - installer
   - media
-  - "addon/PolyglotChatTranslator_Quests_*"
   - README.md
   - README.original.md
   - CHANGELOG.md
   - CLAUDE.md
   - Baslat.bat
   - Derle.bat
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

@@ -25,6 +25,10 @@ on:
         description: "Tag des Releases, an das die Dateien gehängt werden; fehlt es, wird es angelegt (leer = nur bauen)"
         required: false
         default: ""
+      curseforge:
+        description: "Auch zu CurseForge hochladen, obwohl es das Release schon gibt (lädt den Stand des Tags)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write          # sürüme dosya yüklemek ve sürüm notunu güncellemek için
@@ -36,6 +40,8 @@ jobs:
     runs-on: windows-latest
     env:
       VT_API_KEY: ${{ secrets.VT_API_KEY }}
+    outputs:
+      created: ${{ steps.upload.outputs.created }}
     steps:
       - uses: actions/checkout@v6
 
@@ -85,6 +91,7 @@ jobs:
             dist/SHA256SUMS.txt
 
       - name: Dosyaları sürüme yükle
+        id: upload
         if: github.event_name == 'release' || inputs.tag != ''
         shell: pwsh
         env:
@@ -100,6 +107,7 @@ jobs:
             $notes = python -c "import re,sys; t=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## '+re.escape(sys.argv[1])+r'\b.*?\n(.*?)(?=^## |\Z)', t, re.S|re.M); print(m.group(1).strip() if m else '')" $version
             Set-Content -Path release-notes.md -Value $notes -Encoding utf8
             gh release create "$env:RELEASE_TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Polyglot Chat Translator $version" --notes-file release-notes.md
+            "created=true" >> $env:GITHUB_OUTPUT
           }
           $global:LASTEXITCODE = 0
           gh release upload "$env:RELEASE_TAG" @files --clobber --repo "${{ github.repository }}"
@@ -114,3 +122,29 @@ jobs:
             ^PolyglotChatTranslator-setup-.*\.exe$
           update_release_body: true
           request_rate: 4
+
+  # Lädt das Addon zu CurseForge hoch: bei einem neuen Release von selbst, bei einem vorhandenen nur auf
+  # Wunsch (Eingabe "curseforge"), damit dieselbe Version dort nicht mehrfach erscheint. Läuft erst, wenn im
+  # Repository die Variable CF_PROJECT_ID (Projektnummer bei CurseForge) und das Secret CF_API_TOKEN
+  # (https://authors.curseforge.com/#/settings/api-tokens) hinterlegt sind. Spielversionen liest der
+  # Packager aus der Zeile "## Interface" der toc-Datei, das Änderungsprotokoll aus CHANGELOG.md (.pkgmeta).
+  curseforge:
+    needs: build
+    if: >-
+      vars.CF_PROJECT_ID != '' &&
+      (github.event_name == 'release' || needs.build.outputs.created == 'true' || inputs.curseforge)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+
+      - uses: BigWigsMods/packager@v2
+        with:
+          args: -p ${{ vars.CF_PROJECT_ID }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_API_KEY: ${{ secrets.CF_API_TOKEN }}        # the name older packager versions read
