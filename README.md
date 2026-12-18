@@ -28,6 +28,7 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 - **Sprache je Spieler.** Das Addon merkt sich, in welcher Sprache jemand zuletzt geschrieben hat. Flüstern an diesen Spieler geht in seiner Sprache raus.
 - **Rechtschreibprüfung.** Nachrichten in deiner eigenen Sprache korrigiert das Programm vor dem Senden (Rechtschreibung, Grammatik, Satzzeichen). Braucht einen KI-Dienst, etwa die lokale KI.
 - **Lokale KI ohne Internet.** Ein Knopf in den Einstellungen des Programms lädt einmalig ein Sprachmodell und das Programm llama.cpp. Zur Wahl stehen mehrere Modelle von etwa 3 bis 19 GB Arbeitsspeicher (Gemma 4 und Gemma 3). Gerechnet wird auf dem Prozessor oder, wenn gewünscht, auf der Grafikkarte; der dafür freigegebene Grafikspeicher ist ab 1 GB einstellbar.
+- **Erst lesen, dann senden** (Knopf „Prüfen“ am Chat oder `/pct review`): Die Übersetzung deiner Nachricht wartet im Chatfeld, bis du sie mit Enter abschickst.
 - **Eigenes Fenster für Übersetzungen** (`/pct window`), damit ein schneller Chat lesbar bleibt, und **RP-Modus** (`/pct rp`) für Rollenspiel-Server.
 - **An/Aus-Knopf** und **Debug-Protokoll** (`/pct debug`) für die Fehlersuche.
 

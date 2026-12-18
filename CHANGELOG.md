@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.12 – Erst lesen, dann senden
+
+- Neuer Schalter „Erst lesen, dann senden“: als Knopf „Prüfen“ neben den Sprachknöpfen am Chat, in den Optionen unter „Chat“ und als `/pct review`. Ist er an, wird eine übersetzte eigene Nachricht nicht von selbst gesendet. Sie steht mit ihrem Kanal im Chatfeld, lässt sich dort lesen und ändern und geht mit Enter so hinaus, wie sie dasteht. Das gilt auch für den RP-Modus; eine reine Rechtschreibprüfung wird weiter sofort gesendet.
+- Nur das Addon ist geändert. Durch Tests gedeckt, im Spiel nicht ausprobiert.
+
 ## 1.0.11 – Programm und Setup kommen sich nicht mehr in die Quere
 
 - Wurde das Programm gestartet, während ein Setup noch lief, sperrte es die Datei, die das Setup gerade ersetzen wollte; das Setup brach mit „Zugriff verweigert“ ab. Jetzt startet das Programm nicht, solange ein Setup läuft, und sagt das. Die Kopie, die das Setup am Ende selbst startet, wartet, bis das Setup fertig ist.

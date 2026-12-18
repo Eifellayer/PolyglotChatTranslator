@@ -1708,8 +1708,27 @@ end
 -- Giden mesajı köprüye yollar ve köprünün çeviriyi sohbete yazmasını bekler. again: köprü yazarken
 -- araya Enter girip mesaj gitmezse bir kez kendiliğinden yeniden yollanır.
 -- target: language other than the game language (the whisper recipient's): it is written in the frame.
+-- Fork: "read first, then send". The program types the translation and presses Enter as always; the
+-- addon holds that line back and puts it into the chat box instead, so the player reads it, changes
+-- it if needed and sends it with Enter. A plain spelling check ("fix:") is not held back.
+function F.ReviewWanted(target)
+    return DB.review == true and not (target and target:find("^fix:")) or false
+end
+
+function F.Review(box, prefix, text)
+    box:SetText("")                                     -- an empty box sends nothing
+    C_Timer.After(0, function()
+        TF.PutInChat(prefix and (prefix .. " " .. text) or text)   -- its next Enter sends it as it is
+        if not F.reviewHint then
+            F.reviewHint = true
+            Print(T("The translation is in the chat box: read it, change it if you like, then press Enter to send."))
+        end
+    end)
+end
+
 local function SendAuto(text, label, body, again, target)
     local kind, head = KIND_OUTGOING_AUTO, ""
+    F.passReview = F.ReviewWanted(target) and (body:match("^([^\n]*)\n") or "") or nil
     if target then kind, head = F.KIND_OUTGOING_TO, target .. "\n" end
     SendToApp(kind, head .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     -- Fork: this fork's program may translate with a local model, which takes longer than an online
@@ -1832,6 +1851,11 @@ local function OnPreSendText(_, box)
             end
             if source and text ~= source and not F.passTarget then MemoryPut("out", source, text) end
             F.passTarget = nil
+            local prefix = F.passReview
+            F.passReview = nil
+            if prefix and DB.review == true then           -- fork: held back for the player to read
+                F.Review(box, prefix ~= "" and prefix or nil, box:GetText())
+            end
             return
         end
     end
@@ -1878,6 +1902,7 @@ local function OnPreSendText(_, box)
     end
     local known = not target and OutgoingShortcut(text)
     if known then                                     -- daha önce çevrildi ya da sözlük cümlesi: hemen gider
+        if F.ReviewWanted() and prefix then F.Review(box, prefix, known) return end
         box:SetText(known)
         return
     end
@@ -1890,6 +1915,7 @@ local function OnPreSendText(_, box)
     else
         SendToApp(KIND_OUTGOING, Utf8Cut(label, 80) .. "\n" .. Clean(text))
         passUntil = GetTime() + PASTE_WAIT
+        F.passReview = nil
         if not hintShown then
             hintShown = true
             Print(T("Çeviri panoya geliyor: |cffffffffEnter|r, |cffffffffCtrl+V|r, |cffffffffEnter|r."))
@@ -2399,6 +2425,10 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
         end
         TF.SetSetting("cjkFont", not (DB.cjkFont == true))
         Print(T("Chat font for Japanese") .. ": " .. OnOff(DB.cjkFont))
+        return
+    end
+    if cmd == "review" or cmd == "check" or cmd == "lesen" or cmd == "prüfen" then   -- /pct review
+        Toggle("review", T("Read first, then send"))
         return
     end
     if cmd == "rp" then                                 -- /pct rp: roleplay mode on / off

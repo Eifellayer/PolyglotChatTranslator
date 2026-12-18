@@ -1597,6 +1597,43 @@ local function LanguageButton(index)
     return button
 end
 
+-- Fork: "read first, then send" switch after the language buttons. Gold with a line = on: a translated
+-- message waits in the chat box until the player sends it.
+local REVIEW_W = 46
+local reviewButton
+local function ReviewButton()
+    local button = reviewButton
+    if button then return button end
+    button = CreateFrame("Button", nil, chatBar)
+    button:SetSize(REVIEW_W, BAR_ICON)
+    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    button.label = Label(button, T("Check"), FONT_SMALL, GREY, "OUTLINE")
+    button.label:SetPoint("CENTER", 0, 0)
+    button.mark = button:CreateTexture(nil, "OVERLAY")
+    button.mark:SetColorTexture(1, 0.82, 0, 0.9)
+    button.mark:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 3, 1)
+    button.mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, -1)
+    button:RegisterForClicks("LeftButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
+    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button:SetScript("OnClick", TF.Safe(function()
+        local on = not (TF.GetSetting("review") == true)
+        TF.SetSetting("review", on)
+        TF.Print(on and T("Read first, then send: your translation is put into the chat box, Enter sends it.")
+            or T("Translations are sent right away again."))
+    end))
+    button:HookScript("OnEnter", function() ShowLock(true) end)
+    button:HookScript("OnLeave", function() ShowLock(false) end)
+    AddTip(button, function()
+        return { T("Read first, then send"),
+                 T("On (gold): your translated message is not sent by itself. It waits in the chat box, you read it and press Enter."),
+                 T("Off (grey): it is sent right away.") }
+    end)
+    reviewButton = button
+    return button
+end
+
 local function RefreshLanguageButtons()
     local codes = (TF.Active() and TF.ReplyLanguages) and TF.ReplyLanguages() or {}
     local write = TF.WriteLanguage and TF.WriteLanguage()
@@ -1621,6 +1658,12 @@ local function RefreshLanguageButtons()
         more:Show()
         for i = 1, #codes do chatBar.languages[i].more = false end
     end
+    local review = ReviewButton()
+    local on = TF.GetSetting("review") == true
+    local color = on and GOLD or GREY
+    review.label:SetTextColor(color[1], color[2], color[3])
+    review.mark:SetShown(on)
+    review:SetShown(#codes > 0)
 end
 local function FitTabs()
     local x = 4
@@ -1636,6 +1679,12 @@ local function FitTabs()
             button:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
             x = x + LANG_W + 2
         end
+    end
+    local review = reviewButton
+    if review and review:IsShown() then
+        review:ClearAllPoints()
+        review:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 4, BAR_BASE)
+        x = x + REVIEW_W + 6
     end
     chatBar.lock:ClearAllPoints()
     chatBar.lock:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE + 2)

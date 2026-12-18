@@ -4139,6 +4139,56 @@ def test_fork_program_does_not_start_while_a_setup_runs():
     assert len(runs) == 3 and all(main.AFTER_SETUP_ARG in line for line in runs), runs
 
 
+def test_fork_read_first_then_send_holds_the_translation_in_the_chat_box():
+    """With "read first, then send" the line the program types is not sent: it is put into the chat box
+    with its channel, and the next Enter sends it as it is. A plain spelling check still goes out."""
+    lua, g = _fork_boot()
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    g.ReceiverPaste("[[TF:0L:de>en@fork]]ok")
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@fork]]ok")
+    drain(g)
+    assert db.bridgeFork and tf.BridgeAlive()
+    db.spellcheck = False
+    slash(g, "review")
+    assert db.review is True
+    slash(g, "to en")
+    g.OPENED = None
+    box = g.NewEditBox("PARTY")
+    box.text = "ich bin gleich wieder da"
+    g.PreSend(box)
+    assert box.text == "", "handed to the program"
+    box.text = "I'll be right back"                      # the program typed the translation and pressed Enter
+    g.PreSend(box)
+    assert box.text == "", "held back: nothing is sent"
+    g.RunTimers()
+    assert g.OPENED is not None and g.OPENED.text == "/p I'll be right back", g.OPENED and g.OPENED.text
+    held = g.OPENED
+    held.text = "I will be right back"                   # the player changes it and presses Enter
+    g.PreSend(held)
+    assert held.text == "I will be right back", "sent as it is, not translated again"
+    # A spelling check of a message in my own language is not held back.
+    slash(g, "to de")
+    db.spellcheck = True
+    g.OPENED = None
+    box.text = "ich bin glech wieder da"
+    g.PreSend(box)
+    assert box.text == ""
+    box.text = "Ich bin gleich wieder da"
+    g.PreSend(box)
+    g.RunTimers()
+    assert box.text == "Ich bin gleich wieder da" and g.OPENED is None
+    # Switched off: the translation goes out by itself again.
+    slash(g, "review")
+    slash(g, "to en")
+    box.text = "bis gleich dann"
+    g.PreSend(box)
+    box.text = "see you in a bit"
+    g.PreSend(box)
+    g.RunTimers()
+    assert box.text == "see you in a bit" and g.OPENED is None
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

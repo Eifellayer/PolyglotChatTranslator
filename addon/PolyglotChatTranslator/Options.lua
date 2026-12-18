@@ -396,11 +396,12 @@ local function BuildAuto(page)
     Section(page, T("Your replies"), -290, T("language buttons next to the chat"))
     Checks(page, {
         { "perPlayer", T("Whispers go out in the recipient's language"), T("The addon remembers the language each player last wrote in. A whisper to that player is translated into it, whatever language button is chosen. Shift+Enter sends as typed.") },
+        { "review", T("Read first, then send: translations wait in the chat box"), T("On: your translated message is not sent by itself. It is put into the chat box, you read it, change it if you like and send it with Enter. Off: it is sent right away. Also the button next to the language buttons, or /pct review.") },
         { "rpMode", T("RP mode: messages go out as roleplay speech"), T("For roleplay servers: you type normally, and a message in your language in say, yell, emote, whisper, party or raid is rewritten by the desktop program as your character would say it. Text in ((double parentheses)) and messages starting with \"!\" go out as typed. Needs an AI service, such as the built-in local AI. Also: /pct rp.") },
         { "spellcheck", T("Check the spelling of messages in your language"), T("A message that goes out untranslated (your own language) is first corrected by the desktop program: spelling, grammar and punctuation, the wording stays. Needs an AI service there, such as the built-in local AI. Start a message with \"!\" to send it as typed.") },
     }, -316, 1)
 
-    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /pct to ru, /pct on, /pct off."), -406)
+    Note(page, T("The chat buttons show your language, English and the languages recognised in the chat (for example RU after someone wrote Russian). Click one to write in it; click your own language to send as typed. Also: /pct to ru, /pct on, /pct off."), -434)
 end
 
 local function BuildQuests(page)
