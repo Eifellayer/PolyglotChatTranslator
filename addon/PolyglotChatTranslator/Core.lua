@@ -2367,6 +2367,22 @@ local function Toggle(key, label)
     Print(label .. ": " .. OnOff(DB[key]))
 end
 
+-- Fork: hides or shows the buttons next to the chat. Hiding says clearly how to get them back,
+-- in a box that has to be clicked away and once more in the chat.
+function TF.ShowBar(show)
+    TF.SetSetting("chatBar", show and true or false)
+    if show then
+        Print(T("The chat buttons are shown again."))
+        return
+    end
+    local hint = T("The chat buttons are hidden now. The translator keeps working.\n\nTo show them again: type |cffffd100/pct show|r in the chat, or hold Alt and click the Polyglot button at the minimap.")
+    StaticPopupDialogs["POLYGLOTCHAT_HIDDEN"] = StaticPopupDialogs["POLYGLOTCHAT_HIDDEN"] or {
+        text = "%s", button1 = OKAY or "OK", timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+    StaticPopup_Show("POLYGLOTCHAT_HIDDEN", hint)
+    Print((hint:gsub("\n\n", " ")))
+end
+
 -- Fork: bug reports and suggestions. The game cannot open a browser, so a box holds the address ready to copy.
 TF.REPORT_URL = "https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose"
 function TF.Report()
@@ -2429,6 +2445,11 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     end
     if cmd == "review" or cmd == "check" or cmd == "lesen" or cmd == "prüfen" then   -- /pct review
         Toggle("review", T("Read first, then send"))
+        return
+    end
+    if cmd == "show" or cmd == "einblenden" or cmd == "hide" or cmd == "ausblenden" or cmd == "bar" then
+        local show = cmd == "show" or cmd == "einblenden" or (cmd == "bar" and not DB.chatBar)
+        TF.ShowBar(show)                                -- /pct hide, /pct show: the buttons next to the chat
         return
     end
     if cmd == "rp" then                                 -- /pct rp: roleplay mode on / off

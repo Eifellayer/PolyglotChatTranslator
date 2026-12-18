@@ -1634,6 +1634,28 @@ local function ReviewButton()
     return button
 end
 
+-- Fork: a small "x" at the end of the bar hides all chat buttons; TF.ShowBar says how to get them back.
+local hideButton
+local function HideButton()
+    local button = hideButton
+    if button then return button end
+    button = CreateFrame("Button", nil, chatBar)
+    button:SetSize(16, BAR_ICON)
+    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    button.label = Label(button, "x", FONT_SMALL, GREY, "OUTLINE")
+    button.label:SetPoint("CENTER", 0, 0)
+    button:RegisterForClicks("LeftButtonUp")
+    button:SetScript("OnClick", TF.Safe(function() TF.ShowBar(false) end))
+    button:HookScript("OnEnter", function() ShowLock(true) end)
+    button:HookScript("OnLeave", function() ShowLock(false) end)
+    AddTip(button, function()
+        return { T("Hide the chat buttons"), T("The translator keeps working."),
+                 T("Show them again: /pct show, or Alt+click the minimap button.") }
+    end)
+    hideButton = button
+    return button
+end
+
 local function RefreshLanguageButtons()
     local codes = (TF.Active() and TF.ReplyLanguages) and TF.ReplyLanguages() or {}
     local write = TF.WriteLanguage and TF.WriteLanguage()
@@ -1686,6 +1708,10 @@ local function FitTabs()
         review:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 4, BAR_BASE)
         x = x + REVIEW_W + 6
     end
+    local hide = HideButton()
+    hide:ClearAllPoints()
+    hide:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 2, BAR_BASE)
+    x = x + 20
     chatBar.lock:ClearAllPoints()
     chatBar.lock:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE + 2)
     chatBar:SetWidth(x + 16)
@@ -1869,7 +1895,9 @@ local function CreateMinimapButton()
     button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", FollowCursor) end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     button:SetScript("OnClick", function(_, mouseButton)
-        if IsShiftKeyDown and IsShiftKeyDown() then       -- fork: pause / resume the translator
+        if IsAltKeyDown and IsAltKeyDown() then           -- fork: show / hide the chat buttons
+            TF.ShowBar(not TF.GetSetting("chatBar"))
+        elseif IsShiftKeyDown and IsShiftKeyDown() then   -- fork: pause / resume the translator
             local on = not TF.Active()
             TF.SetActive(on)
             TF.Print(T("Translator") .. ": " .. (on and T("|cff66dd66açık|r") or T("|cffdd6666kapalı|r")))
@@ -1881,7 +1909,8 @@ local function CreateMinimapButton()
     end)
     button:SetScript("OnEnter", function(self)
         ShowTip(self, { "PolyglotChatTranslator", T("Sol tık: pencere"), T("Sağ tık: masaüstü penceresi"),
-                        T("Shift+click: translator on / off"), T("Sürükle: düğmeyi taşı") })
+                        T("Shift+click: translator on / off"), T("Alt+click: show / hide the chat buttons"),
+                        T("Sürükle: düğmeyi taşı") })
     end)
     button:SetScript("OnLeave", HideTip)
     Place()

@@ -808,6 +808,13 @@ DE["A message that goes out untranslated (your own language) is first corrected 
 DE["spelling"] = "Rechtschreibung"
 DE["Debug log"] = "Debug-Protokoll"
 DE["When you run the setup, Windows may say \"Windows protected your PC\": click \"More info\", then \"Run anyway\"."] = "Beim Start des Setups meldet Windows oft „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ klicken, dann auf „Trotzdem ausführen“."
+-- Hide / show the chat buttons
+DE["The chat buttons are shown again."] = "Die Chat-Knöpfe sind wieder da."
+DE["The chat buttons are hidden now. The translator keeps working.\n\nTo show them again: type |cffffd100/pct show|r in the chat, or hold Alt and click the Polyglot button at the minimap."] = "Die Chat-Knöpfe sind jetzt ausgeblendet. Der Übersetzer arbeitet weiter.\n\nWieder einblenden: |cffffd100/pct show|r in den Chat tippen, oder Alt halten und auf den Polyglot-Knopf an der Minikarte klicken."
+DE["Hide the chat buttons"] = "Chat-Knöpfe ausblenden"
+DE["The translator keeps working."] = "Der Übersetzer arbeitet weiter."
+DE["Show them again: /pct show, or Alt+click the minimap button."] = "Wieder einblenden: /pct show oder Alt+Klick auf den Knopf an der Minikarte."
+DE["Alt+click: show / hide the chat buttons"] = "Alt+Klick: Chat-Knöpfe ein- / ausblenden"
 -- Read first, then send
 DE["Check"] = "Prüfen"
 DE["Read first, then send"] = "Erst lesen, dann senden"

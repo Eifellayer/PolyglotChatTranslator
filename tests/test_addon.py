@@ -4189,6 +4189,23 @@ def test_fork_read_first_then_send_holds_the_translation_in_the_chat_box():
     assert box.text == "see you in a bit" and g.OPENED is None
 
 
+def test_fork_chat_buttons_can_be_hidden_and_the_way_back_is_told():
+    lua, g = _fork_boot()
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    assert db.chatBar is True
+    before = len(g.POPUPS)
+    slash(g, "hide")
+    assert db.chatBar is False
+    popup = lines(g.POPUPS)[-1]
+    assert len(g.POPUPS) == before + 1 and popup.name == "POLYGLOTCHAT_HIDDEN" and "/pct show" in popup.text
+    slash(g, "show")
+    assert db.chatBar is True and len(g.POPUPS) == before + 1
+    tf.ShowBar(False)
+    assert db.chatBar is False
+    slash(g, "einblenden")
+    assert db.chatBar is True
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
