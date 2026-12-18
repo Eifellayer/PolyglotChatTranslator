@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## Noch nicht veröffentlicht
+
+- Fehler melden und Verbesserungen vorschlagen: `/pct bug` und ein Knopf im Reiter „Hilfe“ zeigen die Adresse der Meldeseite zum Kopieren, das Rechtsklick-Menü des Windows-Programms öffnet sie im Browser und trägt die Version ein. Auf GitHub gibt es dafür zwei kurze Formulare.
+- Nur durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.0.8 – Japanisch im Chat lesbar
 
 - Die Chatschrift des Spiels kennt keine japanischen Silbenzeichen (Hiragana, Katakana) und zeigt dafür Kästchen. Das Addon bringt jetzt eine freie Schrift mit, die lateinische Buchstaben samt Umlauten und Japanisch enthält (aus Noto Sans und Noto Sans JP, SIL Open Font License).

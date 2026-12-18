@@ -1,0 +1,19 @@
+name: "Verbesserung vorschlagen / Suggest an improvement"
+description: "Eine Idee, ein Wunsch, etwas, das einfacher sein könnte. / An idea, a wish, something that could be easier."
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Deutsch oder Englisch, beides ist recht. Ein Satz genügt.
+        German or English are both fine. One sentence is enough.
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Was wünschst du dir? / What would you like?"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: "Wobei würde es dir helfen? / What would it help you with?"

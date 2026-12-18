@@ -3045,6 +3045,24 @@ def test_fork_options_open_on_everyday_settings_and_have_a_help_tab():
     g.PolyglotChatTranslator.SelectOptionsTab("help")
     g.PolyglotChatTranslator.SelectOptionsTab("auto")
 
+def test_fork_bug_report_address_is_one_command_away():
+    lua, g = _fork_boot()
+    tf = g.PolyglotChatTranslator
+    before = len(lines(g.POPUPS))
+    slash(g, "bug")
+    popup = lines(g.POPUPS)[-1]
+    assert len(lines(g.POPUPS)) == before + 1 and popup.name == "POLYGLOTCHAT_REPORT"
+    assert "Fehler gefunden" in popup.text and str(tf.VERSION) in popup.text, popup.text
+    assert tf.REPORT_URL.startswith("https://github.com/Eifellayer/PolyglotChatTranslator/issues/")
+    assert g.StaticPopupDialogs["POLYGLOTCHAT_REPORT"].hasEditBox
+    updates = _bridge_main().updates
+    assert updates.report_url("bug", "1.0.0").endswith("version=1.0.0") and "template=fehler.yml" in updates.report_url("bug")
+    assert updates.report_url("idea").endswith("template=vorschlag.yml")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("fehler.yml", "vorschlag.yml"):
+        assert os.path.exists(os.path.join(root, ".github", "ISSUE_TEMPLATE", name)), name
+
+
 def test_fork_secret_movement_speed_does_not_stop_automatic_translation():
     lua, g = boot(language="de", translate_all=False, saved=FORK + ", autoIn = true", secrets=True)
     g.lua_table = lua.table

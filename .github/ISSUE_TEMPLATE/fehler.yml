@@ -1,0 +1,45 @@
+name: "Fehler melden / Report a bug"
+description: "Etwas funktioniert nicht wie erwartet. / Something does not work as expected."
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung! Deutsch oder Englisch, beides ist recht. Nur das erste Feld ist Pflicht.
+        Thank you for the report! German or English are both fine. Only the first field is required.
+  - type: textarea
+    id: what
+    attributes:
+      label: "Was ist passiert? / What happened?"
+      description: "Was hast du getan, was hast du erwartet, was kam stattdessen? / What did you do, what did you expect, what happened instead?"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Version"
+      description: "Steht in den Einstellungen im Spiel oben rechts und im Fenster des Windows-Programms. / Shown top right in the in-game settings and in the window of the Windows program."
+      placeholder: "1.0.0"
+  - type: dropdown
+    id: where
+    attributes:
+      label: "Wo tritt es auf? / Where does it happen?"
+      options:
+        - "Addon im Spiel / addon in the game"
+        - "Windows-Programm / Windows program"
+        - "Setup / installer"
+        - "Weiß ich nicht / not sure"
+  - type: dropdown
+    id: game
+    attributes:
+      label: "Spielversion / game version"
+      options:
+        - "WoW Forever"
+        - "Classic Era"
+        - "Retail"
+  - type: textarea
+    id: log
+    attributes:
+      label: "Protokoll oder Fehlermeldung / log or error message"
+      description: "Falls vorhanden: Ausgabe von /pct debug show, eine Lua-Fehlermeldung oder ein Bildschirmfoto. Bitte keine Zugangsdaten oder API-Schlüssel und keine fremden Chatzeilen mit Spielernamen. / If available: output of /pct debug show, a Lua error or a screenshot. Please no credentials or API keys and no chat lines with other players' names."
+      render: text
