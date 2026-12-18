@@ -69,6 +69,12 @@ OUT_ON_DEMAND = True
 OUT_IDLE = 300.0
 _out_used = 0.0                                      # time.monotonic() of the last own message
 _out_loading = False
+# "One at a time": while the second model is loaded it also translates the incoming chat, and the chat
+# model is stopped to free its memory. When the second model is unloaded, the chat model comes back.
+# Costs speed where the second model is the slower one; meant for computers short of memory.
+OUT_EXCLUSIVE = False
+_parked = False                                      # the chat model is stopped, the second one answers all
+_switching = False                                   # between the two: neither answers for a moment
 
 
 def select(key: str | None, gpu_gb=0, out_key: str | None = None) -> str:
@@ -466,11 +472,39 @@ def out_note() -> str:
     return note
 
 
-def out_fits(memory=None) -> bool:
+def out_fits(memory=None, freed: float = 0.0) -> bool:
     """Is there enough free memory for the second model? Loading one that does not fit makes Windows
-    swap, and then neither model nor the game answers in time."""
+    swap, and then neither model nor the game answers in time. freed: GB that become free first."""
     memory = memory_gb() if memory is None else memory
-    return memory is None or memory[0] >= MODELS[OUT_KEY]["ram_gb"] + OUT_MARGIN_GB
+    return memory is None or memory[0] + freed >= MODELS[OUT_KEY]["ram_gb"] + OUT_MARGIN_GB
+
+
+def _first_ram() -> float:
+    """Main memory the chat model gives back when it is stopped (its part on the graphics card is not)."""
+    return float(max(0, MODELS[MODEL_KEY]["ram_gb"] - GPU_GB))
+
+
+def _park_first() -> bool:
+    """Stops the chat model this program started; the second model answers everything from now on."""
+    global _parked
+    with _lock:
+        process = _processes.pop(PORT, None)
+        if process is None:
+            return False
+        _parked = True
+        _end(process)
+    return True
+
+
+def chat_moved(wait: float = 30.0) -> bool:
+    """Asked before every incoming text: does the second model translate it at the moment? While the
+    two models change places neither answers, so this waits for the change (wait seconds at most)."""
+    if not (OUT_EXCLUSIVE and OUT_KEY):
+        return False
+    deadline = time.monotonic() + wait
+    while _switching and time.monotonic() < deadline:
+        time.sleep(0.25)
+    return _parked
 
 
 def out_ready(root: str | None = None) -> bool:
@@ -485,24 +519,41 @@ def out_ready(root: str | None = None) -> bool:
     global _out_skipped_at, _out_note
     if _out_skipped_at and time.monotonic() - _out_skipped_at < OUT_RETRY:
         return False
+    # One at a time: if both do not fit, the chat model makes room before the second one loads.
+    swap = False
     if not out_fits():
-        _out_skipped_at = time.monotonic()
-        _out_note = "memory"
-        return False
+        swap = bool(OUT_EXCLUSIVE and not _parked and PORT in _processes and out_fits(freed=_first_ram()))
+        if not swap:
+            _out_skipped_at = time.monotonic()
+            _out_note = "memory"
+            return False
     _out_skipped_at = 0.0
+    global _switching
     with _lock:
         if _out_loading:
             return False
         _out_loading = True
+        if swap:
+            _switching = True                            # from here on incoming text waits for the change
 
     def work():
-        global _out_loading
+        global _out_loading, _switching, _parked
         try:
-            start(root=root, second=True)
+            if swap:
+                _park_first()
+            start(root=root, second=True, first=not (OUT_EXCLUSIVE and _parked))
+            if OUT_EXCLUSIVE and not _parked:
+                _park_first()                            # both fitted while loading: no moment without a model
         except Exception:  # noqa: BLE001 - own messages keep going to the first model
-            pass
+            if _parked:
+                try:
+                    start(root=root, second=False)       # the second one did not come up: chat model back
+                except Exception:  # noqa: BLE001
+                    pass
+                _parked = False
         finally:
             _out_loading = False
+            _switching = False
     threading.Thread(target=work, daemon=True, name="local-ai-out").start()
     return False
 
@@ -513,11 +564,22 @@ def unload_idle(now: float | None = None) -> bool:
         return False
     if (now if now is not None else time.monotonic()) - _out_used < OUT_IDLE:
         return False
+    global _parked, _switching
     with _lock:
         process = _processes.pop(OUT_PORT, None)
         if process is None:
             return False
+        if _parked:
+            _switching = True
         _end(process)
+    if _parked:
+        try:
+            start(second=False)                          # the chat model takes over again
+        except Exception:  # noqa: BLE001 - the program's next start of the local AI brings it back
+            pass
+        finally:
+            _parked = False
+            _switching = False
     return True
 
 
@@ -539,14 +601,19 @@ def _priority(process, priority_class: int) -> None:
         pass
 
 
-def start(wait: float = 120.0, root: str | None = None, second: bool | None = None) -> None:
+def start(wait: float = 120.0, root: str | None = None, second: bool | None = None,
+          first: bool = True) -> None:
     """Starts llama.cpp for the chosen model, and a second one for the model for own messages if another
     is chosen (unless they already answer on their ports), and waits until the models are loaded.
-    second: also start the second model; by default only when it is not loaded on demand."""
+    second: also start the second model; by default only when it is not loaded on demand.
+    first=False: only the second model (the chat model was stopped to make room for it)."""
+    global _parked
     if second is None:
         second = not OUT_ON_DEMAND
     with _lock:
-        wanted = (False, True) if OUT_KEY and second else (False,)
+        if first:
+            _parked = False                              # the chat model is (back) in charge of the chat
+        wanted = ((False,) if first else ()) + ((True,) if OUT_KEY and second else ())
         # Another model answers on a port, or a second server is left that is no longer wanted: all of
         # ours are stopped (strays of an earlier run can only be ended together) and started again.
         wrong = any(_healthy_port(_port(out)) and _model_on(_port(out)) not in ("", _alias(out)) for out in wanted)
@@ -590,6 +657,8 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
 
 
 def _stop_locked() -> None:
+    global _parked
+    _parked = False
     for port, process in list(_processes.items()):
         _end(process)
         _processes.pop(port, None)

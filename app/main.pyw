@@ -79,6 +79,7 @@ DEFAULT_CONFIG = {
     "local_gpu_gb": 0,                               # fork: GB of graphics memory the local AI may use (0: none)
     "local_model_out": "",                           # fork: second model for own messages ("" = the same one)
     "openai_out": None,                              # fork: its service settings, written by the settings window
+    "local_out_exclusive": False,                    # fork: while the second model is loaded it translates all, the chat model is unloaded
     "local_out_on_demand": True,                     # fork: load the second model only while own messages are written
     "local_pending": False,                          # fork: local AI chosen at the first start, still downloading
     "offline": False,                                # fork: translate locally only, nothing to the internet
@@ -101,7 +102,7 @@ DEFAULT_CONFIG = {
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb",
-                 "local_model_out", "openai_out", "local_out_on_demand")
+                 "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -1165,6 +1166,9 @@ class App:
         localai.OUT_ON_DEMAND = bool(self.config.get("local_out_on_demand", True))
         # On demand: the translator asks before every own message whether the second model is loaded
         self.translator.out_ready = localai.out_ready if localai.OUT_ON_DEMAND else None
+        # One at a time (only with loading on demand): the second model translates all while it is loaded
+        localai.OUT_EXCLUSIVE = bool(localai.OUT_ON_DEMAND and self.config.get("local_out_exclusive"))
+        self.translator.chat_moved = localai.chat_moved if localai.OUT_EXCLUSIVE else None
         if localai.OUT_ON_DEMAND and not getattr(self, "_idle_watch", None):
             def watch():
                 while True:

@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.15 – Immer nur ein lokales Modell im Speicher
+
+- Neuer Schalter in den Einstellungen des Windows-Programms (eingebaute lokale KI, zweites Modell für eigene Nachrichten): Solange das Modell für eigene Nachrichten geladen ist, übersetzt es auch den fremden Chat, und das Chat-Modell wird entladen. Wird es nach der Pause wieder entladen, übernimmt das Chat-Modell. Das spart Arbeitsspeicher; ist das zweite Modell das langsamere, kommen fremde Zeilen in der Zeit später.
+- Reicht der freie Speicher nicht für beide Modelle, macht das Chat-Modell mit diesem Schalter zuerst Platz, statt dass das zweite Modell ausgelassen wird. Während des Wechsels antwortet kurz keines der beiden; eingehender Text wartet so lange.
+- Der Schalter ist in der Voreinstellung aus. Durch Tests gedeckt, auf einem echten PC nicht ausprobiert.
+
 ## 1.0.14 – Chat-Knöpfe nur unter der Maus
 
 - Die Chat-Knöpfe können unsichtbar bleiben, bis die Maus darüber ist oder das Chatfeld offen ist: Rechtsklick auf das „x“ am Ende der Leiste oder `/pct fade`. Derselbe Weg schaltet zurück.

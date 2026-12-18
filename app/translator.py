@@ -294,6 +294,15 @@ class Translator:
             ready = getattr(self, "out_ready", None)
             if ready is None or ready():
                 return other
+        return self._chat_llm()
+
+    def _chat_llm(self) -> dict:
+        """Fork: the model for incoming text. With "one at a time" (localai.OUT_EXCLUSIVE) that is the
+        model for own messages for as long as it is loaded; chat_moved is set by main.pyw."""
+        moved = getattr(self, "chat_moved", None)
+        other = self.config.get("openai_out")
+        if moved is not None and other and llm_ready(other) and moved():
+            return other
         return self.config.get("openai") or {}
 
     def _own(self, text: str, target: str, **options) -> str:
@@ -309,7 +318,7 @@ class Translator:
                                          exact=True, **options)
             except TranslationError as exc:
                 self.out_failed = str(exc)
-            settings = self.config.get("openai") or {}
+            settings = self._chat_llm()
         elif self.config.get("openai_out"):
             # not loaded yet (it loads in the background): once it is, it reads its instruction ahead
             threading.Thread(target=self.warm, args=(target,), daemon=True, name="warm").start()
@@ -390,7 +399,7 @@ class Translator:
         if key not in self._cache:
             guess, source = "", ""
             if self.offline():
-                settings = dict(self.config.get("openai") or {})
+                settings = dict(self._chat_llm())
                 settings["extra"] = {**(settings.get("extra") or {}), "max_tokens": 4}
                 source = parse_language(openai_compatible(text, target, settings, prompt=DETECT_PROMPT))
                 result = text if source and same_language(source, target) else self.translate(text, target)
@@ -462,7 +471,7 @@ class Translator:
             result = ""
             if self.uses_llm():
                 try:
-                    result = openai_compatible(text, target, self.config.get("openai") or {},
+                    result = openai_compatible(text, target, self._chat_llm(),
                                                prompt=quest_prompt(target), timeout=QUEST_TIMEOUT)
                 except TranslationError as exc:
                     self.last_fallback = str(exc)
@@ -483,7 +492,7 @@ class Translator:
             result = ""
             if self.uses_llm():
                 try:
-                    result = openai_compatible(text, mine, self.config.get("openai") or {},
+                    result = openai_compatible(text, mine, self._chat_llm(),
                                                prompt=everyday_prompt(mine, other))
                 except TranslationError as exc:
                     self.last_fallback = str(exc)

@@ -306,6 +306,7 @@ DE.update({
     'Graphics card:': 'Grafikkarte:',
     'Own messages:': 'Eigene Nachrichten:',
     'Load the model for own messages only while you write (frees its memory after 5 minutes)': 'Modell für eigene Nachrichten nur laden, während du schreibst (gibt den Speicher nach 5 Minuten frei)',
+    'While the model for own messages is loaded, it translates everything and the chat model is unloaded (saves memory)': 'Solange das Modell für eigene Nachrichten geladen ist, übersetzt es alles, und das Chat-Modell wird entladen (spart Arbeitsspeicher)',
     'Same model as for incoming messages': 'Gleiches Modell wie für eingehende Nachrichten',
     'A second model for what you write. Both are kept in memory then.': 'Ein zweites Modell für das, was du schreibst. Beide liegen dann im Arbeitsspeicher.',
     'Memory in use: about {} GB.': 'Arbeitsspeicher: etwa {} GB.',

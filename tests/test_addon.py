@@ -4224,6 +4224,87 @@ def test_fork_chat_buttons_can_show_only_under_the_mouse():
     assert db.chatBarFade is True
 
 
+def test_fork_one_local_model_at_a_time():
+    """Switch "one at a time": while the model for own messages is loaded it also translates incoming
+    text and the chat model is stopped; when it is unloaded the chat model comes back."""
+    import time as _time
+    main = _bridge_main()
+    la, tr = main.localai, main.translator
+    config = {"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "fast"},
+              "openai_out": {"base_url": "http://127.0.0.1:8574/v1", "model": "careful"}}
+    t = tr.Translator(config)
+    assert t._chat_llm()["model"] == "fast", "without the switch nothing changes"
+    t.chat_moved = lambda: True
+    assert t._chat_llm()["model"] == "careful" and t._llm(False)["model"] == "careful"
+    t.chat_moved = lambda: False
+    assert t._chat_llm()["model"] == "fast"
+
+    real = la.memory_gb, la.start, la._healthy_port, la._end, la._model_on
+    ended, started, up = [], [], set()
+
+    def fake_start(**kw):
+        started.append(kw)
+        if kw.get("second"):
+            la._processes[la.OUT_PORT] = "second"
+            up.add(la.OUT_PORT)
+        if kw.get("first", True):
+            la._processes[la.PORT] = "first"
+    la.start, la._end = fake_start, ended.append
+    la._healthy_port = lambda port, *a, **k: port in up
+    la._model_on = lambda port, *a, **k: la._alias(True) if port in up else ""
+
+    def settle():
+        for _ in range(100):
+            if not la._out_loading:
+                return
+            _time.sleep(0.02)
+    try:
+        la.select("g4-e4b", 0, "g4-12b")
+        need = la.MODELS["g4-12b"]["ram_gb"] + la.OUT_MARGIN_GB
+        la.OUT_ON_DEMAND, la.OUT_EXCLUSIVE, la._out_skipped_at, la._parked = True, True, 0.0, False
+        assert la.chat_moved(0) is False
+
+        # both fit: the second one loads beside the chat model, then the chat model is stopped
+        la._processes[la.PORT] = "first"
+        la.memory_gb = lambda: (need + 1.0, 32.0)
+        assert la.out_ready() is False
+        settle()
+        assert started == [{"root": None, "second": True, "first": True}], started
+        assert ended == ["first"] and la.PORT not in la._processes and la.chat_moved(0) is True
+        assert la.out_ready() is True, "loaded now"
+
+        # unloaded after the pause: the chat model is started again and takes the chat back
+        del started[:], ended[:]
+        up.clear()
+        assert la.unload_idle(_time.monotonic() + la.OUT_IDLE + 1) is True
+        assert ended == ["second"] and started == [{"second": False}], (ended, started)
+        assert la.chat_moved(0) is False and la._processes.get(la.PORT) == "first"
+
+        # both do not fit, but the chat model's memory is enough: it is stopped first
+        del started[:], ended[:]
+        la.memory_gb = lambda: (need - 1.0, 32.0)
+        assert la._first_ram() >= 1.0
+        assert la.out_ready() is False and la.out_note() == ""
+        settle()
+        assert ended == ["first"] and started == [{"root": None, "second": True, "first": False}], (ended, started)
+        assert la.chat_moved(0) is True
+
+        # switch off: too little memory means the second model is left out, as before
+        la._stop_locked()
+        up.clear()
+        del started[:], ended[:]
+        la._processes[la.PORT] = "first"
+        la.OUT_EXCLUSIVE = False
+        assert la.out_ready() is False and la.out_note() == "memory" and la.chat_moved(0) is False
+        settle()
+        assert not started and not ended
+    finally:
+        la.memory_gb, la.start, la._healthy_port, la._end, la._model_on = real
+        la._processes.clear()
+        la.OUT_EXCLUSIVE, la._parked, la._switching, la._out_skipped_at = False, False, False, 0.0
+        la.select("large", 0, None)
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
