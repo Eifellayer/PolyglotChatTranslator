@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.2 – Zweites Modell kostet keine Nachricht mehr
+
+- Ein zweites Modell für eigene Nachrichten wird nur noch geladen, wenn genug Arbeitsspeicher frei ist. Vorher konnte ein zu großes Modell den Rechner zum Auslagern bringen, und eigene Nachrichten liefen dann in einen Zeitüberlauf („timed out“).
+- Antwortet das zweite Modell nicht innerhalb von 20 Sekunden, übernimmt das Chat-Modell die Nachricht. Das Programm sagt dann im Fenster, dass ein kleineres Modell gewählt werden sollte.
+- Die Einstellungen warnen, wenn die gewählten Modelle neben dem Spiel zu viel Arbeitsspeicher brauchen.
+- Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.0.1 – Einfacher Einstieg
 
 - Erster Start des Windows-Programms: ein Fenster „Erste Schritte“ mit drei Schritten und einer einzigen Frage, wie übersetzt werden soll. „Sofort loslegen“ nutzt den Google Übersetzer ohne Einrichtung, „Ohne Internet“ lädt die eingebaute KI. Später erreichbar über Rechtsklick auf das Programm, „Erste Schritte“.

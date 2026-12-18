@@ -202,7 +202,11 @@ def open_settings(app) -> None:
             return
         if localai.installed_all():
             local_button.configure(text=tr("Remove local AI"), state="normal")
-            local_state.set(tr("Local AI is set up.") + " " + tr("Memory in use: about {} GB.").format(localai.ram_gb()))
+            memory = localai.memory_gb()
+            tight = memory is not None and localai.ram_gb() > memory[1] - 10
+            local_state.set(tr("Local AI is set up.") + " " + tr("Memory in use: about {} GB.").format(localai.ram_gb())
+                            + (" " + tr("That is too much next to the game on this computer. Choose smaller models.")
+                               if tight else ""))
         else:
             local_button.configure(text=tr("Set up local AI (downloads about {} MB once)").format(localai.missing_mb()), state="normal")
             local_state.set(tr("Not set up yet. Downloads llama.cpp and the language model once; after that everything runs on this computer."))

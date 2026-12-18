@@ -1482,6 +1482,15 @@ class App:
                 error = repr(exc)
             trace.info("çeviri (%s, %s): %s, %.2f sn", mode, target,
                        "tamam" if result else "hata: " + str(error)[:150], time.monotonic() - started)
+            if getattr(self.translator, "out_failed", "") or localai.out_note():   # fork: second model left out
+                short = not getattr(self.translator, "out_failed", "")
+                self.translator.out_failed = ""
+                trace.info("local AI: second model %s, first model answered",
+                           "not loaded (too little free memory)" if short else "too slow or failed")
+                note = (tr("Too little free memory for the model for your own messages. The chat model answers instead. Choose a smaller one in the settings.")
+                        if short else
+                        tr("The model for your own messages took too long. The chat model answered instead. Choose a smaller one in the settings."))
+                self.events.put(("done", lambda: self._write([(note, "error")])))
             if self.translator.last_fallback:             # yapay zekâ servisi çalışmadı, Google kullanıldı
                 reason = self.translator.last_fallback[:150]
                 self.translator.last_fallback = ""

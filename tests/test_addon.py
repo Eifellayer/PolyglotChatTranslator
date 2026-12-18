@@ -3829,6 +3829,55 @@ def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing()
     f.ProgramCheck()
     assert count("releases/latest") == 0, "nothing is said once the program has answered"
 
+
+def test_fork_second_model_never_costs_a_message():
+    """A second model that is too slow hands over to the first, and one that does not fit into the free
+    memory is not loaded at all (loading it made Windows swap and every answer time out)."""
+    main = _bridge_main()
+    la, tr = main.localai, main.translator
+    asked = []
+
+    def fake(text, target, settings, *a, **kw):
+        asked.append((settings["model"], kw.get("timeout"), kw.get("exact")))
+        if settings["model"] == "careful":
+            raise tr.TranslationError("timed out")
+        return "x " + text
+    original = tr.openai_compatible
+    tr.openai_compatible = fake
+    try:
+        config = {"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "fast"},
+                  "openai_out": {"base_url": "http://127.0.0.1:8574/v1", "model": "careful"}}
+        t = tr.Translator(config)
+        assert t.translate("hallo zusammen", "en", outgoing=True) == "x hallo zusammen"
+        assert [a[0] for a in asked] == ["careful", "fast"], asked
+        assert asked[0][1:] == (tr.OUT_TIMEOUT, True), "the second model gets a short, exact time limit"
+        assert t.out_failed == "timed out" and not t.last_fallback
+        del asked[:]
+        t.correct("hat jemant lust", "de")
+        assert [a[0] for a in asked] == ["careful", "fast"], asked
+    finally:
+        tr.openai_compatible = original
+
+    la.select("g4-e4b", 0, "g4-26b")
+    need = la.MODELS["g4-26b"]["ram_gb"]
+    assert la.out_fits((need + la.OUT_MARGIN_GB + 1.0, 64.0)) and not la.out_fits((need - 1.0, 32.0))
+    assert la.out_fits(None) or la.memory_gb() is not None, "unknown memory does not block"
+    started = []
+    real = la.memory_gb, la.start, la._healthy_port
+    la.memory_gb, la._healthy_port = (lambda: (5.0, 32.0)), (lambda *a, **k: False)
+    la.start = lambda **kw: started.append(kw)
+    try:
+        la._out_skipped_at = 0.0
+        assert la.out_ready() is False and la.out_note() == "memory" and la.out_note() == ""
+        assert la.out_ready() is False and la.out_note() == "", "not looked at again right away"
+        import time as _time
+        _time.sleep(0.2)
+        assert not started, "a model that does not fit is not loaded"
+    finally:
+        la.memory_gb, la.start, la._healthy_port = real
+        la._out_skipped_at = 0.0
+        la.select("large", 0, None)
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

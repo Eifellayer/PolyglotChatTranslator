@@ -432,6 +432,44 @@ def healthy(timeout: float = 1.0, out: bool = False) -> bool:
     return _healthy_port(_port(out), timeout)
 
 
+def memory_gb() -> tuple[float, float] | None:
+    """(free, total) physical memory in GB on Windows, None where it cannot be read."""
+    try:
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong) for name in ("total", "free", "page_total", "page_free",
+                                                        "virtual_total", "virtual_free", "extended")]
+        status = Status()
+        status.length = ctypes.sizeof(Status)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return None
+        return float(status.free) / 2 ** 30, float(status.total) / 2 ** 30
+    except Exception:  # noqa: BLE001 - not Windows, or the call is not there
+        return None
+
+
+OUT_MARGIN_GB = 2            # left free after the second model is loaded
+OUT_RETRY = 120.0            # seconds until the memory is looked at again
+_out_skipped_at = 0.0
+_out_note = ""
+
+
+def out_note() -> str:
+    """Why the second model was not loaded (once), for the program's log and window."""
+    global _out_note
+    note, _out_note = _out_note, ""
+    return note
+
+
+def out_fits(memory=None) -> bool:
+    """Is there enough free memory for the second model? Loading one that does not fit makes Windows
+    swap, and then neither model nor the game answers in time."""
+    memory = memory_gb() if memory is None else memory
+    return memory is None or memory[0] >= MODELS[OUT_KEY]["ram_gb"] + OUT_MARGIN_GB
+
+
 def out_ready(root: str | None = None) -> bool:
     """Called for every own message: is the second model loaded? Notes the use (it stays loaded for
     OUT_IDLE seconds after the last one) and, if it is not loaded, loads it in the background."""
@@ -441,6 +479,14 @@ def out_ready(root: str | None = None) -> bool:
     _out_used = time.monotonic()
     if _healthy_port(OUT_PORT, 0.3) and _model_on(OUT_PORT, 0.5) == _alias(True):
         return True
+    global _out_skipped_at, _out_note
+    if _out_skipped_at and time.monotonic() - _out_skipped_at < OUT_RETRY:
+        return False
+    if not out_fits():
+        _out_skipped_at = time.monotonic()
+        _out_note = "memory"
+        return False
+    _out_skipped_at = 0.0
     with _lock:
         if _out_loading:
             return False
