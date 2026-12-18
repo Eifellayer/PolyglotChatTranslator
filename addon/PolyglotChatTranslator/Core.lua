@@ -468,6 +468,7 @@ function F.ProgramMissing()
     noticeAt = GetTime()
     PrintChat(T("|cffdd6666The Windows program is not running.|r Start \"Polyglot Chat Translator\" on your PC, then type /reload. Not installed yet? Free download: ")
         .. DOWNLOAD_URL .. "/releases/latest")
+    PrintChat(T("When you run the setup, Windows may say \"Windows protected your PC\": click \"More info\", then \"Run anyway\"."))
     PrintChat(T("Until then only simple words are translated, from the built-in dictionary."))
 end
 TF.ProgramCheck = F.ProgramCheck

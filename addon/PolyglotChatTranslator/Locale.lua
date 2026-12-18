@@ -807,6 +807,7 @@ DE["Until then only simple words are translated, from the built-in dictionary."]
 DE["A message that goes out untranslated (your own language) is first corrected by the desktop program: spelling, grammar and punctuation, the wording stays. Needs an AI service there, such as the built-in local AI. Start a message with \"!\" to send it as typed."] = "Eine Nachricht, die unübersetzt rausgeht (deine eigene Sprache), korrigiert vorher das Desktop-Programm: Rechtschreibung, Grammatik und Satzzeichen, die Wortwahl bleibt. Braucht dort einen KI-Dienst, etwa die eingebaute lokale KI. Mit \"!\" am Anfang geht eine Nachricht wie getippt raus."
 DE["spelling"] = "Rechtschreibung"
 DE["Debug log"] = "Debug-Protokoll"
+DE["When you run the setup, Windows may say \"Windows protected your PC\": click \"More info\", then \"Run anyway\"."] = "Beim Start des Setups meldet Windows oft „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ klicken, dann auf „Trotzdem ausführen“."
 DE["RP mode"] = "RP-Modus"
 DE["Japanese in the chat: the chat font was switched to one that can show it. Off again: /pct font"] = "Japanisch im Chat: Die Chatschrift wurde auf eine umgestellt, die es anzeigen kann. Wieder aus: /pct font"
 DE["This game client already shows Japanese; the chat font stays as it is."] = "Diese Spielversion zeigt Japanisch schon an; die Chatschrift bleibt, wie sie ist."

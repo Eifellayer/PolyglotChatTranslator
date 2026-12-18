@@ -840,7 +840,7 @@ class App:
                 release = updates.latest_release()
                 path = updates.download(updates.pick(release, "setup"), os.path.join(DATA_DIR, "update"),
                                         self._percent("Downloading the new version… {} %"))
-                self._say(tr("Starting the setup. Windows asks once for permission; the program restarts by itself."))
+                self._say(tr("Starting the setup. Windows asks once for permission (if it says \"Windows protected your PC\": More info, then Run anyway); the program restarts by itself."))
                 updates.run_setup(path)
             except Exception as exc:
                 logging.exception("update failed")

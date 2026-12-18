@@ -337,7 +337,7 @@ DE.update({
     'Checking for a new version…': 'Suche nach neuer Version…',
     'Downloading the new version…': 'Neue Version wird heruntergeladen…',
     'Downloading the new version… {} %': 'Neue Version wird heruntergeladen… {} %',
-    'Starting the setup. Windows asks once for permission; the program restarts by itself.': 'Das Setup startet. Windows fragt einmal nach Erlaubnis, danach startet das Programm von selbst neu.',
+    'Starting the setup. Windows asks once for permission (if it says "Windows protected your PC": More info, then Run anyway); the program restarts by itself.': 'Das Setup startet. Windows fragt einmal nach Erlaubnis (meldet es „Der Computer wurde durch Windows geschützt“: Weitere Informationen, dann Trotzdem ausführen), danach startet das Programm von selbst neu.',
     'The update did not work: {}': 'Das Update hat nicht geklappt: {}',
     'The game addon is not installed yet.': 'Das Addon ist im Spiel noch nicht installiert.',
     'The game addon is older ({}) than the newest version ({}).': 'Das Addon im Spiel ist älter ({}) als die neueste Version ({}).',

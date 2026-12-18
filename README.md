@@ -12,7 +12,7 @@ Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Pr
 
 1. **Laden:** Unter [Releases](../../releases/latest) das Setup `PolyglotChatTranslator-setup-<Version>.exe` und die Addon-Datei `PolyglotChatTranslator-addon-<Version>.zip` holen.
 2. **Addon einspielen:** Den Ordner `PolyglotChatTranslator` aus der Zip-Datei nach `World of Warcraft/_forever_/Interface/AddOns/` entpacken.
-3. **Programm installieren:** Das Setup ausführen und das Programm starten. Es läuft neben dem Spiel und sitzt als Symbol neben der Uhr.
+3. **Programm installieren:** Das Setup ausführen und das Programm starten. Es läuft neben dem Spiel und sitzt als Symbol neben der Uhr. Windows zeigt beim ersten Start des Setups meist „Der Computer wurde durch Windows geschützt“, weil das Setup nicht signiert ist. Dann auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
 4. **Prüfen:** Im Spiel `/pct test` eingeben. Kommt „Die Verbindung funktioniert“, ist alles fertig.
 5. **Spielen:** Fremdsprachige Zeilen in Gruppe, Schlachtzug, Gilde, „Sagen“ und Flüstern werden ab jetzt von selbst übersetzt.
 
@@ -62,7 +62,7 @@ Das Addon hält sich an die Addon-Richtlinie von Blizzard. Das Windows-Programm 
 
 1. Unter [Releases](../../releases/latest) `PolyglotChatTranslator-addon-<Version>.zip` und `PolyglotChatTranslator-setup-<Version>.exe` laden.
 2. Den Ordner `PolyglotChatTranslator` aus der Zip-Datei nach `World of Warcraft/_forever_/Interface/AddOns/` entpacken (Classic Era: `_classic_era_`, Retail: `_retail_`). Ein Ordner `TranslateForever` vom Original oder vom Vorgänger dieses Addons wird nicht mehr gebraucht und sollte gelöscht werden.
-3. Das Setup ausführen. Ein installiertes TranslateForever-Programm wird dabei entfernt; seine Einstellungen und eine bereits geladene lokale KI werden übernommen.
+3. Das Setup ausführen (zur Windows-Warnung siehe oben unter „Programm installieren“). Ein installiertes TranslateForever-Programm wird dabei entfernt; seine Einstellungen und eine bereits geladene lokale KI werden übernommen.
 4. Im Spiel `/pct test` eingeben.
 
 ## Fehler melden, Verbesserungen vorschlagen
