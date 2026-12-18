@@ -160,6 +160,18 @@ def open_settings(app) -> None:
     gpu_box.pack(side="left")
     ttk.Label(gpu_frame, text=tr("Faster with a graphics card; what does not fit stays on the processor."),
               wraplength=260, style="TF.Hint.TLabel").pack(side="left", padx=8)
+    # Fork: how much of the processor the local AI may use (everyone's computer is different)
+    cpu_labels = {"low": tr("Low ({} threads): the game stays smooth, translations take longer"),
+                  "medium": tr("Medium ({} threads)"),
+                  "high": tr("High ({} threads): faster translations, the game may stutter")}
+    cpu_labels = {level: text.format(localai.threads(level)) for level, text in cpu_labels.items()}
+    cpu_of = {label: level for level, label in cpu_labels.items()}
+    saved_cpu = config.get("local_cpu") if config.get("local_cpu") in cpu_labels else "medium"
+    local_cpu = tk.StringVar(value=cpu_labels[saved_cpu])
+    cpu_frame = ttk.Frame(body, style="TF.TFrame")
+    ttk.Label(cpu_frame, text=tr("Processor:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
+    ttk.Combobox(cpu_frame, textvariable=local_cpu, values=list(cpu_labels.values()), state="readonly",
+                 width=60, style="TF.TCombobox").pack(side="left")
     # Fork: a second model for the player's own messages (translation, spelling, roleplay)
     same_label = tr("Same model as for incoming messages")
     out_of = {same_label: "", **size_of}
@@ -182,6 +194,7 @@ def open_settings(app) -> None:
                             width=46, style="TF.TCombobox")
 
     def select_local() -> None:
+        localai.CPU_LEVEL = cpu_of[local_cpu.get()]
         localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()], out_of[local_out.get()])
 
     def size_changed(_event=None) -> None:
@@ -256,13 +269,15 @@ def open_settings(app) -> None:
             model_entry.grid_remove()
             size_box.grid(row=10, column=1, sticky="w", pady=3)
             gpu_frame.grid(row=16, column=0, columnspan=2, sticky="w", pady=(6, 0))
-            out_frame.grid(row=17, column=0, columnspan=2, sticky="w", pady=(6, 0))
-            demand_box.grid(row=18, column=0, columnspan=2, sticky="w", pady=(4, 0))
-            exclusive_box.grid(row=19, column=0, columnspan=2, sticky="w", pady=(2, 0))
+            cpu_frame.grid(row=17, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            out_frame.grid(row=18, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            demand_box.grid(row=19, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            exclusive_box.grid(row=20, column=0, columnspan=2, sticky="w", pady=(2, 0))
             local_refresh()
         else:
             local_frame.grid_remove()
             gpu_frame.grid_remove()
+            cpu_frame.grid_remove()
             out_frame.grid_remove()
             demand_box.grid_remove()
             exclusive_box.grid_remove()
@@ -297,7 +312,7 @@ def open_settings(app) -> None:
                 "api_key": api_key.get().strip(), "extra": extra}
 
     # ---- deneme ----
-    ttk.Separator(body, style="TF.TSeparator").grid(row=20, column=0, columnspan=2, sticky="we", pady=10)
+    ttk.Separator(body, style="TF.TSeparator").grid(row=21, column=0, columnspan=2, sticky="we", pady=10)
     test_frame = ttk.Frame(body, style="TF.TFrame")
     ttk.Entry(test_frame, textvariable=sample, width=40, style="TF.TEntry").pack(side="left")
     test_button = ttk.Button(test_frame, text=tr("Dene"), style="TF.TButton")
@@ -348,6 +363,7 @@ def open_settings(app) -> None:
         config["offline"] = bool(offline.get()) and preset["id"] != "google"
         config["local_model"] = size_of[local_size.get()]
         config["local_gpu_gb"] = gpu_of[local_gpu.get()]
+        config["local_cpu"] = cpu_of[local_cpu.get()]
         if preset["id"] == "google":
             config["provider"] = "google"
         else:

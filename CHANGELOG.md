@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.18 – Prozessorlast wählbar, Grafikspeicher für das Antwortmodell
+
+- Neue Auswahl „Prozessor“ in den Einstellungen der eingebauten lokalen KI: Niedrig, Mittel oder Hoch. Mittel ist das bisherige Verhalten (die Hälfte der Prozessor-Threads, höchstens 8); Niedrig nimmt ein Viertel, Hoch drei Viertel (höchstens 16). Die Auswahl zeigt die Zahl der Threads für den eigenen PC.
+- Mit dem Schalter „immer nur ein Modell“ nutzt das Modell für eigene Nachrichten jetzt den eingestellten Grafikspeicher, den das Chat-Modell beim Entladen freigibt. Dafür wird das Chat-Modell immer zuerst entladen; während des Wechsels wartet eingehender Text.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt, auf einem echten PC nicht ausprobiert.
+
 ## 1.0.17 – „Immer nur ein Modell“ greift auch, wenn schon beide geladen sind
 
 - Der Schalter aus 1.0.15 entlud das Chat-Modell nur in dem Moment, in dem das Modell für eigene Nachrichten geladen wurde. War es beim Einschalten schon geladen, liefen weiter beide und bremsten sich aus. Jetzt macht das Chat-Modell bei der nächsten eigenen Nachricht Platz.

@@ -76,6 +76,7 @@ DEFAULT_CONFIG = {
     "game_language": "en",
     "ui_language": "",                               # "de" / "en" / "tr"; boşsa Windows'un diline göre
     "local_model": "large",                          # fork: model of the built-in local AI (a key of localai.MODELS)
+    "local_cpu": "medium",                           # fork: low / medium / high: processor threads for the local AI
     "local_gpu_gb": 0,                               # fork: GB of graphics memory the local AI may use (0: none)
     "local_model_out": "",                           # fork: second model for own messages ("" = the same one)
     "openai_out": None,                              # fork: its service settings, written by the settings window
@@ -101,7 +102,7 @@ DEFAULT_CONFIG = {
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
-                 "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb",
+                 "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
                  "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
@@ -1146,12 +1147,21 @@ class App:
         self._start_local_ai()
         self._start_hotkey()
 
+    def _local_choice(self):
+        """Fork: hands the saved choices for the built-in local AI to localai (models, graphics memory,
+        processor load). "One at a time" is set first: the second model's name carries its graphics memory."""
+        level = self.config.get("local_cpu")
+        localai.CPU_LEVEL = level if level in localai.CPU_LEVELS else "medium"
+        localai.OUT_EXCLUSIVE = bool(self.config.get("local_out_on_demand", True)
+                                     and self.config.get("local_out_exclusive"))
+        localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),
+                       self.config.get("local_model_out"))
+
     def _start_local_ai(self):
         """Fork: when the built-in local AI is chosen, start llama.cpp in the background (or stop it)."""
         if self.config.get("local_pending") and self.config.get("service") != "builtin":
             # Fork: the local AI was chosen at the first start; until it is downloaded the old service translates
-            localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),
-                           self.config.get("local_model_out"))
+            self._local_choice()
             if not localai.installed_all():
                 if not localai.setup_running():
                     self.local_setup()
@@ -1160,8 +1170,7 @@ class App:
         if self.config.get("service") != "builtin" or self.config.get("provider") != "openai":
             localai.stop()
             return
-        localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),
-                       self.config.get("local_model_out"))
+        self._local_choice()
         self.config["local_pending"] = False
         localai.OUT_ON_DEMAND = bool(self.config.get("local_out_on_demand", True))
         # On demand: the translator asks before every own message whether the second model is loaded

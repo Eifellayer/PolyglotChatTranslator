@@ -77,6 +77,27 @@ _parked = False                                      # the chat model is stopped
 _switching = False                                   # between the two: neither answers for a moment
 
 
+CPU_LEVELS = ("low", "medium", "high")
+CPU_LEVEL = "medium"                                 # how much of the processor the models may use
+
+
+def threads(level: str | None = None) -> int:
+    """Processor threads for a model. medium (the default): half of the cores, at most 8, so the game
+    keeps enough CPU time. low: a quarter. high: three quarters, at most 16."""
+    cores = os.cpu_count() or 4
+    level = level or CPU_LEVEL
+    if level == "low":
+        return max(2, min(4, cores // 4))
+    if level == "high":
+        return max(2, min(16, cores * 3 // 4))
+    return max(2, min(8, cores // 2))
+
+
+def _cpu_mark() -> str:
+    """Part of the served name, so that a server started with another setting is restarted."""
+    return "" if CPU_LEVEL == "medium" else "-cpu" + CPU_LEVEL
+
+
 def select(key: str | None, gpu_gb=0, out_key: str | None = None) -> str:
     """Chooses the model by key and how many GB of graphics memory it may use (0: processor only).
     An unknown key chooses the default. out_key: the model for the player's own messages, if another."""
@@ -90,7 +111,7 @@ def select(key: str | None, gpu_gb=0, out_key: str | None = None) -> str:
         GPU_GB = 0
     MODEL_FILE = model["file"]
     # The served name tells a running server's model and graphics setting apart (start() restarts on a change).
-    MODEL_NAME = model["name"] + (f"-gpu{GPU_GB}" if GPU_GB else "")
+    MODEL_NAME = model["name"] + (f"-gpu{GPU_GB}" if GPU_GB else "") + _cpu_mark()
     MODEL_URL = f"https://huggingface.co/{model['repo']}/resolve/main/{MODEL_FILE}"
     MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB = model["min_bytes"], model["download_mb"], model["ram_gb"]
     return MODEL_KEY
@@ -120,8 +141,17 @@ def _port(out: bool = False) -> int:
     return OUT_PORT if _second(out) else PORT
 
 
+def _out_on_gpu() -> bool:
+    """One at a time with graphics memory chosen: the chat model is unloaded before the second one
+    loads, so the second one can use the graphics memory the chat model gives back."""
+    return bool(OUT_EXCLUSIVE and GPU_GB and OUT_KEY)
+
+
 def _alias(out: bool = False) -> str:
-    return MODELS[OUT_KEY]["name"] + "-out" if _second(out) else MODEL_NAME
+    if _second(out):
+        # the name tells a server started without graphics memory apart (start() restarts on a change)
+        return MODELS[OUT_KEY]["name"] + "-out" + (f"-gpu{GPU_GB}" if _out_on_gpu() else "") + _cpu_mark()
+    return MODEL_NAME
 
 
 def _min_bytes(out: bool = False) -> int:
@@ -201,11 +231,6 @@ def settings(out: bool = False) -> dict:
     """Settings for the OpenAI compatible part of the translator (out: the model for own messages)."""
     return {"base_url": f"http://{HOST}:{_port(out)}/v1", "model": _alias(out), "api_key": "",
             "extra": {"temperature": 0}}
-
-
-def threads() -> int:
-    """At most half of the cores, so the game keeps enough CPU time."""
-    return max(2, min(8, (os.cpu_count() or 4) // 2))
 
 
 def _download(url: str, target: str, progress=None, opener=urllib.request.urlopen) -> None:
@@ -301,10 +326,11 @@ def model_layers(path: str) -> int:
 def gpu_layers(root: str | None = None, out: bool = False) -> str:
     """The -ngl value: how many layers go to the graphics card for the chosen amount of graphics memory.
     About 15 % of it, at least 0.4 GB, is left for the context and working buffers. A second model for
-    own messages stays on the processor: the graphics memory belongs to the one that reads the chat."""
-    if not GPU_GB or _second(out):
+    own messages stays on the processor: the graphics memory belongs to the one that reads the chat.
+    Only with "one at a time" it gets that memory, because the chat model is unloaded then."""
+    if not GPU_GB or (_second(out) and not _out_on_gpu()):
         return "0"
-    path = model_path(root)
+    path = model_path(root, out)
     try:
         size = os.path.getsize(path)
     except OSError:
@@ -524,8 +550,9 @@ def out_ready(root: str | None = None) -> bool:
     if _out_skipped_at and time.monotonic() - _out_skipped_at < OUT_RETRY:
         return False
     # One at a time: if both do not fit, the chat model makes room before the second one loads.
+    # With graphics memory for the second model the chat model always goes first: both cannot have it.
     swap = False
-    if not out_fits():
+    if not out_fits() or (_out_on_gpu() and not _parked and PORT in _processes):
         swap = bool(OUT_EXCLUSIVE and not _parked and PORT in _processes and out_fits(freed=_first_ram()))
         if not swap:
             _out_skipped_at = time.monotonic()

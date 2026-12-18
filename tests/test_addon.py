@@ -3801,7 +3801,7 @@ def test_fork_first_start_choices_and_local_ai_switch():
     app = SimpleNamespace(config=json.loads(json.dumps(main.DEFAULT_CONFIG)), _write=written.extend,
                           translator=SimpleNamespace(clear_cache=lambda: None, out_ready=None),
                           events=SimpleNamespace(put=lambda item: item[1]()), _idle_watch=True)
-    for name in ("choose_local", "choose_online", "_start_local_ai", "_use_local", "local_setup", "_local_setup_done"):
+    for name in ("choose_local", "choose_online", "_start_local_ai", "_local_choice", "_use_local", "local_setup", "_local_setup_done"):
         setattr(app, name, getattr(main.App, name).__get__(app))
     real = (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb)
     state = {"installed": False}
@@ -4315,6 +4315,23 @@ def test_fork_one_local_model_at_a_time():
         assert ended == ["first"] and started == [{"root": None, "second": True, "first": False}], (ended, started)
         assert la.chat_moved(0) is True
 
+        # graphics memory chosen: the second model gets it, so the chat model always goes first
+        la._stop_locked()
+        up.clear()
+        del started[:], ended[:]
+        la.select("g4-e4b", 3, "g4-12b")
+        assert la._out_on_gpu() and la._alias(True).endswith("-out-gpu3")
+        la._processes[la.PORT] = "first"
+        la.memory_gb = lambda: (need + 10.0, 64.0)
+        assert la.out_ready() is False
+        settle()
+        assert ended == ["first"] and started == [{"root": None, "second": True, "first": False}], (ended, started)
+        la.OUT_EXCLUSIVE = False
+        assert not la._out_on_gpu() and la.gpu_layers("/nowhere", True) == "0" and la._alias(True).endswith("-out")
+        la.OUT_EXCLUSIVE = True
+        la.select("g4-e4b", 0, "g4-12b")
+        la.memory_gb = lambda: (need - 1.0, 32.0)
+
         # switch off: too little memory means the second model is left out, as before
         la._stop_locked()
         up.clear()
@@ -4342,6 +4359,32 @@ def test_fork_one_shared_word_does_not_make_a_line_german():
     g.Filter("CHAT_MSG_PARTY", "im totally fertig", "Other", 7, "Player-1-OTHER")
     frame = bridge.decode(screen(g))
     assert frame.kind == bridge.KIND_PREFETCH and frame.text.startswith("7|"), frame
+
+
+def test_fork_processor_load_of_the_local_ai_can_be_chosen():
+    main = _bridge_main()
+    la = main.localai
+    real = la.os.cpu_count
+    try:
+        la.os.cpu_count = lambda: 16
+        assert (la.threads("low"), la.threads("medium"), la.threads("high")) == (4, 8, 12)
+        la.os.cpu_count = lambda: 32
+        assert (la.threads("low"), la.threads("medium"), la.threads("high")) == (4, 8, 16)
+        la.os.cpu_count = lambda: 4
+        assert (la.threads("low"), la.threads("medium"), la.threads("high")) == (2, 2, 3)
+        la.os.cpu_count = lambda: 16
+        assert la.CPU_LEVEL == "medium" and la.threads() == 8, "the default is what it was before"
+        la.select("g4-e4b", 0, "g4-12b")
+        plain, plain_out = la.MODEL_NAME, la._alias(True)
+        la.CPU_LEVEL = "high"
+        la.select("g4-e4b", 0, "g4-12b")
+        assert la.threads() == 12 and "12" in la.command("/x")
+        assert la.MODEL_NAME == plain + "-cpuhigh" and la._alias(True) == plain_out + "-cpuhigh", \
+            "another name: a running server is restarted with the new setting"
+    finally:
+        la.os.cpu_count = real
+        la.CPU_LEVEL = "medium"
+        la.select("large", 0, None)
 
 
 if __name__ == "__main__":
