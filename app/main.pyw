@@ -54,6 +54,7 @@ import settings  # noqa: E402
 import shortcut  # noqa: E402
 import translator  # noqa: E402
 import updates  # noqa: E402
+import welcome  # noqa: E402
 from i18n import tr  # noqa: E402
 from translator import TranslationError, Translator  # noqa: E402
 
@@ -73,6 +74,7 @@ DEFAULT_CONFIG = {
     "local_model_out": "",                           # fork: second model for own messages ("" = the same one)
     "openai_out": None,                              # fork: its service settings, written by the settings window
     "local_out_on_demand": True,                     # fork: load the second model only while own messages are written
+    "local_pending": False,                          # fork: local AI chosen at the first start, still downloading
     "offline": False,                                # fork: translate locally only, nothing to the internet
     "provider": "google",
     "service": "google",
@@ -601,6 +603,7 @@ class App:
 
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label=tr(MENU_LABELS[0]), command=self.open_settings)
+        self.menu.add_command(label=tr("First steps") + "...", command=self.open_welcome)
         self.menu.add_separator()
         self.menu.add_command(label=tr(MENU_LABELS[2]), command=self._clear)
         self.menu.add_command(label=tr(MENU_LABELS[3]), command=self._save_diagnostic)
@@ -632,6 +635,7 @@ class App:
         self.popup = None
         self._start_hotkey(announce=first_start)
         if first_start:
+            root.after(800, self.open_welcome)           # fork: three steps and one question
             self.config["intro_shown"] = True
             try:
                 save_config(self.config)
@@ -958,17 +962,34 @@ class App:
         self._config_mtime = config_mtime()
         self.translator.clear_cache()
         self._apply_language()
+        if self.config.get("local_pending"):             # fork: Save is the newer decision than the first start
+            self.config["local_pending"] = False
+            try:
+                save_config(self.config)
+                self._config_mtime = config_mtime()
+            except OSError:
+                logging.exception("Ayarlar kaydedilemedi")
         self._write([(tr("Ayarlar kaydedildi."), "note"), self._provider_note()])
         self._start_local_ai()
         self._start_hotkey()
 
     def _start_local_ai(self):
         """Fork: when the built-in local AI is chosen, start llama.cpp in the background (or stop it)."""
+        if self.config.get("local_pending") and self.config.get("service") != "builtin":
+            # Fork: the local AI was chosen at the first start; until it is downloaded the old service translates
+            localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),
+                           self.config.get("local_model_out"))
+            if not localai.installed_all():
+                if not localai.setup_running():
+                    self.local_setup()
+                return
+            self._use_local()
         if self.config.get("service") != "builtin" or self.config.get("provider") != "openai":
             localai.stop()
             return
         localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),
                        self.config.get("local_model_out"))
+        self.config["local_pending"] = False
         localai.OUT_ON_DEMAND = bool(self.config.get("local_out_on_demand", True))
         # On demand: the translator asks before every own message whether the second model is loaded
         self.translator.out_ready = localai.out_ready if localai.OUT_ON_DEMAND else None
@@ -981,7 +1002,11 @@ class App:
             self._idle_watch = threading.Thread(target=watch, daemon=True, name="local-ai-idle")
             self._idle_watch.start()
         if not localai.installed_all():
-            self._write([(tr("The local AI is not set up yet: Settings > Translation service > Set up local AI."), "error")])
+            # Fork: fetch what is missing in the background; the AI starts by itself afterwards
+            if localai.setup_running():
+                self._write([(tr("The local AI is still downloading. It starts by itself when the download is done."), "note")])
+            else:
+                self.local_setup()
             return
         self._write([(tr("Loading the local AI… (takes a moment after the start)"), "note")])
 
@@ -995,6 +1020,78 @@ class App:
             self.events.put(("done", lambda: self._write([message])))
 
         threading.Thread(target=work, daemon=True, name="local-ai").start()
+
+    def open_welcome(self):
+        try:
+            welcome.open_welcome(self)
+        except Exception:  # noqa: BLE001 - a broken welcome window must never stop the program
+            logging.exception("welcome window")
+
+    def choose_online(self) -> None:
+        """Fork, first start: Google Translate, which is the default and needs nothing."""
+        self._write([(tr("All set. Start World of Warcraft; translations appear in the game chat."), "note")])
+
+    def choose_local(self, model: str) -> None:
+        """Fork, first start: download the local AI in the background and switch to it when it is there."""
+        self.config["local_model"] = model
+        self.config["local_gpu_gb"] = 0
+        self.config["local_model_out"] = ""
+        self.config["local_pending"] = True
+        try:
+            save_config(self.config)
+            self._config_mtime = config_mtime()
+        except OSError:
+            logging.exception("Ayarlar kaydedilemedi")
+        self._start_local_ai()
+
+    def _use_local(self) -> None:
+        """Switches the translation service to the downloaded local AI."""
+        self.config.update(service="builtin", provider="openai", openai=localai.settings(), openai_out=None,
+                           local_pending=False)
+        try:
+            save_config(self.config)
+            self._config_mtime = config_mtime()
+        except OSError:
+            logging.exception("Ayarlar kaydedilemedi")
+        self.translator.clear_cache()
+        self._write([(tr("From now on the local AI translates, without internet."), "note")])
+
+    def local_setup(self) -> bool:
+        """Fork: downloads the local AI in the background. The settings window may be closed meanwhile."""
+        shown = {"mark": -1}
+
+        def progress(step, pct):
+            mark = pct // 10                               # one line per ten percent of the model
+            if step != "model" or mark == shown["mark"]:
+                return
+            shown["mark"] = mark
+            line = (tr("Downloading the language model… {} %").format(mark * 10), "note")
+            self.events.put(("done", lambda: self._write([line])))
+
+        def done(error):
+            self.events.put(("done", lambda: self._local_setup_done(error)))
+
+        if not localai.setup_start(progress, done):
+            return False
+        self._write([(tr("Downloading the local AI in the background (about {} MB). You can keep playing; it starts by itself.")
+                      .format(localai.missing_mb()), "note")])
+        return True
+
+    def _local_setup_done(self, error: str) -> None:
+        if error:
+            self._write([(tr("Setup failed: {}").format(tr(error)), "error"),
+                         (tr("Try again: Settings > Translation service > Set up local AI. The download continues where it stopped."), "note")])
+            return
+        self._write([(tr("✔ Local AI downloaded."), "note")])
+        if self.config.get("local_pending"):
+            self._start_local_ai()
+            return
+        chosen = (localai.MODEL_KEY, localai.OUT_KEY or "")
+        saved = (self.config.get("local_model") or localai.MODEL_KEY, self.config.get("local_model_out") or "")
+        if self.config.get("service") == "builtin" and self.config.get("provider") == "openai" and chosen == saved:
+            self._start_local_ai()
+        else:
+            self._write([(tr("To use it: Settings > Translation service > Built-in local AI, then Save."), "note")])
 
     def _reload_config(self):
         """config.json elle düzenlenince köprüyü yeniden başlatmaya gerek kalmadan yeni ayarları alır."""

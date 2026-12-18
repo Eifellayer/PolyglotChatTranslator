@@ -143,7 +143,6 @@ def open_settings(app) -> None:
     local_button.pack(side="left")
     local_state = tk.StringVar(value="")
     ttk.Label(local_frame, textvariable=local_state, wraplength=300, style="TF.Hint.TLabel").pack(side="left", padx=8)
-    local_busy = {"on": False}
     localai.select(config.get("local_model"), config.get("local_gpu_gb"), config.get("local_model_out"))
     # Fork: all models to choose from, smallest first; memory in use and download size in the label.
     size_labels = {key: tr("{name} (about {ram} GB memory, download {size} GB)").format(
@@ -190,7 +189,16 @@ def open_settings(app) -> None:
     gpu_box.bind("<<ComboboxSelected>>", size_changed)
 
     def local_refresh() -> None:
-        if local_busy["on"]:
+        if localai.setup_running():
+            # Fork: the download belongs to the program, not to this window
+            step, pct = localai.SETUP["step"], localai.SETUP["pct"]
+            local_button.configure(state="disabled")
+            local_state.set(tr("Downloading llama.cpp… {} %" if step == "llama" else "Downloading the language model… {} %").format(pct)
+                            + " " + tr("You can close this window; the download goes on."))
+            return
+        if localai.SETUP["error"] and not localai.installed_all():
+            local_button.configure(text=tr("Set up local AI (downloads about {} MB once)").format(localai.missing_mb()), state="normal")
+            local_state.set(tr("Setup failed: {}").format(tr(localai.SETUP["error"])))
             return
         if localai.installed_all():
             local_button.configure(text=tr("Remove local AI"), state="normal")
@@ -204,36 +212,21 @@ def open_settings(app) -> None:
             localai.remove()
             local_refresh()
             return
-        local_busy["on"] = True
-        local_button.configure(state="disabled")
-        last = {"pct": -1}
-
-        def progress(step, done, total):
-            pct = int(done * 100 / total) if total else 0
-            if pct == last["pct"]:
-                return
-            last["pct"] = pct
-            text = tr("Downloading llama.cpp… {} %" if step == "llama" else "Downloading the language model… {} %").format(pct)
-            app.events.put(("done", lambda: win.winfo_exists() and local_state.set(text)))
-
-        def work():
-            try:
-                localai.install(progress)
-                error = ""
-            except Exception as exc:  # noqa: BLE001
-                error = tr(str(exc))
-
-            def done():
-                local_busy["on"] = False
-                if win.winfo_exists():
-                    local_refresh()
-                    if error:
-                        local_state.set(tr("Setup failed: {}").format(error))
-            app.events.put(("done", done))
-
-        threading.Thread(target=work, daemon=True, name="local-ai-setup").start()
+        app.local_setup()
+        local_refresh()
 
     local_button.configure(command=local_click)
+
+    def local_tick() -> None:
+        # Shows the progress of a download that runs in the program, also one started earlier
+        if not win.winfo_exists():
+            return
+        if localai.setup_running() or local_tick.was:
+            local_refresh()
+        local_tick.was = localai.setup_running()
+        win.after(500, local_tick)
+    local_tick.was = False
+    win.after(500, local_tick)
 
     def chosen() -> dict:
         return service_of[service.get()]

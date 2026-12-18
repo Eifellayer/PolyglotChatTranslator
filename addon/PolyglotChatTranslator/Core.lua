@@ -433,6 +433,25 @@ local function BridgeNotice(short)
     end
 end
 
+-- Fork: said once per character, at the first login with the addon.
+function F.Welcome()
+    if not DB or DB.welcomed then return end
+    DB.welcomed = true
+    PrintChat(T("Welcome! Chat in other languages is translated by itself. Nothing to set up. Settings and a short guide: /pct settings"))
+end
+
+TF.Welcome = F.Welcome
+
+-- Fork: a while after login, when the Windows program has not answered. In plain words, with the link.
+function F.ProgramCheck()
+    if not F.Active() or aliveAt or (DB and DB.offlineAlways) then return end
+    noticeAt = GetTime()
+    PrintChat(T("|cffdd6666The Windows program is not running.|r Start \"Polyglot Chat Translator\" on your PC, then type /reload. Not installed yet? Free download: ")
+        .. DOWNLOAD_URL .. "/releases/latest")
+    PrintChat(T("Until then only simple words are translated, from the built-in dictionary."))
+end
+TF.ProgramCheck = F.ProgramCheck
+
 -- Çevrimdışı çeviri (Offline.lua, eklentinin içindeki sözlük): "her zaman çevrimdışı" seçiliyse ya da
 -- köprü yanıt vermiyorsa kullanılır. Diller DB.offlineMy (benim dilim) ve DB.offlineGame (oyun dili).
 local function OfflineAlways() return DB and DB.offlineAlways and true or false end
@@ -2439,6 +2458,8 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
             if F.Active() and DB.autoIn then F.EnsurePing() end
         end))
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
+        C_Timer.After(8, Safe(function() F.Welcome() end))
+        C_Timer.After(25, Safe(function() F.ProgramCheck() end))
     else
         Layout()
     end

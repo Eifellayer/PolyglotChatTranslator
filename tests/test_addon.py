@@ -3719,6 +3719,116 @@ def test_fork_translator_roleplay_only_plausibly():
     finally:
         tm.openai_compatible = real
 
+def test_fork_local_ai_setup_runs_once_in_the_background_and_reports():
+    """The download belongs to the program: one at a time, progress and the end are reported."""
+    import tempfile
+    main = _bridge_main()
+    la = main.localai
+    la.select("large")
+    calls, seen, ends = [], [], []
+    real = la.install
+
+    def fake(progress, root, opener):
+        calls.append(root)
+        assert la.setup_running()
+        assert la.setup_start() is False, "a second setup is refused while one runs"
+        progress("llama", 5, 10)
+        progress("model", 1, 100)
+        progress("model", 1, 100)                       # same percent: reported once
+        progress("model", 50, 100)
+        if root == "bad":
+            raise la.LocalAIError("Download incomplete")
+    la.install = fake
+    try:
+        assert not la.setup_running()
+        assert la.setup_start(lambda step, pct: seen.append((step, pct)), ends.append, root="good", background=False)
+        assert calls == ["good"] and ends == [""] and not la.setup_running()
+        assert seen == [("llama", 50), ("model", 1), ("model", 50)]
+        assert la.setup_start(None, ends.append, root="bad", background=False)
+        assert ends[-1] == "Download incomplete" and la.SETUP["error"] == "Download incomplete"
+        assert not la.setup_running(), "after a failure the setup can be started again"
+        assert la.setup_start(None, ends.append, root="good", background=False) and la.SETUP["error"] == ""
+    finally:
+        la.install = real
+        la.SETUP.update(running=False, step="", pct=0, error="")
+    # every new text has a German entry
+    i18n = sys.modules.get("i18n") or __import__("i18n")
+    for text in ("You can close this window; the download goes on.",
+                 "The local AI is still downloading. It starts by itself when the download is done.",
+                 "Downloading the local AI in the background (about {} MB). You can keep playing; it starts by itself.",
+                 "✔ Local AI downloaded."):
+        assert text in i18n.DE, text
+
+
+def test_fork_first_start_choices_and_local_ai_switch():
+    """First start: Google stays until the chosen local AI is downloaded, then the program switches."""
+    from types import SimpleNamespace
+    main = _bridge_main()
+    la = main.localai
+    written, saved, started = [], [], []
+    app = SimpleNamespace(config=json.loads(json.dumps(main.DEFAULT_CONFIG)), _write=written.extend,
+                          translator=SimpleNamespace(clear_cache=lambda: None, out_ready=None),
+                          events=SimpleNamespace(put=lambda item: item[1]()), _idle_watch=True)
+    for name in ("choose_local", "choose_online", "_start_local_ai", "_use_local", "local_setup", "_local_setup_done"):
+        setattr(app, name, getattr(main.App, name).__get__(app))
+    real = (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb)
+    state = {"installed": False}
+    main.save_config = lambda config: saved.append(json.loads(json.dumps(config)))
+    main.config_mtime = lambda: 0
+    la.installed_all = lambda root=None: state["installed"]
+    la.missing_mb = lambda root=None: 5100
+    la.stop = lambda: None
+    la.start = lambda *a, **k: started.append(1)
+    done = {}
+    la.setup_start = lambda progress=None, on_done=None, **k: done.update(call=on_done) or True
+    try:
+        app.choose_local("g4-e4b")
+        assert app.config["local_pending"] and app.config["service"] == "google", "Google translates meanwhile"
+        assert saved[-1]["local_model"] == "g4-e4b" and "call" in done, "the download was started"
+        assert any("5100" in text for text, _tag in written)
+        state["installed"] = True
+        done["call"]("")                                 # the download ended well
+        import time as _t
+        for _ in range(50):
+            if started:
+                break
+            _t.sleep(0.02)
+        assert app.config["service"] == "builtin" and app.config["provider"] == "openai"
+        assert app.config["local_pending"] is False and saved[-1]["service"] == "builtin"
+        assert started, "the local AI is started without another click"
+        # a failed download leaves Google in place and says how to go on
+        app.config.update(service="google", provider="google", local_pending=True)
+        state["installed"] = False
+        written.clear()
+        app._local_setup_done("Download incomplete")
+        assert app.config["service"] == "google" and any(tag == "error" for _text, tag in written)
+    finally:
+        (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb) = real
+    i18n = sys.modules.get("i18n") or __import__("i18n")
+    welcome = __import__("welcome")
+    for text in welcome.STEPS + ("How do you want to translate?", "First steps",
+                                 "Start right away (Google Translate, free)",
+                                 "Without internet (built-in AI, downloads about {} GB once)"):
+        assert text in i18n.DE, text
+    assert welcome.LOCAL_MODEL in la.MODELS
+
+
+def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing():
+    lua, g = boot(language="de", translate_all=False, saved=FORK)
+    g.lua_table = lua.table
+    lua.execute("for i = #PRINTS, 1, -1 do PRINTS[i] = nil end")
+    count = lua.eval("function(word) local n = 0; for _, m in ipairs(PRINTS) do if m:find(word, 1, true) then n = n + 1 end end; return n end")
+    f = lua.eval("PolyglotChatTranslator")
+    f.Welcome()
+    f.Welcome()
+    assert count("Willkommen!") == 1, "the welcome is said once, in German, in the chat where it stays readable"
+    f.ProgramCheck()
+    assert count("releases/latest") == 1 and count("Das Windows-Programm läuft nicht") == 1
+    assert count("Wörterbuch") == 1
+    _alive(g)                                           # empties PRINTS
+    f.ProgramCheck()
+    assert count("releases/latest") == 0, "nothing is said once the program has answered"
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

@@ -2,6 +2,15 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.1 – Einfacher Einstieg
+
+- Erster Start des Windows-Programms: ein Fenster „Erste Schritte“ mit drei Schritten und einer einzigen Frage, wie übersetzt werden soll. „Sofort loslegen“ nutzt den Google Übersetzer ohne Einrichtung, „Ohne Internet“ lädt die eingebaute KI. Später erreichbar über Rechtsklick auf das Programm, „Erste Schritte“.
+- Die lokale KI wird im Hintergrund heruntergeladen. Das Einstellungsfenster darf dabei geschlossen werden, der Fortschritt steht im Hauptfenster, und die KI startet danach von selbst. Bis dahin übersetzt der bisherige Dienst weiter. Ein abgebrochener Download wird beim nächsten Programmstart fortgesetzt.
+- Wer die eingebaute KI wählt und speichert, ohne sie eingerichtet zu haben, bekommt den Download von selbst statt einer Fehlermeldung.
+- Addon: einmalige Begrüßung im Chat. Läuft das Windows-Programm nach dem Einloggen nicht, sagt das Addon das in einfachen Worten, mit dem Download-Link.
+- Text am GitHub-Release: Umlaute bleiben heil.
+- Nur durch Tests und einen Fensteraufbau beim Bau gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.0.0 – Polyglot Chat Translator
 
 Erste Version unter eigenem Namen. Änderungen gegenüber dem Fork-Stand 1.7.1.1:

@@ -346,6 +346,51 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
                 raise LocalAIError("The model file is too small")
 
 
+# Fork: one setup at a time for the whole program, so the settings window can be closed while it runs.
+SETUP = {"running": False, "step": "", "pct": 0, "error": ""}
+_setup_lock = threading.Lock()
+
+
+def setup_running() -> bool:
+    return bool(SETUP["running"])
+
+
+def setup_start(on_progress=None, on_done=None, root: str | None = None,
+                opener=urllib.request.urlopen, background: bool = True) -> bool:
+    """Downloads what is missing in the background. False when a setup is already running.
+
+    on_progress(step, pct) is called once per percent, on_done(error) at the end ("" = fine).
+    """
+    with _setup_lock:
+        if SETUP["running"]:
+            return False
+        SETUP.update(running=True, step="llama", pct=0, error="")
+
+    def progress(step, done, total):
+        pct = int(done * 100 / total) if total else 0
+        if step == SETUP["step"] and pct == SETUP["pct"]:
+            return
+        SETUP.update(step=step, pct=pct)
+        if on_progress:
+            on_progress(step, pct)
+
+    def work():
+        error = ""
+        try:
+            install(progress, root, opener)
+        except Exception as exc:  # noqa: BLE001
+            error = str(exc) or exc.__class__.__name__
+        SETUP.update(running=False, error=error)
+        if on_done:
+            on_done(error)
+
+    if background:
+        threading.Thread(target=work, daemon=True, name="local-ai-setup").start()
+    else:
+        work()
+    return True
+
+
 def command(root: str | None = None, out: bool = False) -> list[str]:
     return [server_path(root), "-m", model_path(root, out), "--host", HOST, "--port", str(_port(out)),
             "-c", str(CONTEXT), "-t", str(threads()), "-ngl", gpu_layers(root, out), "-fit", "off",

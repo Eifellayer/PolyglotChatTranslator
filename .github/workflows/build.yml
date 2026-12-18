@@ -49,6 +49,10 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Fenster des ersten Starts aufbauen
+        shell: pwsh
+        run: python tools/ui_smoke.py
+
       - name: Exe'yi derle
         shell: pwsh
         run: |
