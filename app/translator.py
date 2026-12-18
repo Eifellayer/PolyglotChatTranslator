@@ -313,11 +313,16 @@ class Translator:
         # much of it is left for translating. The second model gets the larger part, the first the rest.
         budget, started = getattr(self, "own_budget", 0.0), time.monotonic()
         if settings is self.config.get("openai_out"):
+            # "One at a time": the chat model is unloaded, nobody could take over, so this model gets
+            # all of the time instead of the larger part.
+            alone = self._chat_llm() is settings
             try:
-                return openai_compatible(text, target, settings, timeout=max(OUT_TIMEOUT, budget * 0.6),
-                                         exact=True, **options)
+                return openai_compatible(text, target, settings, exact=True, **options,
+                                         timeout=max(OUT_TIMEOUT, budget * (0.95 if alone else 0.6)))
             except TranslationError as exc:
                 self.out_failed = str(exc)
+                if alone:
+                    raise
             settings = self._chat_llm()
         elif self.config.get("openai_out"):
             # not loaded yet (it loads in the background): once it is, it reads its instruction ahead

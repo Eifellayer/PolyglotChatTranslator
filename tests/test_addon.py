@@ -4239,6 +4239,26 @@ def test_fork_one_local_model_at_a_time():
     t.chat_moved = lambda: False
     assert t._chat_llm()["model"] == "fast"
 
+    # alone, the model for own messages gets nearly all of the waiting time, and its failure is the answer
+    asked = []
+
+    def fake(text, target, settings, *a, **kw):
+        asked.append((settings["model"], kw.get("timeout")))
+        raise tr.TranslationError("timed out")
+    original = tr.openai_compatible
+    tr.openai_compatible = fake
+    try:
+        t.chat_moved, t.own_budget = (lambda: True), 40.0
+        try:
+            t._own("guten abend zusammen", "en")
+            raise AssertionError("the error must reach the caller")
+        except tr.TranslationError:
+            pass
+        assert asked == [("careful", 38.0)], asked
+    finally:
+        tr.openai_compatible = original
+        t.chat_moved, t.own_budget = (lambda: False), 0.0
+
     real = la.memory_gb, la.start, la._healthy_port, la._end, la._model_on
     ended, started, up = [], [], set()
 
@@ -4272,6 +4292,12 @@ def test_fork_one_local_model_at_a_time():
         assert started == [{"root": None, "second": True, "first": True}], started
         assert ended == ["first"] and la.PORT not in la._processes and la.chat_moved(0) is True
         assert la.out_ready() is True, "loaded now"
+
+        # switched on while both are loaded (or the chat model came back): it makes room at the next own message
+        la._parked = False
+        la._processes[la.PORT] = "first"
+        del ended[:]
+        assert la.out_ready() is True and ended == ["first"] and la.chat_moved(0) is True
 
         # unloaded after the pause: the chat model is started again and takes the chat back
         del started[:], ended[:]

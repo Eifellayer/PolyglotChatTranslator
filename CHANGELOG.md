@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.17 – „Immer nur ein Modell“ greift auch, wenn schon beide geladen sind
+
+- Der Schalter aus 1.0.15 entlud das Chat-Modell nur in dem Moment, in dem das Modell für eigene Nachrichten geladen wurde. War es beim Einschalten schon geladen, liefen weiter beide und bremsten sich aus. Jetzt macht das Chat-Modell bei der nächsten eigenen Nachricht Platz.
+- Läuft das Modell für eigene Nachrichten allein, bekommt es fast die ganze Wartezeit statt des größeren Teils, weil kein anderes Modell einspringen kann.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt, auf einem echten PC nicht ausprobiert.
+
 ## 1.0.16 – Englische Zeilen nicht mehr als Deutsch markiert
 
 - Eine Zeile wie „im running“ wurde wegen des einen Wortes „im“ als Deutsch markiert und nicht übersetzt. Ein einzelnes gemeinsames Wort reicht jetzt nicht mehr: Die Zeile gilt als unbekannt und geht an das Windows-Programm, das die Sprache bestimmt.

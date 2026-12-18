@@ -515,6 +515,10 @@ def out_ready(root: str | None = None) -> bool:
         return False
     _out_used = time.monotonic()
     if _healthy_port(OUT_PORT, 0.3) and _model_on(OUT_PORT, 0.5) == _alias(True):
+        if OUT_EXCLUSIVE and not _parked:
+            # Already loaded when "one at a time" was switched on, or the chat model was started again
+            # meanwhile: it makes room now. (1.0.15 only did so while the second model was loading.)
+            _park_first()
         return True
     global _out_skipped_at, _out_note
     if _out_skipped_at and time.monotonic() - _out_skipped_at < OUT_RETRY:
