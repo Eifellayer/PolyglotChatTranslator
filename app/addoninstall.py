@@ -82,6 +82,19 @@ def install(zip_path: str, flavor_dir: str) -> int:
     os.makedirs(addons, exist_ok=True)
     staging = os.path.join(addons, ADDON + ".new")
     shutil.rmtree(staging, ignore_errors=True)
+    try:
+        count = _unpack(zip_path, staging)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    final = addon_folder(flavor_dir)
+    # Copy over the old folder instead of deleting it first: a font the game holds open stays usable.
+    shutil.copytree(staging, final, dirs_exist_ok=True)
+    shutil.rmtree(staging, ignore_errors=True)
+    return count
+
+
+def _unpack(zip_path: str, staging: str) -> int:
     count = 0
     with zipfile.ZipFile(zip_path) as archive:
         for info in archive.infolist():
@@ -97,10 +110,5 @@ def install(zip_path: str, flavor_dir: str) -> int:
                 shutil.copyfileobj(source, out)
             count += 1
     if not os.path.exists(os.path.join(staging, ADDON + ".toc")):
-        shutil.rmtree(staging, ignore_errors=True)
         raise ValueError("the addon file is incomplete")
-    final = addon_folder(flavor_dir)
-    # Copy over the old folder instead of deleting it first: a font the game holds open stays usable.
-    shutil.copytree(staging, final, dirs_exist_ok=True)
-    shutil.rmtree(staging, ignore_errors=True)
     return count

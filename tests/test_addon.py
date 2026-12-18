@@ -4041,6 +4041,66 @@ def test_fork_own_message_time_is_split_between_the_two_models_and_the_second_is
         tr_mod.openai_compatible = real
 
 
+def test_fork_update_accepts_only_this_projects_checked_files():
+    """One click downloads the setup or the addon. Only a file of this project's own release page with a
+    SHA-256 is taken, and it only gets its name when size and checksum match."""
+    import hashlib, io, tempfile, zipfile
+    main = _bridge_main()
+    up = main.updates
+    data = b"setup bytes"
+    digest = hashlib.sha256(data).hexdigest()
+    base = up.DOWNLOAD_PREFIX + "v1.2.3/"
+
+    def answer(url=None, sha=digest, name="PolyglotChatTranslator-setup-1.2.3.exe"):
+        return up.release_from({"tag_name": "v1.2.3", "assets": [
+            {"name": name, "size": len(data), "digest": sha and "sha256:" + sha, "browser_download_url": url or base + name}]})
+    asset = up.pick(answer(), "setup")
+    assert asset["sha256"] == digest and asset["size"] == len(data)
+    for bad in (answer(url="https://example.com/PolyglotChatTranslator-setup-1.2.3.exe"), answer(sha=""),
+                answer(name="PolyglotChatTranslator-setup-9.9.9.exe"), answer(name="other.exe")):
+        try:
+            up.pick(bad, "setup")
+            raise AssertionError("accepted: %r" % bad)
+        except ValueError:
+            pass
+
+    class Response(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    folder = tempfile.mkdtemp()
+    seen = []
+    path = up.download(asset, folder, progress=seen.append, opener=lambda request, timeout: Response(data))
+    assert open(path, "rb").read() == data and seen[-1] == 100
+    try:
+        up.download(asset, os.path.join(folder, "x"), opener=lambda request, timeout: Response(b"tampered!!!"))
+        raise AssertionError("a changed file was accepted")
+    except ValueError:
+        assert not os.listdir(os.path.join(folder, "x")), "nothing is left behind"
+
+    # The addon goes only into the addon's own folder of a game version that exists.
+    ai = main.addoninstall
+    game = os.path.join(folder, "World of Warcraft", "_forever_")
+    os.makedirs(game)
+    assert ai.game_folders([os.path.join(game, "Wow.exe")], drives=[]) == [game] and ai.installed_version(game) == ""
+    good = os.path.join(folder, "addon.zip")
+    with zipfile.ZipFile(good, "w") as z:
+        z.writestr("PolyglotChatTranslator/PolyglotChatTranslator.toc", "## Version: 1.2.3\n")
+        z.writestr("PolyglotChatTranslator/Fonts/a.txt", "x")
+    assert ai.install(good, game) == 2 and ai.installed_version(game) == "1.2.3"
+    for name in ("PolyglotChatTranslator/../evil.txt", "Other/x.lua", "evil.txt"):
+        bad = os.path.join(folder, "bad.zip")
+        with zipfile.ZipFile(bad, "w") as z:
+            z.writestr("PolyglotChatTranslator/PolyglotChatTranslator.toc", "## Version: 9\n")
+            z.writestr(name, "x")
+        try:
+            ai.install(bad, game)
+            raise AssertionError("accepted " + name)
+        except ValueError:
+            assert ai.installed_version(game) == "1.2.3", "the installed addon stays as it was"
+    assert not os.path.exists(os.path.join(folder, "World of Warcraft", "evil.txt"))
+    assert sorted(os.listdir(os.path.join(game, "Interface", "AddOns"))) == ["PolyglotChatTranslator"], "no leftovers"
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

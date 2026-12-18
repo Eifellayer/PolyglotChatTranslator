@@ -1624,6 +1624,8 @@ class App:
         if mode in ("auto", "fix-auto", "rp-auto"):      # fork: this message's time limit, as the addon counts it
             self.own_now = self._own_limit(prefix + "\n" + text)
             self.translator.own_budget = max(0.0, self.own_now - OWN_MARGIN - 1.0)
+        else:
+            self.translator.own_budget = 0.0
 
         def work():
             nonlocal request_id

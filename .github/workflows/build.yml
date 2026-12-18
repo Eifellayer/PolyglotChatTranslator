@@ -74,6 +74,14 @@ jobs:
         shell: pwsh
         run: python tools/package_addon.py
 
+      # Fork: the one-click update is tried with this build's own files: addon zip downloaded, checked
+      # and installed; setup started silently the way the program starts it, which must restart it.
+      - name: Update mit einem Klick prüfen
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/update_smoke.py
+
       - name: SHA-256 parmak izleri
         shell: pwsh
         run: |

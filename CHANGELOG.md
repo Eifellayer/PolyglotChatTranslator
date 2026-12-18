@@ -2,6 +2,17 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.9 – Update mit einem Klick, Addon aus dem Programm, mehr Zeit für lange Nachrichten
+
+- **Update mit einem Klick:** Findet das Programm eine neue Version, steht im Fenster „Hier klicken, um jetzt zu aktualisieren“. Das Programm lädt das Setup selbst, prüft es und startet es; Windows fragt einmal nach Erlaubnis, danach startet das Programm von selbst neu. Im Rechtsklick-Menü gibt es dazu „Jetzt nach neuer Version suchen“. Das gilt ab dieser Version; wer eine ältere hat, installiert dieses Setup noch einmal von Hand.
+- **Addon aus dem Programm:** Fehlt das Addon im Spiel oder ist es älter als die neueste Version, sagt das Programm das und installiert es auf einen Klick in den Spielordner (auch über das Rechtsklick-Menü). Wer das Addon über CurseForge bezieht, braucht das nicht.
+- Heruntergeladen wird nur von der Release-Seite dieses Projekts, und nur Dateien, deren SHA-256 mit der Angabe von GitHub übereinstimmt.
+- **Lange eigene Nachrichten:** Addon und Programm rechnen aus der Länge der Nachricht dieselbe Wartezeit aus (25 Sekunden plus eine Sekunde je 4 Zeichen, höchstens 60). Dafür wird im Spiel nichts abgefragt oder getippt. Vorher galten für jede Länge 25 Sekunden.
+- Das Modell für eigene Nachrichten wird schon geladen, wenn im Spiel eine Schreibsprache gewählt wird, und liest dabei seine Anweisung vorab. Bisher geschah beides erst, wenn die Nachricht schon wartete, und kostete auf dem Prozessor über 10 Sekunden.
+- Wird das Modell für eigene Nachrichten abgebrochen, hört es jetzt nach wenigen Sekunden auf zu rechnen und bremst das Chat-Modell nicht mehr aus.
+- Die lokale KI setzte von sich aus eckige Klammern um Wörter („[Dungeon]“, „[Bär]“). Die Anweisung verbietet das jetzt; Spiel-Links in eckigen Klammern bleiben unverändert.
+- Addon und Programm sind geändert. Durch Tests gedeckt; das Update mit einem Klick und die Addon-Installation laufen beim Bau auf einem Windows-Rechner durch. Im Spiel noch nicht ausprobiert.
+
 ## 1.0.8 – Japanisch im Chat lesbar
 
 - Die Chatschrift des Spiels kennt keine japanischen Silbenzeichen (Hiragana, Katakana) und zeigt dafür Kästchen. Das Addon bringt jetzt eine freie Schrift mit, die lateinische Buchstaben samt Umlauten und Japanisch enthält (aus Noto Sans und Noto Sans JP, SIL Open Font License).
