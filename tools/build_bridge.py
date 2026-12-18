@@ -47,6 +47,19 @@ def version() -> str:
     return match.group(1) if match else "0.0.0"
 
 
+def copy_notices() -> None:
+    # Fork: the built folder holds Python, Tcl/Tk and OpenSSL, so their license texts travel with it
+    # (the setup takes the whole folder).
+    shutil.copy(os.path.join(ROOT, "THIRD-PARTY-NOTICES.txt"), APP)
+    folder = os.path.join(APP, "licenses")
+    os.makedirs(folder, exist_ok=True)
+    python_license = os.path.join(sys.base_prefix, "LICENSE.txt")
+    if os.path.isfile(python_license):
+        shutil.copy(python_license, os.path.join(folder, "Python-LICENSE.txt"))
+    else:
+        print("warning: no LICENSE.txt in", sys.base_prefix, "- Python license text not copied")
+
+
 def main() -> int:
     text = version()
     nums = tuple((list(map(int, text.split("."))) + [0, 0, 0, 0])[:4])
@@ -67,6 +80,7 @@ def main() -> int:
         os.path.join(ROOT, "app", "main.pyw"),
     ], check=True)
 
+    copy_notices()
     for old in os.listdir(DIST):                       # önceki sürümlerin zip'i karışmasın
         if old.startswith("PolyglotChatTranslator-windows") and old.endswith(".zip"):
             os.remove(os.path.join(DIST, old))

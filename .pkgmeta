@@ -18,6 +18,7 @@ ignore:
   - README.original.md
   - CHANGELOG.md
   - CLAUDE.md
+  - THIRD-PARTY-NOTICES.txt
   - Baslat.bat
   - Derle.bat
 
