@@ -143,7 +143,7 @@ ADDON_LABEL = "Install or update the game addon..."
 CHECK_LABEL = "Check for a new version now"
 MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "First steps...", ADDON_LABEL, CHECK_LABEL, None,
                "Temizle", "Tanılama görüntüsü kaydet",
-               "Ayar dosyasını aç", None, STARTUP_LABEL, UPDATE_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
+               "Ayar dosyasını aç", None, "Report a bug...", "Suggest an improvement...", None, STARTUP_LABEL, UPDATE_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
                "Tamamen kapat")
 
 # Windows açılışında başlatma: kullanıcının "Run" kaydı (yönetici izni gerekmez). Bu yolla başlayan
@@ -626,14 +626,19 @@ class App:
         self.menu.add_command(label=tr(MENU_LABELS[5]), command=self._clear)
         self.menu.add_command(label=tr(MENU_LABELS[6]), command=self._save_diagnostic)
         self.menu.add_command(label=tr(MENU_LABELS[7]), command=lambda: os.startfile(CONFIG_PATH))
+        self.menu.add_separator()                        # fork: reporting is two clicks away
+        self.menu.add_command(label=tr(MENU_LABELS[9]),
+                              command=lambda: webbrowser.open(updates.report_url("bug", self.version)))
+        self.menu.add_command(label=tr(MENU_LABELS[10]),
+                              command=lambda: webbrowser.open(updates.report_url("idea")))
         self.menu.add_separator()
         self.startup_var = tk.BooleanVar(value=startup_enabled())
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[9]), variable=self.startup_var, command=self._toggle_startup)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[12]), variable=self.startup_var, command=self._toggle_startup)
         self.update_var = tk.BooleanVar(value=bool(self.config.get("update_check", True)))
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[10]), variable=self.update_var, command=self._toggle_updates)
-        self.menu.add_command(label=tr(MENU_LABELS[11]), command=self._create_shortcuts)
-        self.menu.add_command(label=tr(MENU_LABELS[12]), command=self.hide)
-        self.menu.add_command(label=tr(MENU_LABELS[13]), command=self.quit)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[13]), variable=self.update_var, command=self._toggle_updates)
+        self.menu.add_command(label=tr(MENU_LABELS[14]), command=self._create_shortcuts)
+        self.menu.add_command(label=tr(MENU_LABELS[15]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[16]), command=self.quit)
         for widget in (self.log, header, title, version, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 

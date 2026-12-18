@@ -19,12 +19,13 @@ AppId={{1FE792A0-62AF-4F10-B2AA-49A40639735A}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=PlusWorks Studio
+; Fork: the publisher of this setup is the fork, the original author stays named in LICENSE
+AppPublisher=Eifellayer
 AppPublisherURL=https://github.com/Eifellayer/PolyglotChatTranslator
 AppSupportURL=https://github.com/Eifellayer/PolyglotChatTranslator/issues
 AppUpdatesURL=https://github.com/Eifellayer/PolyglotChatTranslator/releases
 VersionInfoVersion={#AppVersion}
-VersionInfoCompany=PlusWorks Studio
+VersionInfoCompany=Eifellayer
 VersionInfoDescription=Polyglot Chat Translator desktop bridge setup
 VersionInfoProductName={#AppName}
 DefaultDirName={autopf}\{#AppName}

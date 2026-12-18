@@ -482,13 +482,16 @@ end
 -- Fork: a short guide inside the game, so nobody has to look up the web page for the first steps.
 local function BuildHelp(page)
     Section(page, T("First steps"), 0)
+    -- Fork: reporting must be easy to find; the button shows the address ready to copy (same as /pct bug)
+    ui.Button(page, T("Report a bug or suggest an improvement"), 290, function() TF.Report() end)
+        :SetPoint("TOPRIGHT", page, "TOPRIGHT", -LEFT, 6)
     Note(page, T("1. Start the Windows program \"Polyglot Chat Translator\" and leave it running next to the game. The addon cannot reach the internet; the program does the translating.\n2. Type /pct test here. \"The connection works\" means both have found each other.\n3. That is all: lines in another language in party, raid, guild, say and whispers are now followed by their translation."), -28)
 
     Section(page, T("Every day"), -122)
     Note(page, T("Translator on or off: the first chat button, or /pct on and /pct off.\nReply in another language: click a language button next to the chat (for example RU), or /pct to ru. Click your own language to write as typed again.\nTranslate a single line: click the link at its end, for example [EN>DE].\nSend one message exactly as typed: start it with \"!\" or press Shift+Enter.\nTranslations in a window of their own: /pct window. Roleplay speech: /pct rp."), -150)
 
     Section(page, T("If nothing is translated"), -262)
-    Note(page, T("Is the Windows program running, and is the game the window in front? Translations only arrive then.\nIs the translator on (first chat button), and \"Translate foreign-language messages on their own\" ticked on the first tab?\nGeneral, Trade and yells are only translated when you tick public channels.\nIn battlegrounds, boss fights and Mythic+ the game hides the chat from addons; nothing can be translated there.\nStill stuck: /pct debug switches a log on, /pct debug show prints its last entries."), -290)
+    Note(page, T("Is the Windows program running, and is the game the window in front? Translations only arrive then.\nIs the translator on (first chat button), and \"Translate foreign-language messages on their own\" ticked on the first tab?\nGeneral, Trade and yells are only translated when you tick public channels.\nIn battlegrounds, boss fights and Mythic+ the game hides the chat from addons; nothing can be translated there.\nStill stuck: /pct debug switches a log on, /pct debug show prints its last entries. /pct bug shows where to report it."), -290)
 
     Section(page, T("Without internet"), -398)
     Note(page, T("In the Windows program, open Settings, choose the built-in local AI and click the set-up button. It downloads a language model once; after that everything runs on your own computer."), -426)

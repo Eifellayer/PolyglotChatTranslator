@@ -11,6 +11,7 @@ Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen 
 - Das Modell für eigene Nachrichten wird schon geladen, wenn im Spiel eine Schreibsprache gewählt wird, und liest dabei seine Anweisung vorab. Bisher geschah beides erst, wenn die Nachricht schon wartete, und kostete auf dem Prozessor über 10 Sekunden.
 - Wird das Modell für eigene Nachrichten abgebrochen, hört es jetzt nach wenigen Sekunden auf zu rechnen und bremst das Chat-Modell nicht mehr aus.
 - Die lokale KI setzte von sich aus eckige Klammern um Wörter („[Dungeon]“, „[Bär]“). Die Anweisung verbietet das jetzt; Spiel-Links in eckigen Klammern bleiben unverändert.
+- Fehler melden und Verbesserungen vorschlagen: `/pct bug` und ein Knopf im Reiter „Hilfe“ zeigen die Adresse der Meldeseite zum Kopieren, das Rechtsklick-Menü des Windows-Programms öffnet sie im Browser und trägt die Version ein. Auf GitHub gibt es dafür zwei kurze Formulare.
 - Addon und Programm sind geändert. Durch Tests gedeckt; das Update mit einem Klick und die Addon-Installation laufen beim Bau auf einem Windows-Rechner durch. Im Spiel noch nicht ausprobiert.
 
 ## 1.0.8 – Japanisch im Chat lesbar

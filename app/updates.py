@@ -11,12 +11,14 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 import urllib.request
 from ctypes import wintypes
 
 REPO = "Eifellayer/PolyglotChatTranslator"              # fork: yeni sürümler çatalın kendi sayfasından
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
+ISSUES_URL = f"https://github.com/{REPO}/issues/new"       # fork: bug reports and suggestions
 TIMEOUT = 10
 CHECK_EVERY_SECONDS = 24 * 60 * 60                   # açık kalan köprü günde bir kez yeniden sorar
 
@@ -72,6 +74,16 @@ def current_version() -> str:
     if getattr(sys, "frozen", False):
         return _exe_version(sys.executable)
     return _toc_version()
+
+
+def report_url(kind: str, version: str = "") -> str:
+    """Address of the report form: kind "bug" or "idea". The version is filled in, nothing else is sent."""
+    if kind == "idea":
+        return f"{ISSUES_URL}?template=vorschlag.yml"
+    query = {"template": "fehler.yml", "where": "Windows-Programm / Windows program"}
+    if version:
+        query["version"] = version
+    return f"{ISSUES_URL}?{urllib.parse.urlencode(query)}"
 
 
 def parse(text: str) -> tuple[int, ...]:
