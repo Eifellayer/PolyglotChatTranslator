@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.4 – Setup in 20 Sprachen
+
+- Das Setup richtet sich nach der Sprache von Windows und fragt nur noch, wenn Windows keine der angebotenen Sprachen spricht.
+- Neue Setup-Sprachen neben Deutsch, Englisch und Türkisch: Dänisch, Niederländisch, Französisch, Spanisch, Italienisch, Portugiesisch (auch Brasilien), Polnisch, Russisch, Ukrainisch, Tschechisch, Finnisch, Norwegisch, Ungarisch, Japanisch, dazu Schwedisch und Koreanisch, wenn die verwendete Inno-Setup-Version sie mitbringt.
+- Die eigenen Texte des Setups in den neuen Sprachen sind maschinell übersetzt und nicht von Muttersprachlern geprüft. Das Programm selbst bleibt vorerst bei Deutsch, Englisch und Türkisch.
+
 ## 1.0.3 – Speichern schließt das Fenster wieder
 
 - Fehler aus 1.0.1 behoben: „Speichern“ in den Einstellungen brach ab, das Fenster blieb offen und die lokale KI wurde danach nicht gestartet. Ursache war der neue Menüeintrag „Erste Schritte“.
