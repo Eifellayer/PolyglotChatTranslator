@@ -135,7 +135,7 @@ STARTUP_LABEL = "Windows açılınca başlat (oyun açılınca görünür)"
 SHORTCUT_LABEL = "Masaüstüne ve Başlat menüsüne kısayol ekle"
 UPDATE_LABEL = "Yeni sürüm çıkınca haber ver"
 SHORTCUT_KEY = "shortcut_for"                        # config.json: kısayolların yazıldığı exe
-MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", None, "Temizle", "Tanılama görüntüsü kaydet",
+MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "First steps...", None, "Temizle", "Tanılama görüntüsü kaydet",
                "Ayar dosyasını aç", None, STARTUP_LABEL, UPDATE_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
                "Tamamen kapat")
 
@@ -512,6 +512,9 @@ class App:
         self._asking_name = False                        # yazı kutusu fısıltı alıcısının adını soruyor
 
         self.root = root = tk.Tk()
+        # Fork: an error in a button or timer must not vanish (a windowed exe has no console): it goes to
+        # the log file and, once the window is built, into the window.
+        root.report_callback_exception = self._callback_error
         root.title(f"Polyglot Chat Translator {self.version}".strip())
         root.overrideredirect(True)
         root.attributes("-topmost", True)
@@ -603,19 +606,19 @@ class App:
 
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label=tr(MENU_LABELS[0]), command=self.open_settings)
-        self.menu.add_command(label=tr("First steps") + "...", command=self.open_welcome)
+        self.menu.add_command(label=tr(MENU_LABELS[1]), command=self.open_welcome)
         self.menu.add_separator()
-        self.menu.add_command(label=tr(MENU_LABELS[2]), command=self._clear)
-        self.menu.add_command(label=tr(MENU_LABELS[3]), command=self._save_diagnostic)
-        self.menu.add_command(label=tr(MENU_LABELS[4]), command=lambda: os.startfile(CONFIG_PATH))
+        self.menu.add_command(label=tr(MENU_LABELS[3]), command=self._clear)
+        self.menu.add_command(label=tr(MENU_LABELS[4]), command=self._save_diagnostic)
+        self.menu.add_command(label=tr(MENU_LABELS[5]), command=lambda: os.startfile(CONFIG_PATH))
         self.menu.add_separator()
         self.startup_var = tk.BooleanVar(value=startup_enabled())
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[6]), variable=self.startup_var, command=self._toggle_startup)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[7]), variable=self.startup_var, command=self._toggle_startup)
         self.update_var = tk.BooleanVar(value=bool(self.config.get("update_check", True)))
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[7]), variable=self.update_var, command=self._toggle_updates)
-        self.menu.add_command(label=tr(MENU_LABELS[8]), command=self._create_shortcuts)
-        self.menu.add_command(label=tr(MENU_LABELS[9]), command=self.hide)
-        self.menu.add_command(label=tr(MENU_LABELS[10]), command=self.quit)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[8]), variable=self.update_var, command=self._toggle_updates)
+        self.menu.add_command(label=tr(MENU_LABELS[9]), command=self._create_shortcuts)
+        self.menu.add_command(label=tr(MENU_LABELS[10]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[11]), command=self.quit)
         for widget in (self.log, header, title, version, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
@@ -961,7 +964,10 @@ class App:
             return
         self._config_mtime = config_mtime()
         self.translator.clear_cache()
-        self._apply_language()
+        try:
+            self._apply_language()
+        except Exception:  # noqa: BLE001 - a label that cannot be redrawn must not stop the save
+            logging.exception("apply language")
         if self.config.get("local_pending"):             # fork: Save is the newer decision than the first start
             self.config["local_pending"] = False
             try:
@@ -1509,6 +1515,14 @@ class App:
 
         self._submit(work)
 
+    def _callback_error(self, kind, value, traceback_) -> None:
+        logging.error("window callback", exc_info=(kind, value, traceback_))
+        try:
+            trace.info("HATA (pencere): %r", value)
+            self._write([(tr("Something went wrong in the program: ") + repr(value), "error")])
+        except Exception:  # noqa: BLE001 - the window is not built yet or already gone
+            pass
+
     def _submit(self, work):
         """İşi arka planda çalıştırır; beklenmeyen hata sessizce kaybolmaz, günlüğe ve pencereye yazılır."""
         def guarded():
@@ -1517,7 +1531,8 @@ class App:
             except Exception as exc:
                 logging.exception("Arka plan işi başarısız")
                 trace.info("HATA: %r", exc)
-                self.events.put(("done", lambda: self._write([(tr("Köprü hatası: ") + repr(exc), "error")])))
+                line = (tr("Köprü hatası: ") + repr(exc), "error")   # fork: exc is gone when the lambda runs
+                self.events.put(("done", lambda: self._write([line])))
 
         self.pool.submit(guarded)
 

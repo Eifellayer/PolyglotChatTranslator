@@ -355,8 +355,10 @@ def open_settings(app) -> None:
             config["openai_out"] = localai.settings(True)
         else:
             config["openai_out"] = None
-        app.config_saved()
-        win.destroy()
+        try:
+            app.config_saved()
+        finally:
+            win.destroy()                                # fork: Save always closes the window
 
     buttons = ttk.Frame(body, style="TF.TFrame")
     buttons.grid(row=23, column=0, columnspan=2, sticky="e", pady=(14, 0))

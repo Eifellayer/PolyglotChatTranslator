@@ -3878,6 +3878,22 @@ def test_fork_second_model_never_costs_a_message():
         la._out_skipped_at = 0.0
         la.select("large", 0, None)
 
+
+def test_fork_menu_labels_match_the_menu_entries():
+    """Save redraws the menu from MENU_LABELS by position. An entry added to the menu but not to the list
+    made Save fail: the settings window stayed open and the local AI was not started."""
+    import re
+    source = open(os.path.join(ROOT, "app", "main.pyw"), encoding="utf-8").read()
+    block = source[source.index("self.menu = tk.Menu(root, tearoff=0)"):source.index("for widget in (self.log, header")]
+    entries = re.findall(r"self\.menu\.add_(\w+)\((?:label=tr\(MENU_LABELS\[(\d+)\]\))?", block)
+    labels = _bridge_main().MENU_LABELS
+    assert len(entries) == len(labels), (len(entries), len(labels))
+    for position, (kind, index) in enumerate(entries):
+        if kind == "separator":
+            assert labels[position] is None, position
+        else:
+            assert index == str(position) and labels[position], (position, kind, index)
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

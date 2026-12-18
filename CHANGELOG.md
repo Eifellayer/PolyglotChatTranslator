@@ -2,6 +2,14 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.3 – Speichern schließt das Fenster wieder
+
+- Fehler aus 1.0.1 behoben: „Speichern“ in den Einstellungen brach ab, das Fenster blieb offen und die lokale KI wurde danach nicht gestartet. Ursache war der neue Menüeintrag „Erste Schritte“.
+- „Speichern“ schließt das Fenster jetzt in jedem Fall.
+- Fehler in Knöpfen und Zeitgebern des Programms verschwinden nicht mehr still: Sie stehen im Fenster und in der Protokolldatei.
+- Fehlermeldungen aus Hintergrundarbeiten zeigen wieder ihren Text (der Fehler stammte aus dem Original).
+- Beim Bau wird jetzt das echte Programmfenster geöffnet und „Speichern“ in jeder Sprache gedrückt; unbekannte Namen im Code brechen den Bau ab.
+
 ## 1.0.2 – Zweites Modell kostet keine Nachricht mehr
 
 - Ein zweites Modell für eigene Nachrichten wird nur noch geladen, wenn genug Arbeitsspeicher frei ist. Vorher konnte ein zu großes Modell den Rechner zum Auslagern bringen, und eigene Nachrichten liefen dann in einen Zeitüberlauf („timed out“).

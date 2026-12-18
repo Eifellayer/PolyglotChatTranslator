@@ -325,6 +325,8 @@ DE.update({
     'Try again: Settings > Translation service > Set up local AI. The download continues where it stopped.': 'Noch einmal versuchen: Einstellungen > Übersetzungsdienst > Lokale KI einrichten. Der Download macht dort weiter, wo er aufgehört hat.',
     '✔ Local AI downloaded.': '✔ Lokale KI heruntergeladen.',
     'First steps': 'Erste Schritte',
+    'First steps...': 'Erste Schritte...',
+    'Something went wrong in the program: ': 'Im Programm ist etwas schiefgegangen: ',
     'Welcome to Polyglot Chat Translator': 'Willkommen bei Polyglot Chat Translator',
     '1. Leave this program running while you play. It may stay in the background.': '1. Lass dieses Programm laufen, während du spielst. Es darf im Hintergrund bleiben.',
     '2. Start World of Warcraft and switch on the addon "Polyglot Chat Translator".': '2. Starte World of Warcraft und schalte das Addon „Polyglot Chat Translator“ ein.',
