@@ -67,6 +67,29 @@ Das Addon hält sich an die Addon-Richtlinie von Blizzard. Das Windows-Programm 
 3. Das Setup ausführen (zur Windows-Warnung siehe oben unter „Programm installieren“). Ein installiertes TranslateForever-Programm wird dabei entfernt; seine Einstellungen und eine bereits geladene lokale KI werden übernommen.
 4. Im Spiel `/pct test` eingeben.
 
+## Sicherheit: Was die Exe-Datei tut und wie du sie prüfst
+
+Ein fremdes Programm auf dem eigenen PC ist Vertrauenssache. Deshalb ist hier alles nachprüfbar:
+
+- **Der Quellcode ist offen.** Addon, Windows-Programm, Setup-Skript und Bauanleitung liegen vollständig in diesem Repository (MIT-Lizenz).
+- **Die Dateien baut GitHub, nicht ein privater PC.** Setup und Zip entstehen in [GitHub Actions](../../actions/workflows/build.yml) aus genau dem Stand, der zur Version gehört. Der Ablauf steht in [.github/workflows/build.yml](.github/workflows/build.yml).
+- **Prüfsummen.** An jedem [Release](../../releases) hängt `SHA256SUMS.txt`. So vergleichst du deine heruntergeladene Datei in der PowerShell:
+  `Get-FileHash .\PolyglotChatTranslator-setup-<Version>.exe -Algorithm SHA256`
+- **Herkunftsnachweis.** GitHub bestätigt für jede Datei, aus welchem Quellstand und welchem Bau sie stammt. Mit der [GitHub-Kommandozeile](https://cli.github.com/) prüfbar:
+  `gh attestation verify PolyglotChatTranslator-setup-<Version>.exe --repo Eifellayer/PolyglotChatTranslator`
+- **Updates.** Das Programm lädt ein neues Setup nur von den Releases dieses Repositorys und startet es nur, wenn Größe und SHA-256 stimmen.
+
+Was das Programm auf deinem PC macht:
+
+- Es liest einen kleinen Bildbereich am Rand des Spielfensters, über den das Addon ihm Text übergibt, und bringt die Übersetzung über die Zwischenablage und Tastendrücke in den Chat. Es liest keinen Spielspeicher und steuert die Spielfigur nicht.
+- **Internet:** Es spricht nur mit dem Übersetzungsdienst, den du eingestellt hast (voreingestellt Google Übersetzer; ein KI-Dienst nur mit deinem eigenen Schlüssel), mit GitHub (Suche nach Updates, Programm llama.cpp für die lokale KI) und mit Hugging Face (einmaliger Download des Sprachmodells). Es gibt keine Statistik und keine Nutzungsdaten.
+- **Mit der lokalen KI bleibt dein Chat auf deinem PC.** Die Übersetzung läuft dann über eine Verbindung im eigenen Rechner.
+- Einstellungen und ein eingetragener Schlüssel liegen nur lokal unter `%APPDATA%\PolyglotChatTranslator`.
+
+Das Setup ist nicht signiert, weil ein Zertifikat dafür jedes Jahr Geld kostet. Deshalb zeigt Windows beim ersten Start die Warnung „Der Computer wurde durch Windows geschützt“, und manche Virenscanner prüfen die neue Datei erst einmal.
+
+Wer der fertigen Exe nicht trauen möchte, braucht sie nicht: Mit installiertem [Python](https://www.python.org/) startet `Baslat.bat` das Programm direkt aus dem Quellcode. Zusätzliche Pakete sind dafür nicht nötig.
+
 ## Fehler melden, Verbesserungen vorschlagen
 
 Am einfachsten über die [Meldeseite](https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose): „Fehler melden“ oder „Verbesserung vorschlagen“ wählen, ein Satz genügt, Deutsch oder Englisch. Dorthin führen auch `/pct bug` im Spiel (zeigt die Adresse zum Kopieren), der Knopf im Reiter „Hilfe“ und das Rechtsklick-Menü des Windows-Programms. Hilfreich bei Fehlern: die Version und die Ausgabe von `/pct debug show`. Bitte keine Zugangsdaten oder API-Schlüssel anhängen.
