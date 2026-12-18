@@ -1,6 +1,6 @@
 # Fremdquellen und Lizenzen
 
-Stand der Prüfung: 2026-12-17.
+Stand der Prüfung: 2026-12-18.
 
 ## Grundlage
 
@@ -20,6 +20,21 @@ Stand der Prüfung: 2026-12-17.
 - Schrift „Polyglot Sans JP“ (`addon/PolyglotChatTranslator/Fonts/PolyglotSansJP-Regular.ttf`): zusammengesetzt aus [Noto Sans](https://github.com/google/fonts/tree/main/ofl/notosans) und [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp), beide SIL Open Font License 1.1. Die Lizenz erlaubt Weitergabe und Veränderung; die veränderte Schrift trägt einen eigenen Namen. Lizenztext und Urheberhinweise in `Fonts/OFL-PolyglotSansJP.txt`, Bauanleitung in `tools/build_cjk_font.py`.
 - `addon/PolyglotChatTranslator/Detect.lua` (Spracherkennung) und die deutschen Texte in `Locale.lua` sind selbst geschrieben. Es wurde kein fremder Code übernommen.
 
+## Im Windows-Programm und im Setup enthalten
+
+Das Programm wird mit PyInstaller gebaut und bringt deshalb die Python-Laufzeit mit. Die Hinweise stehen in `THIRD-PARTY-NOTICES.txt`; der Build legt sie zusammen mit dem Lizenztext von Python (`licenses/Python-LICENSE.txt`) in den Programmordner.
+
+| Quelle | Lizenz | Bewertung |
+| --- | --- | --- |
+| Python-Laufzeit und Standardbibliothek | PSF License 2 | Weitergabe erlaubt, Lizenztext liegt bei |
+| Tcl/Tk (Fenster über tkinter) | Tcl/Tk-Lizenz (BSD-artig) | Weitergabe erlaubt, Text in der Python-Lizenzdatei |
+| OpenSSL | Apache-2.0 | Weitergabe erlaubt, Text in der Python-Lizenzdatei |
+| PyInstaller (Startprogramm) | GPL-2.0-or-later mit Ausnahme | Die Ausnahme erlaubt jede Lizenz für das gebaute Programm |
+| Inno Setup (baut das Setup) | Inno-Setup-Lizenz | Nutzung frei; nur Werkzeug, kein Code im Programm |
+| Pillow (nur beim Bauen, für das Symbol) | MIT-CMU | Wird nicht mitgeliefert |
+
+Das Logo und die Symbole sind mit `docs/logo/*.py` selbst gezeichnet; es sind keine Schriftdateien und keine fremden Bilder enthalten.
+
 ## Zur Laufzeit geladen (nicht im Repository, nicht im Setup)
 
 Die eingebaute lokale KI lädt erst auf Knopfdruck in den Einstellungen zwei Dateien nach `%LOCALAPPDATA%\PolyglotChatTranslator\local-ai`. Beide werden weder verändert noch mit dem Programm verteilt.
@@ -28,7 +43,6 @@ Die eingebaute lokale KI lädt erst auf Knopfdruck in den Einstellungen zwei Dat
 | --- | --- | --- |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp), Windows-Fassungen für den Prozessor und für Grafikkarten über Vulkan (fester Stand im Code: `app/localai.py`) | MIT | Wird als eigenes Programm gestartet und über eine lokale Schnittstelle angesprochen; kein Code übernommen |
 | [Gemma 3 12B](https://huggingface.co/ggml-org/gemma-3-12b-it-GGUF) und [Gemma 3 4B](https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF), 4-Bit-Fassungen von ggml-org | Gemma-Nutzungsbedingungen von Google | Erlaubt Nutzung und Weitergabe unter den Bedingungen und der Richtlinie zur verbotenen Nutzung; hier nur heruntergeladen und lokal benutzt |
-
 | Gemma 4 E2B, E4B, 12B und 26B, 4-Bit-Fassungen von [bartowski](https://huggingface.co/bartowski) (Adressen im Code: `app/localai.py`) | Apache-2.0 | Nutzung und Weitergabe erlaubt; hier nur heruntergeladen und lokal benutzt |
 
 Welche Datei geladen wird, wählt man in den Einstellungen; es ist immer nur llama.cpp und ein Modell.
@@ -36,3 +50,9 @@ Welche Datei geladen wird, wählt man in den Einstellungen; es ist immer nur lla
 ## Dienste zur Laufzeit
 
 Das Windows-Programm schickt Chattext zur Übersetzung an den eingestellten Dienst: ohne Schlüssel an Google Translate, sonst an den selbst gewählten KI-Dienst. Zur Spracherkennung dient dieselbe Google-Anfrage. Mit der eingebauten lokalen KI und dem Haken „Nur lokal übersetzen“ geht nichts davon ins Internet; das Modell erkennt die Sprache selbst.
+
+Die Google-Anfrage ohne Schlüssel nutzt, wie im Original, eine nicht dokumentierte Adresse von Google Translate. Dafür gibt es keine Zusage von Google; sie kann jederzeit gesperrt werden.
+
+## Spiel und Marken
+
+Unabhängiges Fanprojekt ohne Verbindung zu Blizzard Entertainment. Das Addon ist kostenlos, sein Code offen lesbar, und es bittet im Spiel nicht um Spenden, wie es die Addon-Richtlinie von Blizzard verlangt. Der Spendenlink steht nur außerhalb des Spiels.
