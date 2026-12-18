@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
+import time
 import urllib.parse
 import urllib.request
 
@@ -54,9 +56,11 @@ SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
 LLM_PROMPT = (
     "You translate World of Warcraft chat messages into {target}. Translate the meaning, not word "
     "by word, and never change what is said or asked. The message can be in any language. Keep game "
-    "abbreviations and jargon (LFG, LFM, WTS, WTB, DPS, tank, heal, inv, summ, pst, gz), player "
-    "names, and item, spell or place names in [brackets] as they are. Reply with the translation "
-    "only, no quotes or notes. {style}"
+    "abbreviations and jargon (LFG, LFM, WTS, WTB, DPS, tank, heal, inv, summ, pst, gz) and player "
+    "names as they are. Text that already stands in [square brackets] is a game link: copy it "
+    "unchanged, brackets included. Never put square brackets around anything yourself. A capitalised "
+    "word is not automatically a name (German capitalises every noun): translate ordinary words. "
+    "Reply with the translation only, no quotes or notes. {style}"
 )
 # Konuşma tarzı (ayar penceresinde seçilir; yalnızca yapay zekâ servislerinde geçerli; Google tek tarzda çevirir).
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesine eklenen tarif)
@@ -296,13 +300,47 @@ class Translator:
         """Fork: asks the model for own messages. If it fails or takes too long, the first model answers,
         so a message is never lost to the second one (out_failed says why, for the log)."""
         settings = self._llm(True)
+        # The addon waits a limited time for an own message (longer for a long one); main.pyw says how
+        # much of it is left for translating. The second model gets the larger part, the first the rest.
+        budget, started = getattr(self, "own_budget", 0.0), time.monotonic()
         if settings is self.config.get("openai_out"):
             try:
-                return openai_compatible(text, target, settings, timeout=OUT_TIMEOUT, exact=True, **options)
+                return openai_compatible(text, target, settings, timeout=max(OUT_TIMEOUT, budget * 0.6),
+                                         exact=True, **options)
             except TranslationError as exc:
                 self.out_failed = str(exc)
             settings = self.config.get("openai") or {}
+        elif self.config.get("openai_out"):
+            # not loaded yet (it loads in the background): once it is, it reads its instruction ahead
+            threading.Thread(target=self.warm, args=(target,), daemon=True, name="warm").start()
+        if budget:
+            left = max(6.0, budget - (time.monotonic() - started))
+            return openai_compatible(text, target, settings, timeout=left, exact=True, **options)
         return openai_compatible(text, target, settings, **options)
+
+    def warm(self, target: str, wait: float = 90.0) -> bool:
+        """Fork: lets the model for own messages read its instruction for this language before a message
+        comes. A local model on the processor needs 10 seconds and more for that; afterwards only the
+        message itself is computed. Loads the model if it is loaded on demand. True when it was done."""
+        other = self.config.get("openai_out")
+        if not other or not self.uses_llm() or not llm_ready(other) or getattr(self, "_warming", False):
+            return False
+        self._warming = True
+        try:
+            ready, deadline = getattr(self, "out_ready", None), time.monotonic() + wait
+            while ready is not None and not ready():
+                if time.monotonic() > deadline:
+                    return False
+                time.sleep(2.0)
+            settings = {**other, "extra": {**(other.get("extra") or {}), "max_tokens": 1}}
+            style = self.config.get("style") or DEFAULT_STYLE
+            try:
+                openai_compatible("ok", target, settings, style=style, timeout=wait, exact=True)
+            except TranslationError:
+                return False
+            return True
+        finally:
+            self._warming = False
 
     def offline(self) -> bool:
         """Fork: "local only" is chosen and a model is set up. Then nothing goes to the internet:

@@ -1,9 +1,12 @@
 """Yeni sürüm denetimi: GitHub'daki son sürümün numarasını sorar, daha yeniyse köprü haber verir.
-Hiçbir şey indirmez ve kurmaz; kullanıcı bağlantıya tıklayıp sürüm sayfasını kendisi açar.
-GitHub'a giden tek istek sürüm numarasını sormaktır; ayar, dil ya da metin gönderilmez."""
+GitHub'a giden istekler sürümü sormak ve dosyasını indirmektir; ayar, dil ya da metin gönderilmez.
+
+Fork: after a click the program downloads the new setup (or the addon zip) itself. Only files of this
+project's own release page are accepted, and only when their SHA-256 matches the one GitHub states."""
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -97,3 +100,76 @@ def latest_version() -> str:
     if not parse(tag):
         raise ValueError("sürüm etiketi okunamadı")
     return tag.lstrip("vV")
+
+
+# ---- fork: download and install ---------------------------------------------------------------
+DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
+SETUP_ARGS = "/SILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1"     # the setup closes and restarts the program
+
+
+def release_from(data: dict) -> dict:
+    """The parts of GitHub's release answer that are used: version and, per file, address, size, SHA-256."""
+    version = (data.get("tag_name") or "").lstrip("vV")
+    if not parse(version):
+        raise ValueError("no version in the release")
+    assets = {}
+    for item in data.get("assets") or []:
+        digest = item.get("digest") or ""
+        assets[item.get("name") or ""] = {
+            "name": item.get("name") or "", "url": item.get("browser_download_url") or "",
+            "size": int(item.get("size") or 0), "sha256": digest[7:].lower() if digest.startswith("sha256:") else ""}
+    return {"version": version, "assets": assets}
+
+
+def latest_release() -> dict:
+    request = urllib.request.Request(API_URL, headers={
+        "User-Agent": "PolyglotChatTranslator-bridge", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        return release_from(json.loads(response.read().decode("utf-8")))
+
+
+def pick(release: dict, kind: str) -> dict:
+    """The release's setup ("setup", .exe) or addon ("addon", .zip) file. ValueError when it cannot be trusted."""
+    ending = ".exe" if kind == "setup" else ".zip"
+    for name, asset in release["assets"].items():
+        if name == f"PolyglotChatTranslator-{kind}-{release['version']}{ending}":
+            if not asset["url"].startswith(DOWNLOAD_PREFIX) or len(asset["sha256"]) != 64 or asset["size"] <= 0:
+                raise ValueError("the release file has no usable address or checksum")
+            return asset
+    raise ValueError("the release has no such file")
+
+
+def download(asset: dict, folder: str, progress=None, opener=urllib.request.urlopen) -> str:
+    """Downloads into folder and returns the path. The file only gets its name once size and SHA-256 match."""
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, os.path.basename(asset["name"]))
+    part, sha, got = path + ".part", hashlib.sha256(), 0
+    request = urllib.request.Request(asset["url"], headers={"User-Agent": "PolyglotChatTranslator-bridge"})
+    with opener(request, timeout=60) as response, open(part, "wb") as out:
+        while True:
+            block = response.read(1 << 16)
+            if not block:
+                break
+            out.write(block)
+            sha.update(block)
+            got += len(block)
+            if progress:
+                progress(min(100, got * 100 // asset["size"]))
+    if got != asset["size"] or sha.hexdigest() != asset["sha256"]:
+        os.remove(part)
+        raise ValueError("the downloaded file does not match its checksum")
+    os.replace(part, path)
+    return path
+
+
+def installed_by_setup() -> bool:
+    """True for a copy installed by the setup; a copy unpacked from the zip is updated by hand."""
+    return bool(getattr(sys, "frozen", False)) and os.path.exists(
+        os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "unins000.exe"))
+
+
+def run_setup(path: str) -> None:
+    """Starts the downloaded setup. Windows asks for permission itself; the setup closes this program."""
+    result = ctypes.windll.shell32.ShellExecuteW(None, "open", path, SETUP_ARGS, None, 1)
+    if result <= 32:
+        raise OSError(f"the setup could not be started ({result})")

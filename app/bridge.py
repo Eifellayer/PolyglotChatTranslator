@@ -210,6 +210,25 @@ def _exe_name(pid: int) -> str:
     return _exe_cache[pid]
 
 
+def game_exe_path(title: str = "World of Warcraft") -> str:
+    """Fork: full path of the running game's program ("" when the game is not running). Tells the
+    addon installer which game folder is in use; only the file name of the process is asked."""
+    hwnd = find_game_window(title)
+    if not hwnd:
+        return ""
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+    if not handle:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(1024)
+        size = wintypes.DWORD(len(buf))
+        return buf.value if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)) else ""
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def find_game_window(title: str = "World of Warcraft") -> int | None:
     """Başlığı eşleşen (yoksa oyunun exe'sine ait) en büyük görünür pencereyi döndürür."""
     by_title: list[tuple[int, int]] = []

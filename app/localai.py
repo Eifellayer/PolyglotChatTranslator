@@ -392,6 +392,9 @@ def setup_start(on_progress=None, on_done=None, root: str | None = None,
 
 
 def command(root: str | None = None, out: bool = False) -> list[str]:
+    # The model for own messages runs on the processor, where a cancelled request only stops between
+    # two batches: small batches let it stop within a few seconds instead of blocking the first model.
+    batch = "64" if out else "256"
     return [server_path(root), "-m", model_path(root, out), "--host", HOST, "--port", str(_port(out)),
             "-c", str(CONTEXT), "-t", str(threads()), "-ngl", gpu_layers(root, out), "-fit", "off",
             "--alias", _alias(out), "--no-webui",
@@ -399,7 +402,7 @@ def command(root: str | None = None, out: bool = False) -> list[str]:
             # so only the new chat line is computed. Gemma uses sliding-window attention, whose cache can
             # only be reused with --swa-full; 8-bit cache entries keep that small. No mmap: the model is
             # held once in RAM instead of being counted twice next to its repacked copy.
-            "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--load-mode", "none",
+            "-np", "2", "-b", batch, "-ub", batch, "--cache-ram", "0", "--load-mode", "none",
             "--swa-full", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0",
             # Gemma 4 thinks before it answers unless told not to: a chat line then took 15 to 30 seconds
             # instead of one or two, and the largest one never finished in time.

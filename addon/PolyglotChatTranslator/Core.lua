@@ -57,6 +57,11 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
 F.OWN_WAIT = 25                    -- own message: seconds this fork's program may take to type it
+F.OWN_PER, F.OWN_MAX = 4, 60       -- plus one second per 4 bytes of the message, at most 60 in all
+-- A long message takes a local model longer. Addon and program compute the same limit from the message
+-- itself, so nothing has to be asked or typed in the game for it.
+function F.OwnWait(body) return math.min(F.OWN_MAX, F.OWN_WAIT + math.floor(#(body or "") / F.OWN_PER)) end
+TF.OwnWait = F.OwnWait
 F.KIND_PREFETCH = 11               -- "label\ntext": fork, translate an incoming line ahead (an original program skips it)
 F.KIND_READY = 12                  -- "": the receiver box has the keyboard, the program may paste now (push)
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
@@ -695,7 +700,9 @@ end
 local languagesAgainAt, languagesResentAt, oldProgramNoted
 
 -- Fork: a third line says how long this addon waits for an own message (the original program ignores it).
-local function LanguagesPayload() return DB.offlineMy .. "\n" .. DB.offlineGame .. "\n" .. F.OWN_WAIT end
+local function LanguagesPayload()
+    return DB.offlineMy .. "\n" .. DB.offlineGame .. "\n" .. F.OWN_WAIT .. "\n" .. F.OWN_PER .. "\n" .. F.OWN_MAX
+end
 
 -- again: kare kaçırılmasın diye RETRY_AT sonra bir kez daha (o anki dillerle) gösterilir.
 local function SendLanguages(again)
@@ -1706,7 +1713,7 @@ local function SendAuto(text, label, body, again, target)
     SendToApp(kind, head .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     -- Fork: this fork's program may translate with a local model, which takes longer than an online
     -- service; it types the message up to F.OWN_WAIT seconds later. The original program gives up after 5.
-    local wait = DB.pushProgram and DB.languagesSet and F.OWN_WAIT or TYPE_WAIT
+    local wait = DB.pushProgram and DB.languagesSet and F.OwnWait(body) or TYPE_WAIT
     local deadline = GetTime() + wait
     passUntil, passSource = deadline, text
     F.passTarget = target

@@ -203,6 +203,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 ; köprü gizli başlar: oyun açıksa hemen, değilse oyun açılınca görünür.
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: not StartHidden
 Filename: "{app}\{#AppExe}"; Parameters: "--with-game"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: StartHidden
+; Fork: an update started by the program itself (/SILENT /RELAUNCH=1) starts the program again, not elevated.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: Relaunch
 
 [Code]
 const
@@ -212,6 +214,11 @@ const
 
 var
   WasInstalled: Boolean;                         { kurulumdan önce aynı klasörde program vardı (güncelleme) }
+
+function Relaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 function StartHidden(): Boolean;
 begin

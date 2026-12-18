@@ -43,7 +43,9 @@ EXTRA = [("fix", "hat jemant lust auf die instanz heute abend?"), ("fix", "can s
          ("rp", "bin gleich zurück, muss kurz afk"), ("rp", "hat wer lust mit in die höhle zu kommen?"),
          # Own messages into languages with another script: nothing may be dropped (greeting plus noun).
          ("ja", "Hallo Bär"), ("ja", "Hallo, wie geht es dir?"), ("ja", "danke für die Gruppe, bis morgen"),
-         ("zh-CN", "Hallo Bär"), ("ko", "Hallo Bär"), ("ru", "Hallo Bär")]
+         ("zh-CN", "Hallo Bär"), ("ko", "Hallo Bär"), ("ru", "Hallo Bär"),
+         ("en", "hat jemand [Donnerzorn, Gesegnete Klinge des Windsuchers] gesehen? Hansi sucht das"),
+         ("pl", "wir warten noch auf den Heiler, dann gehen wir in die Höhle")]
 
 
 def run_extra() -> list[str]:

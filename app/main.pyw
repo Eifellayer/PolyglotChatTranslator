@@ -53,6 +53,7 @@ import popup  # noqa: E402
 import settings  # noqa: E402
 import shortcut  # noqa: E402
 import translator  # noqa: E402
+import addoninstall  # noqa: E402
 import updates  # noqa: E402
 import welcome  # noqa: E402
 from i18n import tr  # noqa: E402
@@ -138,7 +139,10 @@ STARTUP_LABEL = "Windows açılınca başlat (oyun açılınca görünür)"
 SHORTCUT_LABEL = "Masaüstüne ve Başlat menüsüne kısayol ekle"
 UPDATE_LABEL = "Yeni sürüm çıkınca haber ver"
 SHORTCUT_KEY = "shortcut_for"                        # config.json: kısayolların yazıldığı exe
-MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "First steps...", None, "Temizle", "Tanılama görüntüsü kaydet",
+ADDON_LABEL = "Install or update the game addon..."
+CHECK_LABEL = "Check for a new version now"
+MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "First steps...", ADDON_LABEL, CHECK_LABEL, None,
+               "Temizle", "Tanılama görüntüsü kaydet",
                "Ayar dosyasını aç", None, STARTUP_LABEL, UPDATE_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
                "Tamamen kapat")
 
@@ -606,22 +610,30 @@ class App:
         self.log.tag_bind("link", "<Button-1>", lambda _e: webbrowser.open(updates.RELEASES_URL))
         self.log.tag_bind("link", "<Enter>", lambda _e: self.log.configure(cursor="hand2"))
         self.log.tag_bind("link", "<Leave>", lambda _e: self.log.configure(cursor="arrow"))
+        # Fork: one-click actions in the log (update the program, install the addon).
+        for tag, action in (("do_update", self.update_now), ("do_addon", self.install_addon)):
+            self.log.tag_configure(tag, foreground=GOLD, font=small, underline=True, lmargin1=12, lmargin2=12)
+            self.log.tag_bind(tag, "<Button-1>", lambda _e, run=action: run())
+            self.log.tag_bind(tag, "<Enter>", lambda _e: self.log.configure(cursor="hand2"))
+            self.log.tag_bind(tag, "<Leave>", lambda _e: self.log.configure(cursor="arrow"))
 
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label=tr(MENU_LABELS[0]), command=self.open_settings)
         self.menu.add_command(label=tr(MENU_LABELS[1]), command=self.open_welcome)
+        self.menu.add_command(label=tr(MENU_LABELS[2]), command=self.install_addon)
+        self.menu.add_command(label=tr(MENU_LABELS[3]), command=self.check_now)
         self.menu.add_separator()
-        self.menu.add_command(label=tr(MENU_LABELS[3]), command=self._clear)
-        self.menu.add_command(label=tr(MENU_LABELS[4]), command=self._save_diagnostic)
-        self.menu.add_command(label=tr(MENU_LABELS[5]), command=lambda: os.startfile(CONFIG_PATH))
+        self.menu.add_command(label=tr(MENU_LABELS[5]), command=self._clear)
+        self.menu.add_command(label=tr(MENU_LABELS[6]), command=self._save_diagnostic)
+        self.menu.add_command(label=tr(MENU_LABELS[7]), command=lambda: os.startfile(CONFIG_PATH))
         self.menu.add_separator()
         self.startup_var = tk.BooleanVar(value=startup_enabled())
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[7]), variable=self.startup_var, command=self._toggle_startup)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[9]), variable=self.startup_var, command=self._toggle_startup)
         self.update_var = tk.BooleanVar(value=bool(self.config.get("update_check", True)))
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[8]), variable=self.update_var, command=self._toggle_updates)
-        self.menu.add_command(label=tr(MENU_LABELS[9]), command=self._create_shortcuts)
-        self.menu.add_command(label=tr(MENU_LABELS[10]), command=self.hide)
-        self.menu.add_command(label=tr(MENU_LABELS[11]), command=self.quit)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[10]), variable=self.update_var, command=self._toggle_updates)
+        self.menu.add_command(label=tr(MENU_LABELS[11]), command=self._create_shortcuts)
+        self.menu.add_command(label=tr(MENU_LABELS[12]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[13]), command=self.quit)
         for widget in (self.log, header, title, version, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
@@ -649,6 +661,8 @@ class App:
             except OSError:
                 logging.exception("Ayarlar kaydedilemedi")
         self._update_told = ""                           # haber verilen son sürüm (aynısı tekrar yazılmaz)
+        self._addon_told = ""                            # fork: addon state that was already said
+        self._busy = set()                               # fork: "update" / "addon" while a download runs
         root.after(5000, self._check_updates)
         self.reader = bridge.BridgeReader(
             on_frame=lambda frame: self.events.put(("frame", frame)),
@@ -750,31 +764,168 @@ class App:
             self._check_updates(schedule=False)
 
     # ---- yeni sürüm ----------------------------------------------------------------
-    def _check_updates(self, schedule: bool = True):
+    def _check_updates(self, schedule: bool = True, asked: bool = False):
         """GitHub'daki son sürümü arka planda sorar; daha yeniyse _drain pencereye yazar. Günde bir tekrarlar."""
         if schedule:
             self.root.after(updates.CHECK_EVERY_SECONDS * 1000, self._check_updates)
-        if not self.config.get("update_check", True) or not self.version:
+        if not asked and (not self.config.get("update_check", True) or not self.version):
             return
+        self._asked_version = asked
 
         def work():
             try:
                 latest = updates.latest_version()
             except Exception as exc:                     # ağ yok, GitHub yanıt vermedi: sessizce geç
                 trace.info("sürüm denetimi yapılamadı: %s", type(exc).__name__)
+                if asked:
+                    self._say(tr("The version could not be checked. Is the internet reachable?"), "error")
                 return
             self.events.put(("update", latest))
+            self._look_at_addon(latest, asked)
 
         threading.Thread(target=work, daemon=True, name="update-check").start()
 
     def _on_update(self, latest: str):
-        if not updates.is_newer(latest, self.version) or latest == self._update_told:
+        asked, self._asked_version = getattr(self, "_asked_version", False), False
+        if not updates.is_newer(latest, self.version):
+            if asked:
+                self._write([(tr("The program is up to date ({}).").format(self.version or latest), "note")])
+            return
+        if latest == self._update_told and not asked:
             return
         self._update_told = latest
         trace.info("yeni sürüm var: %s (bu: %s)", latest, self.version)
+        if updates.installed_by_setup():                 # fork: one click downloads and installs it
+            self._write([(tr("New version {} (you have {}). Your settings are kept.").format(latest, self.version), "note"),
+                         (tr("▶ Click here to update now"), "do_update")])
+            return
         self._write([(tr("Yeni sürüm var: {} (sizdeki {}). Kurulumu indirip çalıştırın; köprüyü kapatmanız "
                          "gerekmez, ayarlar korunur.").format(latest, self.version), "note"),
                      (tr("İndirme sayfasını açmak için tıklayın"), "link")])
+
+    # ---- fork: update and addon with one click ---------------------------------------
+    def _say(self, text: str, tag: str = "note") -> None:
+        """Writes a line from any thread."""
+        self.events.put(("done", lambda: self._write([(text, tag)])))
+
+    def check_now(self):
+        self._write([(tr("Checking for a new version…"), "note")])
+        self._check_updates(schedule=False, asked=True)
+
+    def _percent(self, text: str):
+        """A progress callback that writes one line per 25 percent."""
+        shown = {"mark": -1}
+
+        def progress(pct: int) -> None:
+            mark = pct // 25
+            if mark != shown["mark"]:
+                shown["mark"] = mark
+                self._say(tr(text).format(mark * 25))
+        return progress
+
+    def update_now(self):
+        """Downloads the new setup and starts it. The setup closes this program and starts the new one."""
+        if "update" in self._busy:
+            return
+        self._busy.add("update")
+        self._write([(tr("Downloading the new version…"), "note")])
+
+        def work():
+            try:
+                release = updates.latest_release()
+                path = updates.download(updates.pick(release, "setup"), os.path.join(DATA_DIR, "update"),
+                                        self._percent("Downloading the new version… {} %"))
+                self._say(tr("Starting the setup. Windows asks once for permission; the program restarts by itself."))
+                updates.run_setup(path)
+            except Exception as exc:
+                logging.exception("update failed")
+                why = type(exc).__name__                  # the name "exc" is gone when the lambda runs
+                self.events.put(("done", lambda: self._write([
+                    (tr("The update did not work: {}").format(why), "error"),
+                    (tr("İndirme sayfasını açmak için tıklayın"), "link")])))
+            finally:
+                self._busy.discard("update")
+
+        threading.Thread(target=work, daemon=True, name="update").start()
+
+    def _game_paths(self) -> list[str]:
+        """Hints for where the game is: the running game's program and the folder remembered earlier."""
+        hints = [self.config.get("game_folder") or ""]
+        try:
+            hints.append(bridge.game_exe_path(self.config["game_window_title"]))
+        except Exception:
+            pass
+        return [h for h in hints if h]
+
+    def _look_at_addon(self, latest: str, asked: bool = False) -> None:
+        """Background: says once when the addon is missing in the game or older than the newest version."""
+        folders = addoninstall.game_folders(self._game_paths())
+        if not folders:
+            return
+        versions = [addoninstall.installed_version(f) for f in folders]
+        have = [v for v in versions if v]
+        if have and not any(updates.is_newer(latest, v) for v in have):
+            return
+        state = "missing" if not have else "old:" + latest
+        if state == self._addon_told and not asked:
+            return
+        self._addon_told = state
+        line = (tr("The game addon is not installed yet.") if not have else
+                tr("The game addon is older ({}) than the newest version ({}).").format(min(have, key=updates.parse), latest))
+        self.events.put(("done", lambda: self._write([(line, "note"), (tr("▶ Click here to install the addon now"), "do_addon")])))
+
+    def install_addon(self):
+        """Downloads the addon of the newest version and puts it into every game folder found."""
+        if "addon" in self._busy:
+            return
+        folders = addoninstall.game_folders(self._game_paths())
+        if not folders:
+            from tkinter import filedialog
+            self._write([(tr("The game folder was not found. Please choose the folder \"World of Warcraft\"."), "note")])
+            chosen = filedialog.askdirectory(parent=self.root, title=tr("Choose the folder \"World of Warcraft\""))
+            folders = addoninstall.game_folders([chosen]) if chosen else []
+            if not folders:
+                if chosen:
+                    self._write([(tr("No game version was found in that folder."), "error")])
+                return
+            self.config["game_folder"] = os.path.dirname(folders[0])
+            try:
+                save_config(self.config)
+                self._config_mtime = config_mtime()
+            except OSError:
+                logging.exception("Ayarlar kaydedilemedi")
+        self._busy.add("addon")
+        self._write([(tr("Downloading the game addon…"), "note")])
+
+        def work():
+            try:
+                release = updates.latest_release()
+                path = updates.download(updates.pick(release, "addon"), os.path.join(DATA_DIR, "update"))
+                done, failed = [], []
+                for folder in folders:
+                    try:
+                        addoninstall.install(path, folder)
+                        done.append(folder)
+                    except OSError:
+                        logging.exception("addon install failed: %s", folder)
+                        failed.append(folder)
+                lines = [(tr("✔ Addon {} installed in: {}").format(release["version"], folder), "note") for folder in done]
+                if done:
+                    lines.append((tr("If the game is running: close it completely and start it again."), "note"))
+                    self._addon_told = ""
+                lines += [(tr("Could not write to: {} (start the program once as administrator, or use CurseForge)")
+                           .format(folder), "error") for folder in failed]
+                self.events.put(("done", lambda: self._write(lines)))
+            except Exception as exc:
+                logging.exception("addon download failed")
+                why = type(exc).__name__
+                self.events.put(("done", lambda: self._write([
+                    (tr("The addon could not be installed: {}").format(why), "error"),
+                    (tr("İndirme sayfasını açmak için tıklayın"), "link")])))
+            finally:
+                self._busy.discard("addon")
+
+        threading.Thread(target=work, daemon=True, name="addon-install").start()
 
     def _create_shortcuts(self) -> bool:
         """Program kapatılınca yeniden açmak için masaüstüne ve Başlat menüsüne kısayol koyar.
@@ -1413,8 +1564,11 @@ class App:
     def _apply_game_languages(self, text: str):
         """Eklentide seçilen diller ("benim dilim\noyun dili"). Diller oyundan seçilir: ayar buna göre
         düzeltilip kaydedilir, ayar penceresindeki dil kutuları bu oturumda kilitlenir."""
-        my, game, wait = (text.split("\n") + ["", "", ""])[:3]
+        my, game, wait, per, most = (text.split("\n") + ["", "", "", "", ""])[:5]
         self.own_wait = float(wait) if wait.isdigit() else 0.0      # fork: see OWN_MARGIN
+        # A longer message gets more time: one second per `per` bytes, at most `most` (see _own_limit).
+        self.own_per = float(per) if per.isdigit() and int(per) > 0 else 0.0
+        self.own_max = float(most) if most.isdigit() else 0.0
         if my not in translator.LANGUAGE_NAMES or game not in translator.LANGUAGE_NAMES:
             trace.info("oyundan gelen diller tanınmadı: %r", text[:40])
             return
@@ -1429,6 +1583,9 @@ class App:
         except OSError:
             logging.exception("Ayarlar kaydedilemedi")
         self._write([(tr("Diller oyundaki eklentiden alındı."), "note"), self._provider_note()])
+        # Fork: a language was just chosen, so an own message is about to come: load the model for own
+        # messages now and let it read its instruction, instead of when the message is already waiting.
+        threading.Thread(target=self.translator.warm, args=(game,), daemon=True, name="warm").start()
 
     def _collect_part(self, text: str) -> str | None:
         """Parçalı isteğin bir parçasını saklar; hepsi gelince birleşik isteği döndürür."""
@@ -1464,6 +1621,9 @@ class App:
         started = time.monotonic()
         if outgoing is None:
             outgoing = target == self.config["game_language"]
+        if mode in ("auto", "fix-auto", "rp-auto"):      # fork: this message's time limit, as the addon counts it
+            self.own_now = self._own_limit(prefix + "\n" + text)
+            self.translator.own_budget = max(0.0, self.own_now - OWN_MARGIN - 1.0)
 
         def work():
             nonlocal request_id
@@ -1543,12 +1703,21 @@ class App:
 
         self.pool.submit(guarded)
 
+    def _own_limit(self, body: str) -> float:
+        """Fork: seconds the addon waits for this own message. Both sides compute it from the message,
+        so the program never types after the addon has given up. 0 with the original addon."""
+        wait, per = getattr(self, "own_wait", 0.0), getattr(self, "own_per", 0.0)
+        if not wait or not per:
+            return wait
+        return min(getattr(self, "own_max", 0.0) or wait, wait + len(body.encode("utf-8")) // per)
+
     def _type_line(self, line: str, started: float) -> bool:
         """Satırı oyunun sohbet kutusuna yazıp gönderir (kilit altında çağrılır). Olmazsa False."""
         if len(line.encode("utf-8")) > CHAT_BYTE_LIMIT or not set_clipboard(line):
             return False
         time.sleep(max(0.0, AUTO_MIN_SECONDS - (time.monotonic() - started)))   # sohbet kutusu kapansın
-        if time.monotonic() - started > max(AUTO_MAX_SECONDS, getattr(self, "own_wait", 0.0) - OWN_MARGIN):
+        limit = getattr(self, "own_now", 0.0) or getattr(self, "own_wait", 0.0)
+        if time.monotonic() - started > max(AUTO_MAX_SECONDS, limit - OWN_MARGIN):
             return False
         typed = bridge.type_into_chat(self.reader.hwnd)
         trace.info("sohbete yaz: %s", "tamam" if typed else "olmadı (" + bridge.last_failure + ")")
