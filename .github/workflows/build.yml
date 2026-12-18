@@ -104,8 +104,8 @@ jobs:
           gh release view "$env:RELEASE_TAG" --repo "${{ github.repository }}" *> $null
           if ($LASTEXITCODE -ne 0) {
             $version = $env:RELEASE_TAG.TrimStart("v")
-            $notes = python -c "import re,sys; t=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## '+re.escape(sys.argv[1])+r'\b.*?\n(.*?)(?=^## |\Z)', t, re.S|re.M); print(m.group(1).strip() if m else '')" $version
-            Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+            # Python writes the file itself: piping the text through PowerShell garbled the umlauts.
+            python -c "import re,sys; t=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## '+re.escape(sys.argv[1])+r'\b.*?\n(.*?)(?=^#{1,2} |\Z)', t, re.S|re.M); open('release-notes.md','w',encoding='utf-8',newline='\n').write(m.group(1).strip() if m else '')" $version
             gh release create "$env:RELEASE_TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Polyglot Chat Translator $version" --notes-file release-notes.md
             "created=true" >> $env:GITHUB_OUTPUT
           }
