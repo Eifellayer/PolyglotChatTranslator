@@ -3516,6 +3516,46 @@ def test_fork_program_pushes_a_finished_translation_without_enter():
     body = source[source.index("def paste_only"):source.index("def paste_only") + 600]
     assert "VK_RETURN" not in body and "VK_RETURN" not in source[source.index("def paste_replace"):source.index("def paste_only")]
 
+def test_fork_local_ai_second_model_for_own_messages():
+    main = _bridge_main()
+    la, tr = main.localai, main.translator
+    try:
+        la.select("g4-e4b", 2, "g4-12b")
+        assert la.OUT_KEY == "g4-12b" and la.ram_gb() == 6 + 9
+        incoming, outgoing = la.settings(), la.settings(True)
+        assert incoming["base_url"].endswith(":8573/v1") and outgoing["base_url"].endswith(":8574/v1")
+        assert incoming["model"] != outgoing["model"]
+        first, second = la.command("/x"), la.command("/x", True)
+        assert first[first.index("--port") + 1] == "8573" and second[second.index("--port") + 1] == "8574"
+        assert second[second.index("-m") + 1].endswith("gemma-4-12B-it-Q4_K_M.gguf")
+        assert second[second.index("-ngl") + 1] == "0", "the graphics memory belongs to the model that reads the chat"
+        la.select("g4-e4b", 0, "g4-e4b")
+        assert la.OUT_KEY == "" and la.settings(True) == la.settings(), "the same model twice is one model"
+        la.select("large")
+        assert la.OUT_KEY == ""
+    finally:
+        la.select(la.DEFAULT_MODEL)
+
+    asked = []
+    original = tr.openai_compatible
+    tr.openai_compatible = lambda text, target, settings, *a, **kw: asked.append(settings["model"]) or "x " + text
+    try:
+        config = {"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "fast"},
+                  "openai_out": {"base_url": "http://127.0.0.1:8574/v1", "model": "careful"}}
+        t = tr.Translator(config)
+        t.translate("hello there", "de")
+        t.translate("hallo zusammen", "en", outgoing=True)
+        t.correct("hat jemant lust", "de")
+        t.roleplay("bin gleich da", "de")
+        assert asked == ["fast", "careful", "careful", "careful"], asked
+        config["openai_out"] = None
+        t.clear_cache()
+        del asked[:]
+        t.translate("hallo zusammen", "en", outgoing=True)
+        assert asked == ["fast"], "without a second model everything goes to the one"
+    finally:
+        tr.openai_compatible = original
+
 def test_fork_a_lost_answer_is_fetched_again_and_the_program_stays_up():
     lua, g = _fork_boot(", autoIn = true")
     tf = g.PolyglotChatTranslator

@@ -278,6 +278,14 @@ class Translator:
     def uses_llm(self) -> bool:
         return self.config.get("provider") == "openai" and llm_ready(self.config.get("openai") or {})
 
+    def _llm(self, outgoing: bool = False) -> dict:
+        """Fork: the AI service's settings. For the player's own messages a second model can be set
+        ("openai_out", written by the settings window for the built-in local AI)."""
+        other = self.config.get("openai_out") if outgoing else None
+        if other and self.uses_llm() and llm_ready(other):
+            return other
+        return self.config.get("openai") or {}
+
     def offline(self) -> bool:
         """Fork: "local only" is chosen and a model is set up. Then nothing goes to the internet:
         no Google fallback and no language detection through Google."""
@@ -293,12 +301,13 @@ class Translator:
     def clear_cache(self) -> None:
         self._cache.clear()
 
-    def translate(self, text: str, target: str) -> str:
-        key = (text, target)
+    def translate(self, text: str, target: str, outgoing: bool = False) -> str:
+        """outgoing: the player's own message (fork: it may go to a second, more careful model)."""
+        key = (text, target) if not (outgoing and self.config.get("openai_out")) else ("out:" + target, text)
         if key not in self._cache:
             if self.uses_llm():
                 try:
-                    result = openai_compatible(text, target, self.config.get("openai") or {},
+                    result = openai_compatible(text, target, self._llm(outgoing),
                                                self.config.get("style") or DEFAULT_STYLE)
                 except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
                     self.last_fallback = str(exc)
@@ -356,7 +365,7 @@ class Translator:
         key = ("fix:" + language, text)
         if key not in self._cache:
             try:
-                result = openai_compatible(text, language, self.config.get("openai") or {},
+                result = openai_compatible(text, language, self._llm(True),
                                            prompt=CORRECT_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
                 result = result.strip().strip('"').strip()
             except TranslationError:
@@ -376,7 +385,7 @@ class Translator:
         key = ("rp:" + language, text)
         if key not in self._cache:
             try:
-                result = openai_compatible(text, language, self.config.get("openai") or {},
+                result = openai_compatible(text, language, self._llm(True),
                                            prompt=ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
                 result = tidy_roleplay(text, result)
             except TranslationError:

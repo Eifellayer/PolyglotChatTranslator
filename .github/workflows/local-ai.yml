@@ -12,6 +12,9 @@ on:
       models:
         description: "Beim Vergleich: Modelle (Schlüssel aus app/localai.py), durch Komma getrennt"
         default: "small,large"
+      pair:
+        description: "Zwei Modelle nebeneinander prüfen: <eingehend>,<eigene Nachrichten> (leer = aus)"
+        default: ""
 
 permissions:
   contents: read
@@ -30,5 +33,6 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
           MODELS: ${{ inputs.models }}
+          PAIR: ${{ inputs.pair }}
         run: |
           if ("${{ inputs.compare }}" -eq "true") { python tools/compare_local_models.py } else { python tools/check_local_ai.py }

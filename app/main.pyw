@@ -70,6 +70,8 @@ DEFAULT_CONFIG = {
     "ui_language": "",                               # "de" / "en" / "tr"; boşsa Windows'un diline göre
     "local_model": "large",                          # fork: model of the built-in local AI (a key of localai.MODELS)
     "local_gpu_gb": 0,                               # fork: GB of graphics memory the local AI may use (0: none)
+    "local_model_out": "",                           # fork: second model for own messages ("" = the same one)
+    "openai_out": None,                              # fork: its service settings, written by the settings window
     "offline": False,                                # fork: translate locally only, nothing to the internet
     "provider": "google",
     "service": "google",
@@ -89,7 +91,8 @@ DEFAULT_CONFIG = {
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
-                 "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb")
+                 "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb",
+                 "local_model_out", "openai_out")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -963,8 +966,9 @@ class App:
         if self.config.get("service") != "builtin" or self.config.get("provider") != "openai":
             localai.stop()
             return
-        localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"))
-        if not localai.installed():
+        localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),
+                       self.config.get("local_model_out"))
+        if not localai.installed_all():
             self._write([(tr("The local AI is not set up yet: Settings > Translation service > Set up local AI."), "error")])
             return
         self._write([(tr("Loading the local AI… (takes a moment after the start)"), "note")])
@@ -1358,6 +1362,8 @@ class App:
                         return
                     result, source = self.translator.translate_detect(text, target)
                     request_id = with_source(request_id, source)
+                elif outgoing and self.config.get("openai_out"):
+                    result = self.translator.translate(text, target, outgoing=True)   # fork: second model
                 else:
                     result = self.translator.translate(text, target)
             except TranslationError as exc:

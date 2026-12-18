@@ -144,7 +144,7 @@ def open_settings(app) -> None:
     local_state = tk.StringVar(value="")
     ttk.Label(local_frame, textvariable=local_state, wraplength=300, style="TF.Hint.TLabel").pack(side="left", padx=8)
     local_busy = {"on": False}
-    localai.select(config.get("local_model"), config.get("local_gpu_gb"))
+    localai.select(config.get("local_model"), config.get("local_gpu_gb"), config.get("local_model_out"))
     # Fork: all models to choose from, smallest first; memory in use and download size in the label.
     size_labels = {key: tr("{name} (about {ram} GB memory, download {size} GB)").format(
                        name=m["title"], ram=m["ram_gb"], size=("%.1f" % (m["download_mb"] / 1000)).replace(".", tr(".")))
@@ -161,28 +161,43 @@ def open_settings(app) -> None:
     gpu_box.pack(side="left")
     ttk.Label(gpu_frame, text=tr("Faster with a graphics card; what does not fit stays on the processor."),
               wraplength=260, style="TF.Hint.TLabel").pack(side="left", padx=8)
+    # Fork: a second model for the player's own messages (translation, spelling, roleplay)
+    same_label = tr("Same model as for incoming messages")
+    out_of = {same_label: "", **size_of}
+    local_out = tk.StringVar(value=size_labels.get(localai.OUT_KEY, same_label))
+    out_frame = ttk.Frame(body, style="TF.TFrame")
+    ttk.Label(out_frame, text=tr("Own messages:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
+    out_box = ttk.Combobox(out_frame, textvariable=local_out, values=[same_label] + list(size_labels.values()),
+                           state="readonly", width=46, style="TF.TCombobox")
+    out_box.pack(side="left")
+    ttk.Label(out_frame, text=tr("A second model for what you write. Both are kept in memory then."),
+              wraplength=200, style="TF.Hint.TLabel").pack(side="left", padx=8)
     local_size = tk.StringVar(value=size_labels[localai.MODEL_KEY])
     size_box = ttk.Combobox(body, textvariable=local_size, values=list(size_labels.values()), state="readonly",
                             width=46, style="TF.TCombobox")
 
+    def select_local() -> None:
+        localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()], out_of[local_out.get()])
+
     def size_changed(_event=None) -> None:
-        localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()])
+        select_local()
         local_refresh()
     size_box.bind("<<ComboboxSelected>>", size_changed)
+    out_box.bind("<<ComboboxSelected>>", size_changed)
     gpu_box.bind("<<ComboboxSelected>>", size_changed)
 
     def local_refresh() -> None:
         if local_busy["on"]:
             return
-        if localai.installed():
+        if localai.installed_all():
             local_button.configure(text=tr("Remove local AI"), state="normal")
-            local_state.set(tr("Local AI is set up."))
+            local_state.set(tr("Local AI is set up.") + " " + tr("Memory in use: about {} GB.").format(localai.ram_gb()))
         else:
-            local_button.configure(text=tr("Set up local AI (downloads about {} MB once)").format(localai.DOWNLOAD_MB), state="normal")
+            local_button.configure(text=tr("Set up local AI (downloads about {} MB once)").format(localai.missing_mb()), state="normal")
             local_state.set(tr("Not set up yet. Downloads llama.cpp and the language model once; after that everything runs on this computer."))
 
     def local_click() -> None:
-        if localai.installed():
+        if localai.installed_all():
             localai.remove()
             local_refresh()
             return
@@ -238,10 +253,12 @@ def open_settings(app) -> None:
             model_entry.grid_remove()
             size_box.grid(row=10, column=1, sticky="w", pady=3)
             gpu_frame.grid(row=16, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            out_frame.grid(row=17, column=0, columnspan=2, sticky="w", pady=(6, 0))
             local_refresh()
         else:
             local_frame.grid_remove()
             gpu_frame.grid_remove()
+            out_frame.grid_remove()
             size_box.grid_remove()
             model_entry.grid()
             key_link.grid()
@@ -266,21 +283,21 @@ def open_settings(app) -> None:
     def llm_settings() -> dict:
         preset = chosen()
         if preset["id"] == "builtin":
-            localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()])
+            select_local()
             return localai.settings()
         extra = preset["extra"] if preset["id"] != "custom" else (saved.get("extra") or {})
         return {"base_url": base_url.get().strip(), "model": model.get().strip(),
                 "api_key": api_key.get().strip(), "extra": extra}
 
     # ---- deneme ----
-    ttk.Separator(body, style="TF.TSeparator").grid(row=16, column=0, columnspan=2, sticky="we", pady=10)
+    ttk.Separator(body, style="TF.TSeparator").grid(row=20, column=0, columnspan=2, sticky="we", pady=10)
     test_frame = ttk.Frame(body, style="TF.TFrame")
     ttk.Entry(test_frame, textvariable=sample, width=40, style="TF.TEntry").pack(side="left")
     test_button = ttk.Button(test_frame, text=tr("Dene"), style="TF.TButton")
     test_button.pack(side="left", padx=6)
-    row(17, tr("Deneme cümlesi"), test_frame)
+    row(21, tr("Deneme cümlesi"), test_frame)
     ttk.Label(body, textvariable=result, wraplength=470, style="TF.Result.TLabel").grid(
-        row=18, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        row=22, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
     def test() -> None:
         text, target = sample.get().strip(), code_of[game_language.get()]
@@ -329,11 +346,17 @@ def open_settings(app) -> None:
         else:
             config["provider"] = "openai"
             config["openai"] = llm_settings()
+        # Fork: the second model for own messages exists only for the built-in local AI
+        config["local_model_out"] = out_of[local_out.get()] if preset["id"] == "builtin" else ""
+        if preset["id"] == "builtin" and localai.OUT_KEY:
+            config["openai_out"] = localai.settings(True)
+        else:
+            config["openai_out"] = None
         app.config_saved()
         win.destroy()
 
     buttons = ttk.Frame(body, style="TF.TFrame")
-    buttons.grid(row=19, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    buttons.grid(row=23, column=0, columnspan=2, sticky="e", pady=(14, 0))
     ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right")
     ttk.Button(buttons, text=tr("Kaydet"), command=save, style="TF.Accent.TButton").pack(side="right", padx=6)
 

@@ -39,7 +39,42 @@ def memory_mb() -> str:
     return out or "?"
 
 
+def check_pair(pair: str) -> int:
+    """PAIR=<incoming>,<own messages>: two models side by side, each on its own port."""
+    incoming, outgoing = [k.strip() for k in pair.split(",")][:2]
+    localai.select(incoming, 0, outgoing)
+    assert localai.OUT_KEY == outgoing, "unknown model key"
+    started = time.monotonic()
+    localai.install(lambda step, done, total: None)
+    print(f"setup: {time.monotonic() - started:.0f} s, installed={localai.installed_all()}", flush=True)
+    started = time.monotonic()
+    try:
+        localai.start(wait=600)
+    except localai.LocalAIError:
+        for out in (False, True):
+            with open(localai.log_path(None, out), encoding="utf-8", errors="replace") as f:
+                print(f.read()[-2000:])
+        raise
+    print(f"start: {time.monotonic() - started:.0f} s; serving {localai.running_model()} and "
+          f"{localai.running_model(out=True)}", flush=True)
+    config = {"provider": "openai", "offline": True, "openai": localai.settings(), "openai_out": localai.settings(True)}
+    t = translator.Translator(config)
+    for label, work in (("incoming", lambda: t.translate_detect("привет всем, кто идёт в подземелье?", "de")),
+                        ("outgoing", lambda: t.translate("wir warten noch auf den heiler", "en", outgoing=True)),
+                        ("spelling", lambda: t.correct("hat jemant lust auf die instanz heute abend?", "de"))):
+        began = time.monotonic()
+        print(f"{label:9} {time.monotonic() - began:5.1f} s  {work()}" if False else
+              (lambda result: f"{label:9} {time.monotonic() - began:5.1f} s  {result}")(work()), flush=True)
+    print("memory:", memory_mb().replace("\n", " | "), flush=True)
+    localai.stop()
+    time.sleep(2)
+    print("after stop:", localai.healthy(), localai.healthy(out=True))
+    return 0
+
+
 def main() -> int:
+    if os.environ.get("PAIR"):
+        return check_pair(os.environ["PAIR"])
     last = {}
 
     def progress(step, done, total):

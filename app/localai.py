@@ -58,11 +58,18 @@ MODEL_KEY = MODEL_FILE = MODEL_URL = MODEL_NAME = ""
 MODEL_MIN_BYTES = DOWNLOAD_MB = RAM_GB = GPU_GB = 0
 
 
-def select(key: str | None, gpu_gb=0) -> str:
+# A second model for the player's own messages (translation into other languages, spelling, roleplay), so
+# incoming chat can use a fast model and outgoing text a more careful one. "" = one model does both.
+# It runs as a second llama.cpp on its own port, on the processor; both models are in memory then.
+OUT_KEY = ""
+
+
+def select(key: str | None, gpu_gb=0, out_key: str | None = None) -> str:
     """Chooses the model by key and how many GB of graphics memory it may use (0: processor only).
-    An unknown key chooses the default."""
-    global MODEL_KEY, MODEL_FILE, MODEL_URL, MODEL_NAME, MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB, GPU_GB
+    An unknown key chooses the default. out_key: the model for the player's own messages, if another."""
+    global MODEL_KEY, MODEL_FILE, MODEL_URL, MODEL_NAME, MODEL_MIN_BYTES, DOWNLOAD_MB, RAM_GB, GPU_GB, OUT_KEY
     MODEL_KEY = key if key in MODELS else DEFAULT_MODEL
+    OUT_KEY = out_key if out_key in MODELS and out_key != MODEL_KEY else ""
     model = MODELS[MODEL_KEY]
     try:
         GPU_GB = max(0, int(gpu_gb or 0))
@@ -79,12 +86,44 @@ def select(key: str | None, gpu_gb=0) -> str:
 select(DEFAULT_MODEL)
 SERVER_EXE = "tf-llama-server.exe"
 HOST, PORT = "127.0.0.1", 8573
+OUT_PORT = PORT + 1
 BASE_URL = f"http://{HOST}:{PORT}/v1"
 CONTEXT = 4096                                       # two slots of 2048: chat lines and quest texts fit
 CHUNK = 1 << 20
 
-_process: subprocess.Popen | None = None
+_processes: dict[int, subprocess.Popen] = {}         # port -> the llama.cpp this program started
 _lock = threading.Lock()
+
+
+def _second(out: bool) -> bool:
+    return bool(out and OUT_KEY)
+
+
+def _key(out: bool = False) -> str:
+    return OUT_KEY if _second(out) else MODEL_KEY
+
+
+def _port(out: bool = False) -> int:
+    return OUT_PORT if _second(out) else PORT
+
+
+def _alias(out: bool = False) -> str:
+    return MODELS[OUT_KEY]["name"] + "-out" if _second(out) else MODEL_NAME
+
+
+def _min_bytes(out: bool = False) -> int:
+    return MODELS[OUT_KEY]["min_bytes"] if _second(out) else MODEL_MIN_BYTES
+
+
+def missing_mb(root: str | None = None) -> int:
+    """Megabytes still to download for the chosen model or models."""
+    return sum(MODELS[_key(out)]["download_mb"] for out in ((False, True) if OUT_KEY else (False,))
+               if not installed(root, out))
+
+
+def ram_gb() -> int:
+    """Memory in use while the chosen model or models run."""
+    return RAM_GB + (MODELS[OUT_KEY]["ram_gb"] if OUT_KEY else 0)
 
 
 class LocalAIError(Exception):
@@ -126,23 +165,29 @@ def server_path(root: str | None = None) -> str:
     return os.path.join(llama_dir(root), SERVER_EXE)
 
 
-def log_path(root: str | None = None) -> str:
+def log_path(root: str | None = None, out: bool = False) -> str:
     """llama.cpp's own output, for troubleshooting (overwritten at every start)."""
-    return os.path.join(root or base_dir(), "server.log")
+    return os.path.join(root or base_dir(), "server-out.log" if _second(out) else "server.log")
 
 
-def model_path(root: str | None = None) -> str:
-    return os.path.join(root or base_dir(), MODEL_FILE)
+def model_path(root: str | None = None, out: bool = False) -> str:
+    return os.path.join(root or base_dir(), MODELS[_key(out)]["file"])
 
 
-def installed(root: str | None = None) -> bool:
-    model = model_path(root)
-    return os.path.isfile(server_path(root)) and os.path.isfile(model) and os.path.getsize(model) >= MODEL_MIN_BYTES
+def installed(root: str | None = None, out: bool = False) -> bool:
+    model = model_path(root, out)
+    return (os.path.isfile(server_path(root)) and os.path.isfile(model)
+            and os.path.getsize(model) >= _min_bytes(out))
 
 
-def settings() -> dict:
-    """Settings for the OpenAI compatible part of the translator."""
-    return {"base_url": BASE_URL, "model": MODEL_NAME, "api_key": "", "extra": {"temperature": 0}}
+def installed_all(root: str | None = None) -> bool:
+    return installed(root) and (not OUT_KEY or installed(root, True))
+
+
+def settings(out: bool = False) -> dict:
+    """Settings for the OpenAI compatible part of the translator (out: the model for own messages)."""
+    return {"base_url": f"http://{HOST}:{_port(out)}/v1", "model": _alias(out), "api_key": "",
+            "extra": {"temperature": 0}}
 
 
 def threads() -> int:
@@ -181,10 +226,10 @@ def _download(url: str, target: str, progress=None, opener=urllib.request.urlope
     os.replace(part, target)
 
 
-def model_url(opener=urllib.request.urlopen) -> str:
+def model_url(opener=urllib.request.urlopen, out: bool = False) -> str:
     """Download address of the chosen model. For a model with a "pattern" the repository's file list is
     asked for the matching file; if that fails the expected name is tried."""
-    model = MODELS[MODEL_KEY]
+    model = MODELS[_key(out)]
     pattern = model.get("pattern")
     if pattern:
         try:
@@ -197,7 +242,7 @@ def model_url(opener=urllib.request.urlopen) -> str:
                 return f"https://huggingface.co/{model['repo']}/resolve/main/{sorted(names, key=len)[0]}"
         except Exception:  # noqa: BLE001
             pass
-    return MODEL_URL
+    return f"https://huggingface.co/{model['repo']}/resolve/main/{model['file']}"
 
 
 def model_layers(path: str) -> int:
@@ -240,10 +285,11 @@ def model_layers(path: str) -> int:
     return 0
 
 
-def gpu_layers(root: str | None = None) -> str:
+def gpu_layers(root: str | None = None, out: bool = False) -> str:
     """The -ngl value: how many layers go to the graphics card for the chosen amount of graphics memory.
-    About 15 % of it, at least 0.4 GB, is left for the context and working buffers."""
-    if not GPU_GB:
+    About 15 % of it, at least 0.4 GB, is left for the context and working buffers. A second model for
+    own messages stays on the processor: the graphics memory belongs to the one that reads the chat."""
+    if not GPU_GB or _second(out):
         return "0"
     path = model_path(root)
     try:
@@ -284,17 +330,19 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
                 shutil.move(os.path.join(found, name), os.path.join(folder, name))
         shutil.copyfile(os.path.join(folder, "llama-server.exe"), server_path(root))
         os.remove(archive)
-    if not installed(root):
-        _download(model_url(opener), model_path(root), progress and (lambda d, t: progress("model", d, t)), opener)
-        if os.path.getsize(model_path(root)) < MODEL_MIN_BYTES:
-            os.remove(model_path(root))
-            raise LocalAIError("The model file is too small")
+    for out in ((False, True) if OUT_KEY else (False,)):
+        if not installed(root, out):
+            _download(model_url(opener, out), model_path(root, out),
+                      progress and (lambda d, t: progress("model", d, t)), opener)
+            if os.path.getsize(model_path(root, out)) < _min_bytes(out):
+                os.remove(model_path(root, out))
+                raise LocalAIError("The model file is too small")
 
 
-def command(root: str | None = None) -> list[str]:
-    return [server_path(root), "-m", model_path(root), "--host", HOST, "--port", str(PORT),
-            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", gpu_layers(root), "-fit", "off",
-            "--alias", MODEL_NAME, "--no-webui",
+def command(root: str | None = None, out: bool = False) -> list[str]:
+    return [server_path(root), "-m", model_path(root, out), "--host", HOST, "--port", str(_port(out)),
+            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", gpu_layers(root, out), "-fit", "off",
+            "--alias", _alias(out), "--no-webui",
             # Two slots: the language question and the translation each keep their long instruction cached,
             # so only the new chat line is computed. Gemma uses sliding-window attention, whose cache can
             # only be reused with --swa-full; 8-bit cache entries keep that small. No mmap: the model is
@@ -306,61 +354,80 @@ def command(root: str | None = None) -> list[str]:
             "--reasoning", "off"]
 
 
-def running_model(timeout: float = 1.0) -> str:
-    """Name (alias) of the model the server on our port serves, "" if none answers."""
+def _model_on(port: int, timeout: float = 1.0) -> str:
     try:
-        with urllib.request.urlopen(f"http://{HOST}:{PORT}/v1/models", timeout=timeout) as response:
+        with urllib.request.urlopen(f"http://{HOST}:{port}/v1/models", timeout=timeout) as response:
             data = json.loads(response.read().decode("utf-8") or "{}").get("data") or []
             return str(data[0].get("id", "")) if data else ""
     except Exception:  # noqa: BLE001
         return ""
 
 
-def healthy(timeout: float = 1.0) -> bool:
+def _healthy_port(port: int, timeout: float = 1.0) -> bool:
     try:
-        with urllib.request.urlopen(f"http://{HOST}:{PORT}/health", timeout=timeout) as response:
+        with urllib.request.urlopen(f"http://{HOST}:{port}/health", timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8") or "{}").get("status") == "ok"
     except Exception:  # noqa: BLE001
         return False
 
 
+def running_model(timeout: float = 1.0, out: bool = False) -> str:
+    """Name (alias) of the model the server on our port serves, "" if none answers."""
+    return _model_on(_port(out), timeout)
+
+
+def healthy(timeout: float = 1.0, out: bool = False) -> bool:
+    return _healthy_port(_port(out), timeout)
+
+
 def start(wait: float = 120.0, root: str | None = None) -> None:
-    """Starts llama.cpp (unless one already answers on the port) and waits until the model is loaded."""
-    global _process
+    """Starts llama.cpp for the chosen model, and a second one for the model for own messages if another
+    is chosen (unless they already answer on their ports), and waits until the models are loaded."""
     with _lock:
-        if healthy():
-            if running_model() in ("", MODEL_NAME):
-                return
-            _stop_locked()                            # another size is running: restart with the chosen one
+        wanted = (False, True) if OUT_KEY else (False,)
+        # Another model answers on a port, or a second server is left that is no longer wanted: all of
+        # ours are stopped (strays of an earlier run can only be ended together) and started again.
+        wrong = any(_healthy_port(_port(out)) and _model_on(_port(out)) not in ("", _alias(out)) for out in wanted)
+        if not OUT_KEY and (OUT_PORT in _processes or _healthy_port(OUT_PORT, 0.3)):
+            wrong = True
+        if wrong:
+            _stop_locked()
             _kill_strays()
-        if not installed(root):
+        if not installed_all(root):
             raise LocalAIError("The local AI is not set up")
-        if _process is None or _process.poll() is not None:
-            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
-            with open(log_path(root), "wb") as log:
-                _process = subprocess.Popen(command(root), cwd=os.path.dirname(server_path(root)),
-                                            stdin=subprocess.DEVNULL, stdout=log,
-                                            stderr=subprocess.STDOUT, creationflags=flags)
-        process = _process
-    deadline = time.monotonic() + wait
+        started = []
+        for out in wanted:
+            port = _port(out)
+            if _healthy_port(port):
+                continue
+            process = _processes.get(port)
+            if process is None or process.poll() is not None:
+                flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+                with open(log_path(root, out), "wb") as log:
+                    process = _processes[port] = subprocess.Popen(
+                        command(root, out), cwd=os.path.dirname(server_path(root)), stdin=subprocess.DEVNULL,
+                        stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
+            started.append((port, process))
+    deadline = time.monotonic() + wait * (2 if len(started) > 1 else 1)
     while time.monotonic() < deadline:
-        if healthy():
+        if all(_healthy_port(port) for port, _process in started):
             return
-        if process.poll() is not None:
-            raise LocalAIError(f"llama.cpp stopped (code {process.returncode})")
+        for _port_number, process in started:
+            if process.poll() is not None:
+                raise LocalAIError(f"llama.cpp stopped (code {process.returncode})")
         time.sleep(0.5)
     raise LocalAIError("llama.cpp does not answer")
 
 
 def _stop_locked() -> None:
-    global _process
-    if _process is not None and _process.poll() is None:
-        _process.terminate()
-        try:
-            _process.wait(5)
-        except subprocess.TimeoutExpired:
-            _process.kill()
-    _process = None
+    for port, process in list(_processes.items()):
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        _processes.pop(port, None)
 
 
 def _kill_strays() -> None:
@@ -377,10 +444,11 @@ def stop() -> None:
 
 
 def remove(root: str | None = None) -> None:
-    """Removes the chosen model. llama.cpp goes too once no other model is left."""
+    """Removes the chosen model or models. llama.cpp goes too once no other model is left."""
     stop()
     root = root or base_dir()
-    for path in (model_path(root), model_path(root) + ".part"):
+    paths = [model_path(root)] + ([model_path(root, True)] if OUT_KEY else [])
+    for path in [p for model in paths for p in (model, model + ".part")]:
         try:
             os.remove(path)
         except OSError:
