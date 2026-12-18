@@ -1436,6 +1436,9 @@ end
 function TF.AutoIncoming(lineID, m, chatFrame)
     if not (DB and m and F.Detect) or m.foreign then return end
     local lang, sure, words = F.Detect.Language(m.text)
+    -- A single word shared with my language is no proof ("im running" has the German "im"): the line
+    -- counts as unknown, is not tagged as my language, and the program decides.
+    if lang == DB.offlineMy and not sure then lang = nil end
     m.guess, m.sure = lang, sure
     m.frame = (type(chatFrame) == "table" and chatFrame.AddMessage) and chatFrame or nil
     if lang and sure then F.NoteLanguage(m.author, lang, 1) end

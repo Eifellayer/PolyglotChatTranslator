@@ -32,7 +32,9 @@ local WORDS = {
         .. "please thanks thank hello hi hey bye sorry yes no ok okay good nice great here there now again more "
         .. "one two some all but if then so do does did get got go going come want know think still only very much "
         .. "selling buying guild healer free about out up down wait ready let's lets guys anybody sell buy "
-        .. "a an am i as by or too them their him its into than because after before run fire"),
+        .. "a an am i as by or too them their him its into than because after before run fire "
+        -- as typed in a hurry, without the apostrophe ("im" is also a German word: the two then tie)
+        .. "im ive dont didnt doesnt cant wont thats whats youre running coming waiting"),
     da = Set("og ikke jeg det er en et til på af med har du vi de den der som hvad nogen også være kan skal vil "
         .. "kun fra eller men hvis når hvor hvem hvorfor her nu godt tak hej farvel ja nej mig dig os jer min din "
         .. "mangler søger brug lige bare meget lidt igen mere efter over noget ingen selv være været bliver kommer "

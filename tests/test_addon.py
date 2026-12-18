@@ -4305,6 +4305,19 @@ def test_fork_one_local_model_at_a_time():
         la.select("large", 0, None)
 
 
+def test_fork_one_shared_word_does_not_make_a_line_german():
+    """"im running" has the German word "im": it was tagged [DE] and never translated."""
+    lua, g = _fork_boot(", autoIn = true")
+    guess = g.PolyglotChatTranslatorDetect.Language
+    assert guess("im running")[0] == "en"
+    assert guess("i didnt press so idk how that happened")[0] == "en"
+    assert tuple(guess("wir treffen uns im Gasthaus und gehen dann los"))[:2] == ("de", True)
+    # a weak guess of my own language is treated as unknown: the line goes to the program
+    g.Filter("CHAT_MSG_PARTY", "im totally fertig", "Other", 7, "Player-1-OTHER")
+    frame = bridge.decode(screen(g))
+    assert frame.kind == bridge.KIND_PREFETCH and frame.text.startswith("7|"), frame
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
