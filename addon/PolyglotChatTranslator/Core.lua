@@ -2367,6 +2367,17 @@ local function Toggle(key, label)
     Print(label .. ": " .. OnOff(DB[key]))
 end
 
+-- Fork: the chat buttons stay invisible until the mouse is over them or the chat box is open.
+function TF.FadeBar(on)
+    if on == nil then on = not (DB.chatBarFade == true) end
+    TF.SetSetting("chatBarFade", on and true or false)
+    if on then
+        Print(T("The chat buttons now show only while the mouse is over them or you are typing. Back to always: /pct fade, or right-click the x."))
+    else
+        Print(T("The chat buttons are always shown again."))
+    end
+end
+
 -- Fork: hides or shows the buttons next to the chat. Hiding says clearly how to get them back,
 -- in a box that has to be clicked away and once more in the chat.
 function TF.ShowBar(show)
@@ -2445,6 +2456,10 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     end
     if cmd == "review" or cmd == "check" or cmd == "lesen" or cmd == "prüfen" then   -- /pct review
         Toggle("review", T("Read first, then send"))
+        return
+    end
+    if cmd == "fade" or cmd == "hover" or cmd == "maus" then            -- /pct fade
+        TF.FadeBar()
         return
     end
     if cmd == "show" or cmd == "einblenden" or cmd == "hide" or cmd == "ausblenden" or cmd == "bar" then

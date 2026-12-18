@@ -1644,13 +1644,16 @@ local function HideButton()
     button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     button.label = Label(button, "x", FONT_SMALL, GREY, "OUTLINE")
     button.label:SetPoint("CENTER", 0, 0)
-    button:RegisterForClicks("LeftButtonUp")
-    button:SetScript("OnClick", TF.Safe(function() TF.ShowBar(false) end))
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:SetScript("OnClick", TF.Safe(function(_, mouseButton)
+        if mouseButton == "RightButton" then TF.FadeBar() else TF.ShowBar(false) end
+    end))
     button:HookScript("OnEnter", function() ShowLock(true) end)
     button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function()
         return { T("Hide the chat buttons"), T("The translator keeps working."),
-                 T("Show them again: /pct show, or Alt+click the minimap button.") }
+                 T("Show them again: /pct show, or Alt+click the minimap button."),
+                 T("Right-click: show the buttons only while the mouse is over them or you are typing.") }
     end)
     hideButton = button
     return button
@@ -1745,8 +1748,31 @@ local function PlaceChatBar()
     end
 end
 
+-- Fork: with "chatBarFade" the bar is invisible until the mouse is over it or the chat box is open.
+-- It stays shown while it is dragged and while the desktop tab is selected.
+function TF.ui.BarAlpha(fade, over, typing, busy)
+    if fade and not (over or typing or busy) then return 0 end
+    return 1
+end
+
+local function FadeChatBar(self, elapsed)
+    self.fadeWait = (self.fadeWait or 0) + (elapsed or 0)
+    if self.fadeWait < 0.1 then return end
+    self.fadeWait = 0
+    local typing = type(ChatEdit_GetActiveWindow) == "function" and ChatEdit_GetActiveWindow() ~= nil
+    -- The area is a little larger than the bar, so that it is easy to find again.
+    local over = self:IsMouseOver(12, -12, -12, 12) and true or false
+    local want = TF.ui.BarAlpha(TF.GetSetting("chatBarFade") and true or false, over, typing,
+        (self.moving or self.selected) and true or false)
+    if self.fadeAlpha ~= want then
+        self.fadeAlpha = want
+        self:SetAlpha(want)
+    end
+end
+
 local function BuildChatBar()
     chatBar = CreateFrame("Frame", "PolyglotChatTranslatorChatBar", UIParent)
+    chatBar:SetScript("OnUpdate", FadeChatBar)
     chatBar:SetSize(100, 28)
     -- Sohbet sekmelerinin (LOW) üstünde: sekmelerin görünmeyen üst kısmı simgeleri örtüp fareyi almasın.
     chatBar:SetFrameStrata("MEDIUM")

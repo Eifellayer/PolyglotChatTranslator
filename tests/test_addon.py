@@ -4206,6 +4206,24 @@ def test_fork_chat_buttons_can_be_hidden_and_the_way_back_is_told():
     assert db.chatBar is True
 
 
+def test_fork_chat_buttons_can_show_only_under_the_mouse():
+    lua, g = _fork_boot()
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    alpha = tf.ui.BarAlpha
+    assert alpha(False, False, False, False) == 1          # off: always shown
+    assert alpha(True, False, False, False) == 0           # on and nothing going on: invisible
+    assert alpha(True, True, False, False) == 1            # mouse over the bar
+    assert alpha(True, False, True, False) == 1            # chat box open
+    assert alpha(True, False, False, True) == 1            # dragged, or desktop tab selected
+    assert not db.chatBarFade
+    slash(g, "fade")
+    assert db.chatBarFade is True and any("/pct fade" in str(t) for t in lines(g.NOTES) + lines(g.PRINTS))
+    slash(g, "fade")
+    assert db.chatBarFade is False
+    tf.FadeBar(True)
+    assert db.chatBarFade is True
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
