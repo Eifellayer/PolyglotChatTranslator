@@ -65,6 +65,10 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 
 Tests: `pip install lupa`, dann `python tests/test_addon.py` (unter Windows). Arbeitsregeln stehen in [CLAUDE.md](CLAUDE.md), Änderungen in [CHANGELOG.md](CHANGELOG.md), Herkunft und Lizenzen in [docs/fremdquellen.md](docs/fremdquellen.md).
 
+## Unterstützen
+
+Polyglot Chat Translator ist ein kostenloses Hobbyprojekt. Wer mag, kann es freiwillig unterstützen: [Spenden mit PayPal](https://www.paypal.com/donate/?hosted_button_id=FG4Q7VKQJ9BW8).
+
 ## Lizenz
 
 MIT, wie das Original (siehe [LICENSE](LICENSE)). Unabhängiges Fanprojekt, nicht mit Blizzard Entertainment verbunden.
