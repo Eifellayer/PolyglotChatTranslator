@@ -605,6 +605,11 @@ class App:
         self.menu.add_command(label=tr(MENU_LABELS[2]), command=self._clear)
         self.menu.add_command(label=tr(MENU_LABELS[3]), command=self._save_diagnostic)
         self.menu.add_command(label=tr(MENU_LABELS[4]), command=lambda: os.startfile(CONFIG_PATH))
+        self.menu.add_separator()                        # fork: reporting is two clicks away
+        self.menu.add_command(label=tr("Report a bug..."),
+                              command=lambda: webbrowser.open(updates.report_url("bug", self.version)))
+        self.menu.add_command(label=tr("Suggest an improvement..."),
+                              command=lambda: webbrowser.open(updates.report_url("idea")))
         self.menu.add_separator()
         self.startup_var = tk.BooleanVar(value=startup_enabled())
         self.menu.add_checkbutton(label=tr(MENU_LABELS[6]), variable=self.startup_var, command=self._toggle_startup)

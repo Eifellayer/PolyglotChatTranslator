@@ -2227,6 +2227,26 @@ local function Toggle(key, label)
     Print(label .. ": " .. OnOff(DB[key]))
 end
 
+-- Fork: bug reports and suggestions. The game cannot open a browser, so a box holds the address ready to copy.
+TF.REPORT_URL = "https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose"
+function TF.Report()
+    StaticPopupDialogs["POLYGLOTCHAT_REPORT"] = StaticPopupDialogs["POLYGLOTCHAT_REPORT"] or {
+        text = "%s", button1 = OKAY or "OK", hasEditBox = true, editBoxWidth = 330,
+        OnShow = function(self)
+            local box = self.editBox or self.EditBox
+            if not box then return end
+            box:SetText(TF.REPORT_URL)
+            box:HighlightText()
+            box:SetFocus()
+        end,
+        EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+        EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+    StaticPopup_Show("POLYGLOTCHAT_REPORT", T("Found a bug or have an idea? Copy this address with Ctrl+C and open it in your browser. German or English are both fine. Your version: ") .. tostring(TF.VERSION))
+    PrintChat(TF.REPORT_URL)
+end
+
 SLASH_POLYGLOTCHAT1 = "/pct"
 SLASH_POLYGLOTCHAT2 = "/polyglot"
 SLASH_POLYGLOTCHAT3 = "/tf"                     -- fork: the old command keeps working
@@ -2264,6 +2284,10 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     end
     if cmd == "window" or cmd == "fenster" then          -- /pct window: show or hide the translation window
         if TF.Window then TF.Window.Toggle() end
+        return
+    end
+    if cmd == "bug" or cmd == "report" or cmd == "feedback" or cmd == "melden" then   -- /pct bug: where to report
+        TF.Report()
         return
     end
     if cmd == "debug" then                              -- /tf debug [show|clear]

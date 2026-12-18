@@ -178,6 +178,8 @@ DE = {
         "Startet künftig mit Windows; das Fenster erscheint, wenn das Spiel startet.",
     "Windows açılışından kaldırıldı.": "Aus dem Windows-Autostart entfernt.",
     "Yeni sürüm çıkınca haber ver": "Bescheid geben, wenn es eine neue Version gibt",
+    "Report a bug...": "Fehler melden...",
+    "Suggest an improvement...": "Verbesserung vorschlagen...",
     "Pencere oyunun sol üst köşesini örtüyordu; eklentinin istekleri orada okunduğu için biraz aşağı alındı.":
         "Das Fenster verdeckte die linke obere Ecke des Spiels. Dort werden die Anfragen des Addons gelesen, "
         "deshalb wurde es etwas nach unten geschoben.",

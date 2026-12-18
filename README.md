@@ -61,6 +61,12 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 3. Das Setup ausführen. Ein installiertes TranslateForever-Programm wird dabei entfernt; seine Einstellungen und eine bereits geladene lokale KI werden übernommen.
 4. Im Spiel `/pct test` eingeben.
 
+## Fehler melden, Verbesserungen vorschlagen
+
+Am einfachsten über die [Meldeseite](https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose): „Fehler melden“ oder „Verbesserung vorschlagen“ wählen, ein Satz genügt, Deutsch oder Englisch. Dorthin führen auch `/pct bug` im Spiel (zeigt die Adresse zum Kopieren), der Knopf im Reiter „Hilfe“ und das Rechtsklick-Menü des Windows-Programms. Hilfreich bei Fehlern: die Version und die Ausgabe von `/pct debug show`. Bitte keine Zugangsdaten oder API-Schlüssel anhängen.
+
+Found a bug or have an idea? Use the [report page](https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose); German or English are both fine.
+
 ## Entwicklung
 
 Tests: `pip install lupa`, dann `python tests/test_addon.py` (unter Windows). Arbeitsregeln stehen in [CLAUDE.md](CLAUDE.md), Änderungen in [CHANGELOG.md](CHANGELOG.md), Herkunft und Lizenzen in [docs/fremdquellen.md](docs/fremdquellen.md).

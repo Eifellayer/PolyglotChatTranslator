@@ -23,6 +23,7 @@ Erste Version unter eigenem Namen. Änderungen gegenüber dem Fork-Stand 1.7.1.1
 - Die Questpakete des Originals und ihre Werkzeuge sind entfernt; Quests übersetzt das Windows-Programm.
 - Einstellungen des Addons aus `TranslateForever` werden nicht übernommen (eigene SavedVariables-Datei).
 - Burning Crusade Classic ist nicht mehr eingetragen.
+- Fehler melden und Verbesserungen vorschlagen: `/pct bug` und ein Knopf im Reiter „Hilfe“ zeigen die Adresse der Meldeseite zum Kopieren, das Rechtsklick-Menü des Windows-Programms öffnet sie im Browser und trägt die Version ein. Auf GitHub gibt es dafür zwei kurze Formulare.
 - Nur durch Tests gedeckt, im Spiel noch nicht ausprobiert.
 
 # Vorgeschichte (Fork von TranslateForever)
