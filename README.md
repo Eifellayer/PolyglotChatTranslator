@@ -54,6 +54,10 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 - Die eingebaute Spracherkennung ist eine Schätzung anhand häufiger Wörter und Schriftzeichen. Die genaue Sprache meldet das Windows-Programm mit der Übersetzung zurück.
 - Die Questpakete des Originals gehören nicht zu diesem Addon. Quests übersetzt das Windows-Programm.
 
+## Hinweis zu den Regeln des Spiels
+
+Das Addon hält sich an die Addon-Richtlinie von Blizzard. Das Windows-Programm drückt aber eine Tastenkombination im Spiel und fügt die Übersetzung in den Chat ein. Die Nutzungsbedingungen von Blizzard untersagen Fremdprogramme, die Eingaben automatisieren; ein Programm, das Tasten ans Spiel schickt, bewegt sich deshalb in einer Grauzone. Es liest keinen Spielspeicher, steuert keine Figur und betrifft nur den Chat. Eine Zusage von Blizzard gibt es dafür nicht: Die Nutzung geschieht auf eigenes Risiko.
+
 ## Installation
 
 1. Unter [Releases](../../releases/latest) `PolyglotChatTranslator-addon-<Version>.zip` und `PolyglotChatTranslator-setup-<Version>.exe` laden.

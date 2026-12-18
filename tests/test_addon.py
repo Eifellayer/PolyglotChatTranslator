@@ -985,7 +985,7 @@ def test_offline_languages_can_be_changed_in_the_options():
     assert "8c8c8c" in items["ja"].label.text and "8c8c8c" not in items["pt"].label.text, "sözlükte olmayan gri"
     items["pt"].scripts.OnClick(items["pt"], "LeftButton")
     assert g.PolyglotChatTranslator.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen"), "masaüstü programına gider"
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen\n25\n4\n60"), "masaüstü programına gider"
 
 
 
@@ -998,6 +998,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     lua, g = boot()
     tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
     assert db.languagesSet is None and (db.offlineMy, db.offlineGame) == ("tr", "en")
+    tf.ProgramCheck = lambda *a: None                   # fork: the check after login would ask a "[ping]" first
     g.FireEvent("PLAYER_ENTERING_WORLD")
     g.RunTimers()
     assert _frames_of(g, bridge.KIND_LANGS) == [], "diller seçilmeden programa gönderilmez"
@@ -1015,16 +1016,16 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     # Oyunda seçilen dil programa gider (kaçırılmasın diye bir kez daha)
     tf.SetLanguages("tr", "en")
     assert db.bridgeMy == "tr", "program yeni dile geçer: etiket de"
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60"]
     g.RunTimers()
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60"]
     assert tf.SetLanguages("tr", "xx") is False and db.offlineGame == "en"
 
     # Program başka dille yanıt verdi (kareyi kaçırdı): diller yeniden gönderilir, en çok 10 sn'de bir
     g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")
     g.Click(2)
     g.ReceiverPaste("[[TF:2L:ru>de]]пока")
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60"]
     assert (db.offlineMy, db.offlineGame) == ("tr", "en"), "oyundaki seçim geçerlidir"
     g.Filter("CHAT_MSG_SAY", "see you at the old mill tomorrow", "Bob", 3, "Player-1-OTHER")
     g.Click(3)
@@ -1037,10 +1038,11 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     drain(again)
     again.RunTimers()
     drain(again)
+    again.PolyglotChatTranslator.ProgramCheck = lambda *a: None      # fork: see above
     again.FireEvent("PLAYER_ENTERING_WORLD")
     again.RunTimers()
     sent = _collect_frames(again)
-    assert [f.kind for f in sent] == [bridge.KIND_PING, bridge.KIND_LANGS] and sent[1].text == "de\nfr", sent
+    assert [f.kind for f in sent] == [bridge.KIND_PING, bridge.KIND_LANGS] and sent[1].text == "de\nfr\n25\n4\n60", sent
 
 
 def test_old_desktop_program_is_told_once_to_update():
@@ -1173,6 +1175,7 @@ def test_bridge_takes_the_languages_from_the_addon():
     main.save_config = lambda config: saved.append((config["my_language"], config["game_language"]))
     main.config_mtime = lambda: 1
     fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
+                                 translator=types.SimpleNamespace(warm=lambda target: False),
                                  _recent_requests={}, languages_from_game=False,
                                  _translate=lambda *args: calls.append(args),
                                  _write=lambda parts: written.extend(parts), _provider_note=lambda: ("çeviri", "note"))
@@ -3145,14 +3148,25 @@ def test_fork_reply_language_buttons_and_whispers_in_the_players_language():
     lua, g = _fork_boot()
     tf, bar = g.PolyglotChatTranslator, g.PolyglotChatTranslatorChatBar
     assert tf.WriteLanguage() == "de" and lines(tf.ReplyLanguages()) == ["de", "en"]
-    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN"]
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "+"]
 
     tf.NoteLanguage("Søren", "da", 2)
-    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "DA"]
-    danish = bar.languages[3]
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "DA", "+"]
+    # "+" opens the list of all languages; picking one there writes in it
+    more = bar.languages[4]
+    assert more.more is True and more.label.text == "+"
+    more.scripts.OnClick(more, "LeftButton")
+    menu = lua.eval("function() for _, f in pairs(FRAMES) do if type(f) == 'table' and rawget(f, 'footer') and type(rawget(f, 'items')) == 'table' then return f end end end")()
+    entries = lines(menu["items"])                   # lupa: .items is a Python method
+    assert menu.shown and len([i for i in entries if i.shown]) == len(lines(tf.LANGUAGES))
+    japanese = [i for i in entries if i.code == "ja"][0]
+    japanese.scripts.OnClick(japanese, "LeftButton")
+    assert tf.WriteLanguage() == "ja" and not menu.shown
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "JA", "DA", "+"]
+    danish = bar.languages[4]
     danish.scripts.OnClick(danish, "LeftButton")
-    assert tf.WriteLanguage() == "da" and tf.GetSetting("auto") is True and tf.GetSetting("offlineGame") == "da"
-    assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda" for f in _frames_until_idle(g))
+    assert tf.WriteLanguage() == "da" and tf.GetSetting("auto") is True and tf.GetSetting("offlineGame") == "da", (tf.WriteLanguage(), danish.code, danish.more, [b.label.text for b in lines(bar.languages)])
+    assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda\n25\n4\n60" for f in _frames_until_idle(g))
     box = g.NewEditBox("PARTY")
     box.text = "ich bin gleich da"
     g.PreSend(box)
@@ -3736,6 +3750,314 @@ def test_fork_translator_roleplay_only_plausibly():
         assert t.roleplay("ok bis gleich", "de") == "ok bis gleich", "an essay is dropped"
     finally:
         tm.openai_compatible = real
+
+def test_fork_local_ai_setup_runs_once_in_the_background_and_reports():
+    """The download belongs to the program: one at a time, progress and the end are reported."""
+    import tempfile
+    main = _bridge_main()
+    la = main.localai
+    la.select("large")
+    calls, seen, ends = [], [], []
+    real = la.install
+
+    def fake(progress, root, opener):
+        calls.append(root)
+        assert la.setup_running()
+        assert la.setup_start() is False, "a second setup is refused while one runs"
+        progress("llama", 5, 10)
+        progress("model", 1, 100)
+        progress("model", 1, 100)                       # same percent: reported once
+        progress("model", 50, 100)
+        if root == "bad":
+            raise la.LocalAIError("Download incomplete")
+    la.install = fake
+    try:
+        assert not la.setup_running()
+        assert la.setup_start(lambda step, pct: seen.append((step, pct)), ends.append, root="good", background=False)
+        assert calls == ["good"] and ends == [""] and not la.setup_running()
+        assert seen == [("llama", 50), ("model", 1), ("model", 50)]
+        assert la.setup_start(None, ends.append, root="bad", background=False)
+        assert ends[-1] == "Download incomplete" and la.SETUP["error"] == "Download incomplete"
+        assert not la.setup_running(), "after a failure the setup can be started again"
+        assert la.setup_start(None, ends.append, root="good", background=False) and la.SETUP["error"] == ""
+    finally:
+        la.install = real
+        la.SETUP.update(running=False, step="", pct=0, error="")
+    # every new text has a German entry
+    i18n = sys.modules.get("i18n") or __import__("i18n")
+    for text in ("You can close this window; the download goes on.",
+                 "The local AI is still downloading. It starts by itself when the download is done.",
+                 "Downloading the local AI in the background (about {} MB). You can keep playing; it starts by itself.",
+                 "✔ Local AI downloaded."):
+        assert text in i18n.DE, text
+
+
+def test_fork_first_start_choices_and_local_ai_switch():
+    """First start: Google stays until the chosen local AI is downloaded, then the program switches."""
+    from types import SimpleNamespace
+    main = _bridge_main()
+    la = main.localai
+    written, saved, started = [], [], []
+    app = SimpleNamespace(config=json.loads(json.dumps(main.DEFAULT_CONFIG)), _write=written.extend,
+                          translator=SimpleNamespace(clear_cache=lambda: None, out_ready=None),
+                          events=SimpleNamespace(put=lambda item: item[1]()), _idle_watch=True)
+    for name in ("choose_local", "choose_online", "_start_local_ai", "_use_local", "local_setup", "_local_setup_done"):
+        setattr(app, name, getattr(main.App, name).__get__(app))
+    real = (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb)
+    state = {"installed": False}
+    main.save_config = lambda config: saved.append(json.loads(json.dumps(config)))
+    main.config_mtime = lambda: 0
+    la.installed_all = lambda root=None: state["installed"]
+    la.missing_mb = lambda root=None: 5100
+    la.stop = lambda: None
+    la.start = lambda *a, **k: started.append(1)
+    done = {}
+    la.setup_start = lambda progress=None, on_done=None, **k: done.update(call=on_done) or True
+    try:
+        app.choose_local("g4-e4b")
+        assert app.config["local_pending"] and app.config["service"] == "google", "Google translates meanwhile"
+        assert saved[-1]["local_model"] == "g4-e4b" and "call" in done, "the download was started"
+        assert any("5100" in text for text, _tag in written)
+        state["installed"] = True
+        done["call"]("")                                 # the download ended well
+        import time as _t
+        for _ in range(50):
+            if started:
+                break
+            _t.sleep(0.02)
+        assert app.config["service"] == "builtin" and app.config["provider"] == "openai"
+        assert app.config["local_pending"] is False and saved[-1]["service"] == "builtin"
+        assert started, "the local AI is started without another click"
+        # a failed download leaves Google in place and says how to go on
+        app.config.update(service="google", provider="google", local_pending=True)
+        state["installed"] = False
+        written.clear()
+        app._local_setup_done("Download incomplete")
+        assert app.config["service"] == "google" and any(tag == "error" for _text, tag in written)
+    finally:
+        (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb) = real
+    i18n = sys.modules.get("i18n") or __import__("i18n")
+    welcome = __import__("welcome")
+    for text in welcome.STEPS + ("How do you want to translate?", "First steps",
+                                 "Start right away (Google Translate, free)",
+                                 "Without internet (built-in AI, downloads about {} GB once)"):
+        assert text in i18n.DE, text
+    assert welcome.LOCAL_MODEL in la.MODELS
+
+
+def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing():
+    lua, g = boot(language="de", translate_all=False, saved=FORK)
+    g.lua_table = lua.table
+    lua.execute("for i = #PRINTS, 1, -1 do PRINTS[i] = nil end")
+    count = lua.eval("function(word) local n = 0; for _, m in ipairs(PRINTS) do if m:find(word, 1, true) then n = n + 1 end end; return n end")
+    f = lua.eval("PolyglotChatTranslator")
+    f.Welcome()
+    f.Welcome()
+    assert count("Willkommen!") == 1, "the welcome is said once, in German, in the chat where it stays readable"
+    # The program is asked first. While the player moves nothing is asked and nothing is claimed.
+    timers = lua.eval("function() local t = TIMERS; TIMERS = {}; for _, fn in ipairs(t) do fn() end end")
+    lua.execute("TIMERS = {}")
+    lua.execute("function IsPlayerMoving() return true end function GetUnitSpeed() return 7 end")
+    f.ProgramCheck()
+    assert count("releases/latest") == 0 and not _frames_of(g, bridge.KIND_REQUEST), "moving: no claim yet"
+    lua.execute("function IsPlayerMoving() return false end function GetUnitSpeed() return 0 end")
+    timers()                                            # the check comes back and asks
+    assert _frames_of(g, bridge.KIND_REQUEST), "the program is asked"
+    assert count("releases/latest") == 0, "asked, not answered yet: still no claim"
+    lua.execute("NOW = NOW + 10")
+    timers()                                            # no answer: now it is said, once
+    assert count("releases/latest") == 1 and count("Das Windows-Programm läuft nicht") == 1
+    assert count("Wörterbuch") == 1
+    lua.execute("for i = #PRINTS, 1, -1 do PRINTS[i] = nil end")
+    _alive(g)                                           # empties PRINTS
+    f.ProgramCheck()
+    assert count("releases/latest") == 0, "nothing is said once the program has answered"
+
+
+def test_fork_second_model_never_costs_a_message():
+    """A second model that is too slow hands over to the first, and one that does not fit into the free
+    memory is not loaded at all (loading it made Windows swap and every answer time out)."""
+    main = _bridge_main()
+    la, tr = main.localai, main.translator
+    asked = []
+
+    def fake(text, target, settings, *a, **kw):
+        asked.append((settings["model"], kw.get("timeout"), kw.get("exact")))
+        if settings["model"] == "careful":
+            raise tr.TranslationError("timed out")
+        return "x " + text
+    original = tr.openai_compatible
+    tr.openai_compatible = fake
+    try:
+        config = {"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "fast"},
+                  "openai_out": {"base_url": "http://127.0.0.1:8574/v1", "model": "careful"}}
+        t = tr.Translator(config)
+        assert t.translate("hallo zusammen", "en", outgoing=True) == "x hallo zusammen"
+        assert [a[0] for a in asked] == ["careful", "fast"], asked
+        assert asked[0][1:] == (tr.OUT_TIMEOUT, True), "the second model gets a short, exact time limit"
+        assert t.out_failed == "timed out" and not t.last_fallback
+        del asked[:]
+        t.correct("hat jemant lust", "de")
+        assert [a[0] for a in asked] == ["careful", "fast"], asked
+    finally:
+        tr.openai_compatible = original
+
+    la.select("g4-e4b", 0, "g4-26b")
+    need = la.MODELS["g4-26b"]["ram_gb"]
+    assert la.out_fits((need + la.OUT_MARGIN_GB + 1.0, 64.0)) and not la.out_fits((need - 1.0, 32.0))
+    assert la.out_fits(None) or la.memory_gb() is not None, "unknown memory does not block"
+    started = []
+    real = la.memory_gb, la.start, la._healthy_port
+    la.memory_gb, la._healthy_port = (lambda: (5.0, 32.0)), (lambda *a, **k: False)
+    la.start = lambda **kw: started.append(kw)
+    try:
+        la._out_skipped_at = 0.0
+        assert la.out_ready() is False and la.out_note() == "memory" and la.out_note() == ""
+        assert la.out_ready() is False and la.out_note() == "", "not looked at again right away"
+        import time as _time
+        _time.sleep(0.2)
+        assert not started, "a model that does not fit is not loaded"
+    finally:
+        la.memory_gb, la.start, la._healthy_port = real
+        la._out_skipped_at = 0.0
+        la.select("large", 0, None)
+
+
+def test_fork_menu_labels_match_the_menu_entries():
+    """Save redraws the menu from MENU_LABELS by position. An entry added to the menu but not to the list
+    made Save fail: the settings window stayed open and the local AI was not started."""
+    import re
+    source = open(os.path.join(ROOT, "app", "main.pyw"), encoding="utf-8").read()
+    block = source[source.index("self.menu = tk.Menu(root, tearoff=0)"):source.index("for widget in (self.log, header")]
+    entries = re.findall(r"self\.menu\.add_(\w+)\((?:label=tr\(MENU_LABELS\[(\d+)\]\))?", block)
+    labels = _bridge_main().MENU_LABELS
+    assert len(entries) == len(labels), (len(entries), len(labels))
+    for position, (kind, index) in enumerate(entries):
+        if kind == "separator":
+            assert labels[position] is None, position
+        else:
+            assert index == str(position) and labels[position], (position, kind, index)
+
+
+def test_fork_own_message_gets_time_for_a_local_model():
+    """The addon says how long it waits for an own message; the program types up to shortly before that.
+    Without that word (the original addon) it keeps the original 5 seconds."""
+    from types import SimpleNamespace
+    main = _bridge_main()
+    typed = []
+    real_type, real_clip, real_sleep = main.bridge.type_into_chat, main.set_clipboard, main.time.sleep
+    main.bridge.type_into_chat = lambda hwnd: typed.append(hwnd) or True
+    main.set_clipboard = lambda text: True
+    main.time.sleep = lambda seconds: None
+    try:
+        fake = SimpleNamespace(reader=SimpleNamespace(hwnd=1))
+        now = main.time.monotonic()
+        assert main.App._type_line(fake, "/p hello", now - 12) is False and not typed, "original addon: 5 s"
+        fake.own_wait = 25.0
+        assert main.App._type_line(fake, "/p hello", now - 12) is True and typed
+        assert main.App._type_line(fake, "/p hello", now - 23) is False, "too late: the addon has given up"
+        # A long message gets more time, counted the same way on both sides (one second per 4 bytes, at most 60).
+        fake.own_per, fake.own_max = 4.0, 60.0
+        limit = lambda body: main.App._own_limit(fake, body)
+        assert limit("/p\nhi") == 26 and limit("/p\n" + "x" * 117) == 55 and limit("x" * 500) == 60
+        fake.own_now = limit("/p\n" + "x" * 117)
+        assert main.App._type_line(fake, "/p long", now - 45) is True, "a long message may take longer"
+        assert main.App._type_line(fake, "/p long", now - 53) is False
+    finally:
+        main.bridge.type_into_chat, main.set_clipboard, main.time.sleep = real_type, real_clip, real_sleep
+
+def test_fork_japanese_chat_font_replaces_only_the_latin_member_and_never_on_asian_clients():
+    lua, g = boot(language="de", translate_all=False, saved=FORK)
+    lua.execute(r"""
+        local function Font(file)
+            local f = { font = { file, 14, "" } }
+            function f:GetFont() return unpack(self.font) end
+            function f:SetFont(file, size, flags) self.font = { file, size, flags } end
+            return f
+        end
+        local function Family(name)
+            local fam = Font("Fonts\\ARIALN.TTF")
+            fam.members = { roman = Font("Fonts\\ARIALN.TTF"), korean = Font("Fonts\\2002.TTF"),
+                            simplifiedchinese = Font("Fonts\\ARKai_C.ttf") }
+            function fam:GetFontObjectForAlphabet(alphabet) return self.members[alphabet] end
+            _G[name] = fam
+        end
+        Family("ChatFontNormal"); Family("ChattynatorFontdefault14"); Family("SomeOtherFont")
+        function GetFonts() return { "ChatFontNormal", "ChattynatorFontdefault14", "SomeOtherFont" } end
+        function Roman(name) return (_G[name].members.roman:GetFont()) end
+        function Korean(name) return (_G[name].members.korean:GetFont()) end
+    """)
+    f = lua.eval("PolyglotChatTranslator")
+    db = lua.eval("PolyglotChatTranslatorDB")
+    ours = "Interface\\AddOns\\PolyglotChatTranslator\\Fonts\\PolyglotSansJP-Regular.ttf"
+    assert os.path.exists(os.path.join(ROOT, "addon", "PolyglotChatTranslator", "Fonts", "PolyglotSansJP-Regular.ttf")), "the font ships with the addon"
+    assert db.cjkFont is None
+    f.ApplyChatFont()
+    assert g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF", "nothing changes until Japanese shows up"
+    lua.execute("for i = #PRINTS, 1, -1 do PRINTS[i] = nil end")
+    f.SetWriteLanguage("ja")                            # Japanese chosen: switched on once, and said
+    assert db.cjkFont is True
+    assert g.Roman("ChatFontNormal") == ours and g.Roman("ChattynatorFontdefault14") == ours
+    assert g.Roman("SomeOtherFont") == "Fonts\\ARIALN.TTF", "only chat fonts"
+    assert g.Korean("ChatFontNormal") == "Fonts\\2002.TTF", "the game's own Korean and Chinese members stay"
+    said = [m for m in lines(g.PRINTS) + lines(g.CHATLINES) if "/pct font" in m]
+    assert len(said) == 1, "said once, with the way to switch it off"
+    f.SetSetting("cjkFont", False)                      # off: the original comes back
+    assert g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF" and g.Roman("ChattynatorFontdefault14") == "Fonts\\ARIALN.TTF"
+    f.SetWriteLanguage("ja")
+    assert db.cjkFont is False and g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF", "switched off stays off"
+    # A Chinese, Korean or Japanese game client draws these scripts itself: never touched.
+    for client in ("zhCN", "zhTW", "koKR", "jaJP"):
+        lua.execute('function GetLocale() return "%s" end' % client)
+        db.cjkFont = None
+        f.SetWriteLanguage("ja")
+        assert db.cjkFont is None, client
+        db.cjkFont = True
+        f.ApplyChatFont()
+        assert g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF", client
+
+
+def test_fork_long_own_message_waits_longer_and_the_program_counts_the_same():
+    lua, g = boot(language="de", translate_all=False, saved=FORK)
+    wait = lua.eval("PolyglotChatTranslator").OwnWait
+    main = _bridge_main()
+    from types import SimpleNamespace
+    fake = SimpleNamespace(own_wait=25.0, own_per=4.0, own_max=60.0)
+    for body in ("/p\nhi", "/p\n" + "ä" * 40, "/p\n" + "x" * 117, "x" * 900):
+        assert main.App._own_limit(fake, body) == wait(body.encode("utf-8")) == min(60, 25 + len(body.encode("utf-8")) // 4)
+
+
+def test_fork_own_message_time_is_split_between_the_two_models_and_the_second_is_prepared():
+    tr_mod = _bridge_main().translator
+    calls = []
+    real = tr_mod.openai_compatible
+
+    def fake(text, target, settings, style="everyday", prompt="", timeout=8, exact=False):
+        calls.append((settings.get("model"), text, round(timeout), exact, (settings.get("extra") or {}).get("max_tokens")))
+        if settings.get("model") == "out" and text != "ok":
+            raise tr_mod.TranslationError("timed out")
+        return "x"
+    tr_mod.openai_compatible = fake
+    try:
+        t = tr_mod.Translator({"provider": "openai", "openai": {"base_url": "http://127.0.0.1:1/v1", "model": "chat"},
+                               "openai_out": {"base_url": "http://127.0.0.1:2/v1", "model": "out"}})
+        t.own_budget = 50.0
+        assert t.translate("ein langer Satz", "pl", outgoing=True) == "x"
+        assert calls[0][:4] == ("out", "ein langer Satz", 30, True), calls
+        assert calls[1][0] == "chat" and 40 <= calls[1][2] <= 50 and calls[1][3] is True, "the first model gets the rest"
+        del calls[:]
+        assert t.warm("pl") is True
+        assert calls == [("out", "ok", 90, True, 1)], "the instruction is read ahead with a one-token answer"
+        # loaded on demand and not there yet: the first model answers at once, the second is prepared
+        state = {"ready": False}
+        t.out_ready = lambda: state["ready"]
+        t.clear_cache()
+        del calls[:]
+        assert t.translate("noch ein Satz", "pl", outgoing=True) == "x"
+        assert calls[0][0] == "chat"
+    finally:
+        tr_mod.openai_compatible = real
+
 
 if __name__ == "__main__":
     failed = 0

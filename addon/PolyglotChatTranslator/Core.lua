@@ -56,6 +56,12 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
                                  -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
+F.OWN_WAIT = 25                    -- own message: seconds this fork's program may take to type it
+F.OWN_PER, F.OWN_MAX = 4, 60       -- plus one second per 4 bytes of the message, at most 60 in all
+-- A long message takes a local model longer. Addon and program compute the same limit from the message
+-- itself, so nothing has to be asked or typed in the game for it.
+function F.OwnWait(body) return math.min(F.OWN_MAX, F.OWN_WAIT + math.floor(#(body or "") / F.OWN_PER)) end
+TF.OwnWait = F.OwnWait
 F.KIND_PREFETCH = 11               -- "label\ntext": fork, translate an incoming line ahead (an original program skips it)
 F.KIND_READY = 12                  -- "": the receiver box has the keyboard, the program may paste now (push)
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
@@ -433,6 +439,39 @@ local function BridgeNotice(short)
     end
 end
 
+-- Fork: said once per character, at the first login with the addon.
+function F.Welcome()
+    if not DB or DB.welcomed then return end
+    DB.welcomed = true
+    PrintChat(T("Welcome! Chat in other languages is translated by itself. Nothing to set up. Settings and a short guide: /pct settings"))
+end
+
+TF.Welcome = F.Welcome
+
+-- Fork: a while after login, when the Windows program has not answered. In plain words, with the link.
+-- Fork: the program is only called missing after it was asked and did not answer. Silence alone says
+-- nothing: after a /reload nothing is asked until a foreign line waits, and nothing is asked while the
+-- player moves, types or fights (then the check comes back later, up to two minutes).
+function F.ProgramCheck(tries)
+    if not F.Active() or aliveAt or (DB and DB.offlineAlways) then return end
+    tries = tries or 0
+    local asked = not (TF.ChatPending() or F.Moving() or (InCombatLockdown and InCombatLockdown()))
+        and TF.Request("my", "[ping]", "ping", function(result, why)
+            if result then F.PumpAuto() elseif why == "nobridge" and not aliveAt then F.ProgramMissing() end
+        end)
+    if not asked and tries < 12 then
+        C_Timer.After(10, function() F.ProgramCheck(tries + 1) end)
+    end
+end
+
+function F.ProgramMissing()
+    noticeAt = GetTime()
+    PrintChat(T("|cffdd6666The Windows program is not running.|r Start \"Polyglot Chat Translator\" on your PC, then type /reload. Not installed yet? Free download: ")
+        .. DOWNLOAD_URL .. "/releases/latest")
+    PrintChat(T("Until then only simple words are translated, from the built-in dictionary."))
+end
+TF.ProgramCheck = F.ProgramCheck
+
 -- Çevrimdışı çeviri (Offline.lua, eklentinin içindeki sözlük): "her zaman çevrimdışı" seçiliyse ya da
 -- köprü yanıt vermiyorsa kullanılır. Diller DB.offlineMy (benim dilim) ve DB.offlineGame (oyun dili).
 local function OfflineAlways() return DB and DB.offlineAlways and true or false end
@@ -660,7 +699,10 @@ end
 --   bilmez, kendi Ayarlar'ındakini kullanır.
 local languagesAgainAt, languagesResentAt, oldProgramNoted
 
-local function LanguagesPayload() return DB.offlineMy .. "\n" .. DB.offlineGame end
+-- Fork: a third line says how long this addon waits for an own message (the original program ignores it).
+local function LanguagesPayload()
+    return DB.offlineMy .. "\n" .. DB.offlineGame .. "\n" .. F.OWN_WAIT .. "\n" .. F.OWN_PER .. "\n" .. F.OWN_MAX
+end
 
 -- again: kare kaçırılmasın diye RETRY_AT sonra bir kez daha (o anki dillerle) gösterilir.
 local function SendLanguages(again)
@@ -755,6 +797,7 @@ end
 -- Remembers that author wrote in language code. level: 2 = desktop program, 1 = clear built-in guess.
 function F.NoteLanguage(author, code, level)
     if not (DB and TF.IsLanguage(code)) then return end
+    if code == "ja" then F.WantJapanese() end
     local now = type(time) == "function" and time() or 0
     local key = F.PlayerKey(author)
     if key then
@@ -817,6 +860,7 @@ end
 -- Chooses the language your messages go out in (reply button). Your own language = send as typed.
 function TF.SetWriteLanguage(code)
     if not (DB and TF.IsLanguage(code)) then return false end
+    if code == "ja" then F.WantJapanese() end
     DB.active = true
     if code == DB.offlineMy then
         TF.SetSetting("auto", false)
@@ -1667,7 +1711,10 @@ local function SendAuto(text, label, body, again, target)
     local kind, head = KIND_OUTGOING_AUTO, ""
     if target then kind, head = F.KIND_OUTGOING_TO, target .. "\n" end
     SendToApp(kind, head .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
-    local deadline = GetTime() + TYPE_WAIT
+    -- Fork: this fork's program may translate with a local model, which takes longer than an online
+    -- service; it types the message up to F.OWN_WAIT seconds later. The original program gives up after 5.
+    local wait = DB.pushProgram and DB.languagesSet and F.OwnWait(body) or TYPE_WAIT
+    local deadline = GetTime() + wait
     passUntil, passSource = deadline, text
     F.passTarget = target
     passSentAt, passTouched = GetTime(), false
@@ -1677,7 +1724,7 @@ local function SendAuto(text, label, body, again, target)
         if passUntil ~= deadline then return end
         SendToApp(kind, head .. RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     end)
-    C_Timer.After(TYPE_WAIT, function()
+    C_Timer.After(wait, function()
         if passUntil ~= deadline then return end      -- çeviri geldi ya da yeni bir mesaj yazıldı
         passUntil = nil
         if passTouched then                           -- köprü yazarken Enter'a basıldı: köprü çalışıyor
@@ -1914,6 +1961,71 @@ local function BubbleFonts()
         if ok and type(member) == "table" and member ~= family then fonts[2] = member end
     end
     return fonts
+end
+
+-- Fork: Japanese in the chat. The game's chat font is a family with members for Latin, Russian, Korean
+-- and Chinese text; nothing in it draws hiragana and katakana, which fall to the Latin member and show
+-- as boxes. With DB.cjkFont the Latin member of the chat fonts is replaced by the bundled "Polyglot Sans
+-- JP" (Noto Sans for every Latin letter, Noto Sans JP for kana and kanji). Chinese, Korean and Japanese
+-- game clients already draw these scripts: their fonts are never touched.
+F.CJK_FONT = "Interface\\AddOns\\PolyglotChatTranslator\\Fonts\\PolyglotSansJP-Regular.ttf"
+F.cjkSaved = {}                                   -- font object -> its original file
+
+function F.AsianClient()
+    local locale = GetLocale and GetLocale() or ""
+    return locale == "koKR" or locale == "zhCN" or locale == "zhTW" or locale == "jaJP"
+end
+TF.AsianClient = F.AsianClient
+
+-- The chat's font families: the game's own and the ones the chat addon Chattynator builds from them.
+function F.ChatFamilies()
+    local list = {}
+    for _, name in ipairs({ "ChatFontNormal", "ChatFontSmall", "ChatBubbleFont" }) do
+        if type(_G[name]) == "table" then list[#list + 1] = _G[name] end
+    end
+    local ok, names = pcall(function() return GetFonts and GetFonts() end)
+    if ok and type(names) == "table" then
+        for _, name in ipairs(names) do
+            if type(name) == "string" and name:find("^ChattynatorFont") and type(_G[name]) == "table" then
+                list[#list + 1] = _G[name]
+            end
+        end
+    end
+    return list
+end
+
+function F.ApplyChatFont()
+    if not DB then return end
+    local on = DB.cjkFont == true and not F.AsianClient()
+    local ours = F.CJK_FONT:lower()
+    for _, family in ipairs(F.ChatFamilies()) do
+        local member = family
+        if family.GetFontObjectForAlphabet then
+            local ok, roman = pcall(family.GetFontObjectForAlphabet, family, "roman")
+            if ok and type(roman) == "table" then member = roman end
+        end
+        local ok, file, size, flags = pcall(member.GetFont, member)
+        if ok and type(file) == "string" and type(size) == "number" then
+            flags = type(flags) == "string" and flags or ""
+            local isOurs = file:lower():gsub("/", "\\") == ours
+            if on and not isOurs then
+                F.cjkSaved[member] = file
+                pcall(member.SetFont, member, F.CJK_FONT, size, flags)
+            elseif not on and F.cjkSaved[member] then
+                pcall(member.SetFont, member, F.cjkSaved[member], size, flags)
+                F.cjkSaved[member] = nil
+            end
+        end
+    end
+end
+TF.ApplyChatFont = F.ApplyChatFont
+
+-- Japanese was seen or chosen for the first time: the font is switched on, once, and said. A player who
+-- switched it off (false) is not asked again.
+function F.WantJapanese()
+    if not DB or DB.cjkFont ~= nil or F.AsianClient() then return end
+    TF.SetSetting("cjkFont", true)
+    PrintChat(T("Japanese in the chat: the chat font was switched to one that can show it. Off again: /pct font"))
 end
 
 -- Bütün sohbet pencerelerinin yazma kutularını ve konuşma balonlarını düzeltir; ayar kapalıysa
@@ -2214,6 +2326,7 @@ function TF.SetSetting(key, value)
     DB[key] = value
     if key == "auto" or key == "autosend" then passUntil, passText, pasteBox = nil, nil, nil end
     if key == "fixFont" then FixChatFonts() end
+    if key == "cjkFont" then F.ApplyChatFont() end
     Fire("settings")
 end
 
@@ -2276,6 +2389,15 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     end
     if cmd == "incoming" or cmd == "eingehend" then
         Toggle("autoIn", T("Translate foreign-language messages on their own"))
+        return
+    end
+    if cmd == "font" or cmd == "schrift" then           -- /pct font: chat font that can show Japanese
+        if F.AsianClient() then
+            Print(T("This game client already shows Japanese; the chat font stays as it is."))
+            return
+        end
+        TF.SetSetting("cjkFont", not (DB.cjkFont == true))
+        Print(T("Chat font for Japanese") .. ": " .. OnOff(DB.cjkFont))
         return
     end
     if cmd == "rp" then                                 -- /pct rp: roleplay mode on / off
@@ -2445,6 +2567,8 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         SetupIncoming()
         SetupOutgoing()
         FixChatFonts()
+        F.ApplyChatFont()
+        C_Timer.After(5, Safe(function() F.ApplyChatFont() end))   -- fonts a chat addon builds after login
         F.BindPush()
         -- Remembered from the last session: lines go out at once and the program delivers them, without
         -- waiting for a first answer (asking needs the keyboard, which is not free while the player moves).
@@ -2463,6 +2587,8 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
             if F.Active() and DB.autoIn then F.EnsurePing() end
         end))
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
+        C_Timer.After(8, Safe(function() F.Welcome() end))
+        C_Timer.After(25, Safe(function() TF.ProgramCheck() end))
     else
         Layout()
     end

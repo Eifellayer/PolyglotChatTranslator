@@ -2,6 +2,68 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## Noch nicht veröffentlicht
+
+- Fehler melden und Verbesserungen vorschlagen: `/pct bug` und ein Knopf im Reiter „Hilfe“ zeigen die Adresse der Meldeseite zum Kopieren, das Rechtsklick-Menü des Windows-Programms öffnet sie im Browser und trägt die Version ein. Auf GitHub gibt es dafür zwei kurze Formulare.
+- Nur durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
+## 1.0.8 – Japanisch im Chat lesbar
+
+- Die Chatschrift des Spiels kennt keine japanischen Silbenzeichen (Hiragana, Katakana) und zeigt dafür Kästchen. Das Addon bringt jetzt eine freie Schrift mit, die lateinische Buchstaben samt Umlauten und Japanisch enthält (aus Noto Sans und Noto Sans JP, SIL Open Font License).
+- Sie schaltet sich ein, sobald Japanisch im Chat auftaucht oder als Schreibsprache gewählt wird, und das Addon sagt das einmal. Aus und an: `/pct font` oder in den Optionen unter „Chat“. Der Chat sieht damit etwas anders aus als mit der Spielschrift.
+- Auf chinesischen, koreanischen und japanischen Spielversionen ändert das Addon an der Chatschrift nichts, dort stellt das Spiel diese Schriften selbst dar.
+- Nach dem Update muss das Spiel einmal ganz neu gestartet werden, `/reload` lädt keine neue Schriftdatei.
+- Nur das Addon ist geändert. Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
+## 1.0.7 – In jeder Sprache schreiben
+
+- Neben den Sprachknöpfen am Chat steht ein „+“. Es öffnet die Liste aller 35 Sprachen; die gewählte Sprache wird zur Schreibsprache und bekommt einen eigenen Knopf. So lässt sich auch in Sprachen schreiben, die im Chat noch nicht vorkamen, etwa Japanisch oder Chinesisch.
+- Dafür muss das Windows-Programm laufen. Schriften, die die Spielschrift nicht kennt, zeigt das Spiel beim Absender unter Umständen als Kästchen.
+- Nur das Addon ist geändert. Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
+## 1.0.6 – Kein falscher Alarm „Programm läuft nicht“
+
+- Fehler aus 1.0.1 behoben: Das Addon meldete nach dem Einloggen oder `/reload` „Das Windows-Programm läuft nicht“, obwohl es lief. Es hatte das Programm bis dahin nur nicht gefragt. Jetzt fragt es erst nach und meldet das Fehlen nur, wenn keine Antwort kommt. Beim Laufen, Tippen und im Kampf wartet die Frage.
+- Nur das Addon ist geändert.
+
+## 1.0.5 – Eigene Nachrichten bekommen genug Zeit
+
+- Eigene Nachrichten: Das Addon wartet jetzt 25 statt 7 Sekunden darauf, dass das Programm die Übersetzung schreibt, und das Programm schreibt sie bis kurz davor statt nur 5 Sekunden lang. Vorher meldete das Addon „Programm antwortet nicht“, und die Übersetzung landete in der Zwischenablage, sobald ein lokales Modell länger brauchte. Addon und Programm müssen dafür beide diese Version haben; gemischt gilt die alte Wartezeit.
+- Das zweite Modell lädt mit niedrigster Priorität. Bei Bedarf geladen nahm es dem Chat-Modell den Prozessor weg, das die Nachricht in der Zwischenzeit übersetzt.
+- Antwortet das zweite Modell nicht in 12 Sekunden (vorher 20), übernimmt das Chat-Modell.
+- Das Chat-Modell startet auch dann, wenn das zweite Modell noch heruntergeladen wird. Vorher wurde so lange gar nichts übersetzt.
+- Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
+## 1.0.4 – Setup in 20 Sprachen
+
+- Das Setup richtet sich nach der Sprache von Windows und fragt nur noch, wenn Windows keine der angebotenen Sprachen spricht.
+- Neue Setup-Sprachen neben Deutsch, Englisch und Türkisch: Dänisch, Niederländisch, Französisch, Spanisch, Italienisch, Portugiesisch (auch Brasilien), Polnisch, Russisch, Ukrainisch, Tschechisch, Finnisch, Norwegisch, Ungarisch, Japanisch, dazu Schwedisch und Koreanisch, wenn die verwendete Inno-Setup-Version sie mitbringt.
+- Die eigenen Texte des Setups in den neuen Sprachen sind maschinell übersetzt und nicht von Muttersprachlern geprüft. Das Programm selbst bleibt vorerst bei Deutsch, Englisch und Türkisch.
+
+## 1.0.3 – Speichern schließt das Fenster wieder
+
+- Fehler aus 1.0.1 behoben: „Speichern“ in den Einstellungen brach ab, das Fenster blieb offen und die lokale KI wurde danach nicht gestartet. Ursache war der neue Menüeintrag „Erste Schritte“.
+- „Speichern“ schließt das Fenster jetzt in jedem Fall.
+- Fehler in Knöpfen und Zeitgebern des Programms verschwinden nicht mehr still: Sie stehen im Fenster und in der Protokolldatei.
+- Fehlermeldungen aus Hintergrundarbeiten zeigen wieder ihren Text (der Fehler stammte aus dem Original).
+- Beim Bau wird jetzt das echte Programmfenster geöffnet und „Speichern“ in jeder Sprache gedrückt; unbekannte Namen im Code brechen den Bau ab.
+
+## 1.0.2 – Zweites Modell kostet keine Nachricht mehr
+
+- Ein zweites Modell für eigene Nachrichten wird nur noch geladen, wenn genug Arbeitsspeicher frei ist. Vorher konnte ein zu großes Modell den Rechner zum Auslagern bringen, und eigene Nachrichten liefen dann in einen Zeitüberlauf („timed out“).
+- Antwortet das zweite Modell nicht innerhalb von 20 Sekunden, übernimmt das Chat-Modell die Nachricht. Das Programm sagt dann im Fenster, dass ein kleineres Modell gewählt werden sollte.
+- Die Einstellungen warnen, wenn die gewählten Modelle neben dem Spiel zu viel Arbeitsspeicher brauchen.
+- Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
+## 1.0.1 – Einfacher Einstieg
+
+- Erster Start des Windows-Programms: ein Fenster „Erste Schritte“ mit drei Schritten und einer einzigen Frage, wie übersetzt werden soll. „Sofort loslegen“ nutzt den Google Übersetzer ohne Einrichtung, „Ohne Internet“ lädt die eingebaute KI. Später erreichbar über Rechtsklick auf das Programm, „Erste Schritte“.
+- Die lokale KI wird im Hintergrund heruntergeladen. Das Einstellungsfenster darf dabei geschlossen werden, der Fortschritt steht im Hauptfenster, und die KI startet danach von selbst. Bis dahin übersetzt der bisherige Dienst weiter. Ein abgebrochener Download wird beim nächsten Programmstart fortgesetzt.
+- Wer die eingebaute KI wählt und speichert, ohne sie eingerichtet zu haben, bekommt den Download von selbst statt einer Fehlermeldung.
+- Addon: einmalige Begrüßung im Chat. Läuft das Windows-Programm nach dem Einloggen nicht, sagt das Addon das in einfachen Worten, mit dem Download-Link.
+- Text am GitHub-Release: Umlaute bleiben heil.
+- Nur durch Tests und einen Fensteraufbau beim Bau gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.0.0 – Polyglot Chat Translator
 
 Erste Version unter eigenem Namen. Änderungen gegenüber dem Fork-Stand 1.7.1.1:
@@ -23,7 +85,6 @@ Erste Version unter eigenem Namen. Änderungen gegenüber dem Fork-Stand 1.7.1.1
 - Die Questpakete des Originals und ihre Werkzeuge sind entfernt; Quests übersetzt das Windows-Programm.
 - Einstellungen des Addons aus `TranslateForever` werden nicht übernommen (eigene SavedVariables-Datei).
 - Burning Crusade Classic ist nicht mehr eingetragen.
-- Fehler melden und Verbesserungen vorschlagen: `/pct bug` und ein Knopf im Reiter „Hilfe“ zeigen die Adresse der Meldeseite zum Kopieren, das Rechtsklick-Menü des Windows-Programms öffnet sie im Browser und trägt die Version ein. Auf GitHub gibt es dafür zwei kurze Formulare.
 - Nur durch Tests gedeckt, im Spiel noch nicht ausprobiert.
 
 # Vorgeschichte (Fork von TranslateForever)

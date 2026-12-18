@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
+import time
 import urllib.parse
 import urllib.request
 
@@ -13,6 +15,7 @@ from i18n import tr
 
 TIMEOUT = 8
 LOCAL_TIMEOUT = 40                                   # fork: a model on the CPU needs longer
+OUT_TIMEOUT = 12                                     # fork: second model for own messages; then the first answers
 QUEST_TIMEOUT = 12                                   # görev metni uzun: servise biraz daha süre tanınır
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
 LANGUAGES = [
@@ -53,9 +56,11 @@ SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
 LLM_PROMPT = (
     "You translate World of Warcraft chat messages into {target}. Translate the meaning, not word "
     "by word, and never change what is said or asked. The message can be in any language. Keep game "
-    "abbreviations and jargon (LFG, LFM, WTS, WTB, DPS, tank, heal, inv, summ, pst, gz), player "
-    "names, and item, spell or place names in [brackets] as they are. Reply with the translation "
-    "only, no quotes or notes. {style}"
+    "abbreviations and jargon (LFG, LFM, WTS, WTB, DPS, tank, heal, inv, summ, pst, gz) and player "
+    "names as they are. Text that already stands in [square brackets] is a game link: copy it "
+    "unchanged, brackets included. Never put square brackets around anything yourself. A capitalised "
+    "word is not automatically a name (German capitalises every noun): translate ordinary words. "
+    "Reply with the translation only, no quotes or notes. {style}"
 )
 # Konuşma tarzı (ayar penceresinde seçilir; yalnızca yapay zekâ servislerinde geçerli; Google tek tarzda çevirir).
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesine eklenen tarif)
@@ -242,7 +247,7 @@ def llm_ready(settings: dict) -> bool:
 
 
 def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE,
-                      prompt: str = "", timeout: float = TIMEOUT) -> str:
+                      prompt: str = "", timeout: float = TIMEOUT, exact: bool = False) -> str:
     """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
@@ -259,7 +264,8 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
     }
     headers = {"Content-Type": "application/json"}
     if (urllib.parse.urlparse(base_url).hostname or "") in ("localhost", "127.0.0.1", "::1"):
-        timeout = max(timeout, LOCAL_TIMEOUT)            # fork: local models on the CPU are slower
+        if not exact:
+            timeout = max(timeout, LOCAL_TIMEOUT)        # fork: local models on the CPU are slower
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
     result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers, timeout)
@@ -274,6 +280,7 @@ class Translator:
         self.config = config
         self.last_fallback = ""                          # yapay zekâ servisi yerine Google kullanıldıysa nedeni
         self._cache: dict[tuple[str, str], str] = {}
+        self.out_failed = ""                             # fork: why the second model did not answer
 
     def uses_llm(self) -> bool:
         return self.config.get("provider") == "openai" and llm_ready(self.config.get("openai") or {})
@@ -288,6 +295,52 @@ class Translator:
             if ready is None or ready():
                 return other
         return self.config.get("openai") or {}
+
+    def _own(self, text: str, target: str, **options) -> str:
+        """Fork: asks the model for own messages. If it fails or takes too long, the first model answers,
+        so a message is never lost to the second one (out_failed says why, for the log)."""
+        settings = self._llm(True)
+        # The addon waits a limited time for an own message (longer for a long one); main.pyw says how
+        # much of it is left for translating. The second model gets the larger part, the first the rest.
+        budget, started = getattr(self, "own_budget", 0.0), time.monotonic()
+        if settings is self.config.get("openai_out"):
+            try:
+                return openai_compatible(text, target, settings, timeout=max(OUT_TIMEOUT, budget * 0.6),
+                                         exact=True, **options)
+            except TranslationError as exc:
+                self.out_failed = str(exc)
+            settings = self.config.get("openai") or {}
+        elif self.config.get("openai_out"):
+            # not loaded yet (it loads in the background): once it is, it reads its instruction ahead
+            threading.Thread(target=self.warm, args=(target,), daemon=True, name="warm").start()
+        if budget:
+            left = max(6.0, budget - (time.monotonic() - started))
+            return openai_compatible(text, target, settings, timeout=left, exact=True, **options)
+        return openai_compatible(text, target, settings, **options)
+
+    def warm(self, target: str, wait: float = 90.0) -> bool:
+        """Fork: lets the model for own messages read its instruction for this language before a message
+        comes. A local model on the processor needs 10 seconds and more for that; afterwards only the
+        message itself is computed. Loads the model if it is loaded on demand. True when it was done."""
+        other = self.config.get("openai_out")
+        if not other or not self.uses_llm() or not llm_ready(other) or getattr(self, "_warming", False):
+            return False
+        self._warming = True
+        try:
+            ready, deadline = getattr(self, "out_ready", None), time.monotonic() + wait
+            while ready is not None and not ready():
+                if time.monotonic() > deadline:
+                    return False
+                time.sleep(2.0)
+            settings = {**other, "extra": {**(other.get("extra") or {}), "max_tokens": 1}}
+            style = self.config.get("style") or DEFAULT_STYLE
+            try:
+                openai_compatible("ok", target, settings, style=style, timeout=wait, exact=True)
+            except TranslationError:
+                return False
+            return True
+        finally:
+            self._warming = False
 
     def offline(self) -> bool:
         """Fork: "local only" is chosen and a model is set up. Then nothing goes to the internet:
@@ -311,8 +364,9 @@ class Translator:
         if key not in self._cache:
             if self.uses_llm():
                 try:
-                    result = openai_compatible(text, target, settings,
-                                               self.config.get("style") or DEFAULT_STYLE)
+                    style = self.config.get("style") or DEFAULT_STYLE
+                    result = (self._own(text, target, style=style) if outgoing
+                              else openai_compatible(text, target, settings, style))
                 except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
                     self.last_fallback = str(exc)
                     result = self._google(text, target)
@@ -369,8 +423,8 @@ class Translator:
         key = ("fix:" + language, text)
         if key not in self._cache:
             try:
-                result = openai_compatible(text, language, self._llm(True),
-                                           prompt=CORRECT_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
+                result = self._own(text, language,
+                                   prompt=CORRECT_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
                 result = result.strip().strip('"').strip()
             except TranslationError:
                 result = ""                              # the message goes out as typed
@@ -389,8 +443,8 @@ class Translator:
         key = ("rp:" + language, text)
         if key not in self._cache:
             try:
-                result = openai_compatible(text, language, self._llm(True),
-                                           prompt=ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
+                result = self._own(text, language,
+                                   prompt=ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
                 result = tidy_roleplay(text, result)
             except TranslationError:
                 result = ""

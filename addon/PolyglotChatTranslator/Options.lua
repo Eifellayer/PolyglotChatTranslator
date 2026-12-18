@@ -334,6 +334,7 @@ local function BuildChat(page)
     Checks(page, {
         { "chatBar", T("Sohbet düğmeleri (Çevir, Masaüstü, Hazır)"), T("Sohbet sekmelerinin yanındaki düğmeleri gösterir.") },
         { "chatBarLocked", T("Sohbet düğmelerini kilitle"), T("Kilit açıkken düğmeler, başlarındaki kilit simgesinden sürüklenerek taşınır.") },
+        { "cjkFont", T("Chat font that can show Japanese"), T("The game's chat font has no hiragana and katakana: they show as boxes. This uses a font that comes with the addon for chat text. Not needed and not used on Chinese, Korean and Japanese game clients.") },
         { "fixFont", T("Türkçe harfleri düzelt (yazma kutusu, balonlar)"), T("Sohbet yazma kutusunun ya da konuşma balonlarının yazı tipinde ş, ğ gibi harfler yoksa (kutucuk çıkıyorsa) sohbetin yazı tipini kullanır.") },
     }, -122)
 

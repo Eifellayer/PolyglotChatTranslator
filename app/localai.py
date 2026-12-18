@@ -346,7 +346,55 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
                 raise LocalAIError("The model file is too small")
 
 
+# Fork: one setup at a time for the whole program, so the settings window can be closed while it runs.
+SETUP = {"running": False, "step": "", "pct": 0, "error": ""}
+_setup_lock = threading.Lock()
+
+
+def setup_running() -> bool:
+    return bool(SETUP["running"])
+
+
+def setup_start(on_progress=None, on_done=None, root: str | None = None,
+                opener=urllib.request.urlopen, background: bool = True) -> bool:
+    """Downloads what is missing in the background. False when a setup is already running.
+
+    on_progress(step, pct) is called once per percent, on_done(error) at the end ("" = fine).
+    """
+    with _setup_lock:
+        if SETUP["running"]:
+            return False
+        SETUP.update(running=True, step="llama", pct=0, error="")
+
+    def progress(step, done, total):
+        pct = int(done * 100 / total) if total else 0
+        if step == SETUP["step"] and pct == SETUP["pct"]:
+            return
+        SETUP.update(step=step, pct=pct)
+        if on_progress:
+            on_progress(step, pct)
+
+    def work():
+        error = ""
+        try:
+            install(progress, root, opener)
+        except Exception as exc:  # noqa: BLE001
+            error = str(exc) or exc.__class__.__name__
+        SETUP.update(running=False, error=error)
+        if on_done:
+            on_done(error)
+
+    if background:
+        threading.Thread(target=work, daemon=True, name="local-ai-setup").start()
+    else:
+        work()
+    return True
+
+
 def command(root: str | None = None, out: bool = False) -> list[str]:
+    # The model for own messages runs on the processor, where a cancelled request only stops between
+    # two batches: small batches let it stop within a few seconds instead of blocking the first model.
+    batch = "64" if out else "256"
     return [server_path(root), "-m", model_path(root, out), "--host", HOST, "--port", str(_port(out)),
             "-c", str(CONTEXT), "-t", str(threads()), "-ngl", gpu_layers(root, out), "-fit", "off",
             "--alias", _alias(out), "--no-webui",
@@ -354,7 +402,7 @@ def command(root: str | None = None, out: bool = False) -> list[str]:
             # so only the new chat line is computed. Gemma uses sliding-window attention, whose cache can
             # only be reused with --swa-full; 8-bit cache entries keep that small. No mmap: the model is
             # held once in RAM instead of being counted twice next to its repacked copy.
-            "-np", "2", "-b", "256", "-ub", "256", "--cache-ram", "0", "--load-mode", "none",
+            "-np", "2", "-b", batch, "-ub", batch, "--cache-ram", "0", "--load-mode", "none",
             "--swa-full", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0",
             # Gemma 4 thinks before it answers unless told not to: a chat line then took 15 to 30 seconds
             # instead of one or two, and the largest one never finished in time.
@@ -387,6 +435,44 @@ def healthy(timeout: float = 1.0, out: bool = False) -> bool:
     return _healthy_port(_port(out), timeout)
 
 
+def memory_gb() -> tuple[float, float] | None:
+    """(free, total) physical memory in GB on Windows, None where it cannot be read."""
+    try:
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong) for name in ("total", "free", "page_total", "page_free",
+                                                        "virtual_total", "virtual_free", "extended")]
+        status = Status()
+        status.length = ctypes.sizeof(Status)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return None
+        return float(status.free) / 2 ** 30, float(status.total) / 2 ** 30
+    except Exception:  # noqa: BLE001 - not Windows, or the call is not there
+        return None
+
+
+OUT_MARGIN_GB = 2            # left free after the second model is loaded
+OUT_RETRY = 120.0            # seconds until the memory is looked at again
+_out_skipped_at = 0.0
+_out_note = ""
+
+
+def out_note() -> str:
+    """Why the second model was not loaded (once), for the program's log and window."""
+    global _out_note
+    note, _out_note = _out_note, ""
+    return note
+
+
+def out_fits(memory=None) -> bool:
+    """Is there enough free memory for the second model? Loading one that does not fit makes Windows
+    swap, and then neither model nor the game answers in time."""
+    memory = memory_gb() if memory is None else memory
+    return memory is None or memory[0] >= MODELS[OUT_KEY]["ram_gb"] + OUT_MARGIN_GB
+
+
 def out_ready(root: str | None = None) -> bool:
     """Called for every own message: is the second model loaded? Notes the use (it stays loaded for
     OUT_IDLE seconds after the last one) and, if it is not loaded, loads it in the background."""
@@ -396,6 +482,14 @@ def out_ready(root: str | None = None) -> bool:
     _out_used = time.monotonic()
     if _healthy_port(OUT_PORT, 0.3) and _model_on(OUT_PORT, 0.5) == _alias(True):
         return True
+    global _out_skipped_at, _out_note
+    if _out_skipped_at and time.monotonic() - _out_skipped_at < OUT_RETRY:
+        return False
+    if not out_fits():
+        _out_skipped_at = time.monotonic()
+        _out_note = "memory"
+        return False
+    _out_skipped_at = 0.0
     with _lock:
         if _out_loading:
             return False
@@ -436,6 +530,15 @@ def _end(process: subprocess.Popen) -> None:
             process.kill()
 
 
+def _priority(process, priority_class: int) -> None:
+    """Loaded: the second model runs like the first from now on."""
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(int(process._handle), priority_class)
+    except Exception:  # noqa: BLE001 - not Windows, or the process is gone
+        pass
+
+
 def start(wait: float = 120.0, root: str | None = None, second: bool | None = None) -> None:
     """Starts llama.cpp for the chosen model, and a second one for the model for own messages if another
     is chosen (unless they already answer on their ports), and waits until the models are loaded.
@@ -454,7 +557,7 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
         if wrong:
             _stop_locked()
             _kill_strays()
-        if not installed_all(root):
+        if not all(installed(root, out) for out in wanted):
             raise LocalAIError("The local AI is not set up")
         started = []
         for out in wanted:
@@ -463,7 +566,10 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
                 continue
             process = _processes.get(port)
             if process is None or process.poll() is not None:
-                flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+                # The second model loads at idle priority: loaded on demand it otherwise took the processor
+                # from the chat model, which answers the message meanwhile (16 tokens took 16 seconds).
+                flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
+                    subprocess, "IDLE_PRIORITY_CLASS" if out else "BELOW_NORMAL_PRIORITY_CLASS", 0)
                 with open(log_path(root, out), "wb") as log:
                     process = _processes[port] = subprocess.Popen(
                         command(root, out), cwd=os.path.dirname(server_path(root)), stdin=subprocess.DEVNULL,
@@ -472,6 +578,9 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
     deadline = time.monotonic() + wait * (2 if len(started) > 1 else 1)
     while time.monotonic() < deadline:
         if all(_healthy_port(port) for port, _process in started):
+            for port, process in started:
+                if port == OUT_PORT:
+                    _priority(process, getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
             return
         for _port_number, process in started:
             if process.poll() is not None:
