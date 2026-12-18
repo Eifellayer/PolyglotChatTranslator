@@ -3129,13 +3129,24 @@ def test_fork_reply_language_buttons_and_whispers_in_the_players_language():
     lua, g = _fork_boot()
     tf, bar = g.PolyglotChatTranslator, g.PolyglotChatTranslatorChatBar
     assert tf.WriteLanguage() == "de" and lines(tf.ReplyLanguages()) == ["de", "en"]
-    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN"]
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "+"]
 
     tf.NoteLanguage("Søren", "da", 2)
-    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "DA"]
-    danish = bar.languages[3]
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "DA", "+"]
+    # "+" opens the list of all languages; picking one there writes in it
+    more = bar.languages[4]
+    assert more.more is True and more.label.text == "+"
+    more.scripts.OnClick(more, "LeftButton")
+    menu = lua.eval("function() for _, f in pairs(FRAMES) do if type(f) == 'table' and rawget(f, 'footer') and type(rawget(f, 'items')) == 'table' then return f end end end")()
+    entries = lines(menu["items"])                   # lupa: .items is a Python method
+    assert menu.shown and len([i for i in entries if i.shown]) == len(lines(tf.LANGUAGES))
+    japanese = [i for i in entries if i.code == "ja"][0]
+    japanese.scripts.OnClick(japanese, "LeftButton")
+    assert tf.WriteLanguage() == "ja" and not menu.shown
+    assert [b.label.text for b in lines(bar.languages) if b.shown] == ["DE", "EN", "JA", "DA", "+"]
+    danish = bar.languages[4]
     danish.scripts.OnClick(danish, "LeftButton")
-    assert tf.WriteLanguage() == "da" and tf.GetSetting("auto") is True and tf.GetSetting("offlineGame") == "da"
+    assert tf.WriteLanguage() == "da" and tf.GetSetting("auto") is True and tf.GetSetting("offlineGame") == "da", (tf.WriteLanguage(), danish.code, danish.more, [b.label.text for b in lines(bar.languages)])
     assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda\n25" for f in _frames_until_idle(g))
     box = g.NewEditBox("PARTY")
     box.text = "ich bin gleich da"

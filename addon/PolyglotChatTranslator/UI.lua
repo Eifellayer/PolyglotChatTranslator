@@ -1545,6 +1545,16 @@ end
 local BAR_GAP, BAR_BASE = 4, 4
 local LANG_W = 28
 
+-- Fork: chooses the language to write in (reply button or the list of all languages) and says what follows.
+function TF.ui.ChooseWrite(code)
+    if not TF.SetWriteLanguage(code) then return end
+    if code == TF.GetSetting("offlineMy") then
+        TF.Print(T("You write in %s: messages go out as typed."):format(TF.LanguageName(code)))
+    else
+        TF.Print(T("You write in %s: Enter translates and sends, Shift+Enter sends as typed."):format(TF.LanguageName(code)))
+    end
+end
+
 -- Fork: a reply language button. Gold with a line under it = the language you write in right now.
 local function LanguageButton(index)
     local button = chatBar.languages[index]
@@ -1563,17 +1573,19 @@ local function LanguageButton(index)
     button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
     button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
     button:SetScript("OnClick", TF.Safe(function(self)
-        if not self.code then return end
-        TF.SetWriteLanguage(self.code)
-        if self.code == TF.GetSetting("offlineMy") then
-            TF.Print(T("You write in %s: messages go out as typed."):format(TF.LanguageName(self.code)))
-        else
-            TF.Print(T("You write in %s: Enter translates and sends, Shift+Enter sends as typed."):format(TF.LanguageName(self.code)))
+        if self.more == true then                        -- the list of all languages
+            OpenLanguages(self, { codes = TF.LANGUAGES, current = TF.WriteLanguage(), pick = TF.ui.ChooseWrite })
+            return
         end
+        if self.code then TF.ui.ChooseWrite(self.code) end
     end))
     button:HookScript("OnEnter", function() ShowLock(true) end)
     button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function(self)
+        if self.more == true then
+            return { T("All languages"), T("Click: choose any language to write in, for example Japanese or Chinese."),
+                     T("Needs the Windows program; your game may show some scripts as boxes.") }
+        end
         local name = TF.LanguageName(self.code)
         if self.code == TF.GetSetting("offlineMy") then
             return { name, T("Click: send what you type as it is (your own language).") }
@@ -1599,6 +1611,16 @@ local function RefreshLanguageButtons()
         button:Show()
     end
     for i = #codes + 1, #chatBar.languages do chatBar.languages[i]:Hide() end
+    -- Fork: one more button after them opens the list of all languages (write in any of them)
+    if #codes > 0 then
+        local more = LanguageButton(#codes + 1)
+        more.code, more.more = nil, true
+        more.label:SetText("+")
+        more.label:SetTextColor(GREY[1], GREY[2], GREY[3])
+        more.mark:Hide()
+        more:Show()
+        for i = 1, #codes do chatBar.languages[i].more = false end
+    end
 end
 local function FitTabs()
     local x = 4

@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.7 – In jeder Sprache schreiben
+
+- Neben den Sprachknöpfen am Chat steht ein „+“. Es öffnet die Liste aller 35 Sprachen; die gewählte Sprache wird zur Schreibsprache und bekommt einen eigenen Knopf. So lässt sich auch in Sprachen schreiben, die im Chat noch nicht vorkamen, etwa Japanisch oder Chinesisch.
+- Dafür muss das Windows-Programm laufen. Schriften, die die Spielschrift nicht kennt, zeigt das Spiel beim Absender unter Umständen als Kästchen.
+- Nur das Addon ist geändert. Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.0.6 – Kein falscher Alarm „Programm läuft nicht“
 
 - Fehler aus 1.0.1 behoben: Das Addon meldete nach dem Einloggen oder `/reload` „Das Windows-Programm läuft nicht“, obwohl es lief. Es hatte das Programm bis dahin nur nicht gefragt. Jetzt fragt es erst nach und meldet das Fehlen nur, wenn keine Antwort kommt. Beim Laufen, Tippen und im Kampf wartet die Frage.
