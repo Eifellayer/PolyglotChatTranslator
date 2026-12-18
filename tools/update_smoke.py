@@ -73,11 +73,25 @@ def main() -> int:
     assert not running(), "the program must not run before the check"
     target = os.path.join(work, "program")
     started = time.monotonic()
-    subprocess.run([setups[0], *updates.SETUP_ARGS.split(), "/DIR=" + target], check=True, timeout=600)
+    log = os.path.join(work, "setup.log")
+    subprocess.run([setups[0], *updates.SETUP_ARGS.split(), "/DIR=" + target, "/LOG=" + log], check=True, timeout=600)
     assert os.path.exists(os.path.join(target, EXE)), "the setup installed nothing"
     deadline = time.monotonic() + 60
     while not running() and time.monotonic() < deadline:
         time.sleep(1)
+    if not running():                                    # say why before failing
+        with open(log, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+        print("\n".join(line for line in lines if EXE in line or "Run entry" in line or "Exception" in line or "relaunch" in line.lower()))
+        program = subprocess.Popen([os.path.join(target, EXE)])
+        time.sleep(15)
+        print("started by hand: exit code", program.poll(), "running", running())
+        for name in ("bridge.log", "error.log"):
+            path = os.path.join(os.environ.get("APPDATA", ""), "PolyglotChatTranslator", name)
+            if os.path.exists(path):
+                print("==", name)
+                print(open(path, encoding="utf-8", errors="replace").read()[-1500:])
+        subprocess.run(["taskkill", "/F", "/IM", EXE], capture_output=True)
     assert running(), "the setup did not start the program again"
     print(f"setup {version}: installed silently and the program started again ({time.monotonic() - started:.0f} s)")
     subprocess.run(["taskkill", "/F", "/IM", EXE], capture_output=True)
