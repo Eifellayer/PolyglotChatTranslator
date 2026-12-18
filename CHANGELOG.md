@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## Noch nicht veröffentlicht
+
+- Das laufende Windows-Programm sucht alle drei Stunden nach einer neuen Version statt einmal am Tag.
+
 ## 1.0.13 – Chat-Knöpfe ausblenden
 
 - Am Ende der Knopfleiste am Chat steht ein kleines „x“, das alle Chat-Knöpfe ausblendet; der Übersetzer arbeitet weiter. Beim Ausblenden erklärt ein Fenster, das bestätigt werden muss, und eine Zeile im Chat, wie die Knöpfe zurückkommen: `/pct show` oder Alt+Klick auf den Knopf an der Minikarte. Dazu `/pct hide`.

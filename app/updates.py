@@ -20,7 +20,7 @@ API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
 ISSUES_URL = f"https://github.com/{REPO}/issues/new"       # fork: bug reports and suggestions
 TIMEOUT = 10
-CHECK_EVERY_SECONDS = 24 * 60 * 60                   # açık kalan köprü günde bir kez yeniden sorar
+CHECK_EVERY_SECONDS = 3 * 60 * 60                    # a running program asks again every three hours
 
 TOC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                    "addon", "PolyglotChatTranslator", "PolyglotChatTranslator.toc")
