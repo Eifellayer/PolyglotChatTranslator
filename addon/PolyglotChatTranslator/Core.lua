@@ -56,6 +56,7 @@ local KIND_PART = 8              -- "no\nsıra\ntoplam\nparça": tek kareye sı�
                                  -- köprü parçaları birleştirip KIND_REQUEST gibi işler (görev çevirisi)
 local KIND_LANGS = 9             -- "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna
                                  -- göre düzeltir (eski köprü bu türü tanımaz, kareyi okumadan atlar)
+F.OWN_WAIT = 25                    -- own message: seconds this fork's program may take to type it
 F.KIND_PREFETCH = 11               -- "label\ntext": fork, translate an incoming line ahead (an original program skips it)
 F.KIND_READY = 12                  -- "": the receiver box has the keyboard, the program may paste now (push)
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
@@ -679,7 +680,8 @@ end
 --   bilmez, kendi Ayarlar'ındakini kullanır.
 local languagesAgainAt, languagesResentAt, oldProgramNoted
 
-local function LanguagesPayload() return DB.offlineMy .. "\n" .. DB.offlineGame end
+-- Fork: a third line says how long this addon waits for an own message (the original program ignores it).
+local function LanguagesPayload() return DB.offlineMy .. "\n" .. DB.offlineGame .. "\n" .. F.OWN_WAIT end
 
 -- again: kare kaçırılmasın diye RETRY_AT sonra bir kez daha (o anki dillerle) gösterilir.
 local function SendLanguages(again)
@@ -1686,7 +1688,10 @@ local function SendAuto(text, label, body, again, target)
     local kind, head = KIND_OUTGOING_AUTO, ""
     if target then kind, head = F.KIND_OUTGOING_TO, target .. "\n" end
     SendToApp(kind, head .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
-    local deadline = GetTime() + TYPE_WAIT
+    -- Fork: this fork's program may translate with a local model, which takes longer than an online
+    -- service; it types the message up to F.OWN_WAIT seconds later. The original program gives up after 5.
+    local wait = DB.pushProgram and DB.languagesSet and F.OWN_WAIT or TYPE_WAIT
+    local deadline = GetTime() + wait
     passUntil, passSource = deadline, text
     F.passTarget = target
     passSentAt, passTouched = GetTime(), false
@@ -1696,7 +1701,7 @@ local function SendAuto(text, label, body, again, target)
         if passUntil ~= deadline then return end
         SendToApp(kind, head .. RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     end)
-    C_Timer.After(TYPE_WAIT, function()
+    C_Timer.After(wait, function()
         if passUntil ~= deadline then return end      -- çeviri geldi ya da yeni bir mesaj yazıldı
         passUntil = nil
         if passTouched then                           -- köprü yazarken Enter'a basıldı: köprü çalışıyor

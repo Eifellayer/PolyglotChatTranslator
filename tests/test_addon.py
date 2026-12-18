@@ -985,7 +985,7 @@ def test_offline_languages_can_be_changed_in_the_options():
     assert "8c8c8c" in items["ja"].label.text and "8c8c8c" not in items["pt"].label.text, "sözlükte olmayan gri"
     items["pt"].scripts.OnClick(items["pt"], "LeftButton")
     assert g.PolyglotChatTranslator.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen"), "masaüstü programına gider"
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen\n25"), "masaüstü programına gider"
 
 
 
@@ -1015,16 +1015,16 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     # Oyunda seçilen dil programa gider (kaçırılmasın diye bir kez daha)
     tf.SetLanguages("tr", "en")
     assert db.bridgeMy == "tr", "program yeni dile geçer: etiket de"
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25"]
     g.RunTimers()
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25"]
     assert tf.SetLanguages("tr", "xx") is False and db.offlineGame == "en"
 
     # Program başka dille yanıt verdi (kareyi kaçırdı): diller yeniden gönderilir, en çok 10 sn'de bir
     g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")
     g.Click(2)
     g.ReceiverPaste("[[TF:2L:ru>de]]пока")
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25"]
     assert (db.offlineMy, db.offlineGame) == ("tr", "en"), "oyundaki seçim geçerlidir"
     g.Filter("CHAT_MSG_SAY", "see you at the old mill tomorrow", "Bob", 3, "Player-1-OTHER")
     g.Click(3)
@@ -1040,7 +1040,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     again.FireEvent("PLAYER_ENTERING_WORLD")
     again.RunTimers()
     sent = _collect_frames(again)
-    assert [f.kind for f in sent] == [bridge.KIND_PING, bridge.KIND_LANGS] and sent[1].text == "de\nfr", sent
+    assert [f.kind for f in sent] == [bridge.KIND_PING, bridge.KIND_LANGS] and sent[1].text == "de\nfr\n25", sent
 
 
 def test_old_desktop_program_is_told_once_to_update():
@@ -3134,7 +3134,7 @@ def test_fork_reply_language_buttons_and_whispers_in_the_players_language():
     danish = bar.languages[3]
     danish.scripts.OnClick(danish, "LeftButton")
     assert tf.WriteLanguage() == "da" and tf.GetSetting("auto") is True and tf.GetSetting("offlineGame") == "da"
-    assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda" for f in _frames_until_idle(g))
+    assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda\n25" for f in _frames_until_idle(g))
     box = g.NewEditBox("PARTY")
     box.text = "ich bin gleich da"
     g.PreSend(box)
@@ -3893,6 +3893,27 @@ def test_fork_menu_labels_match_the_menu_entries():
             assert labels[position] is None, position
         else:
             assert index == str(position) and labels[position], (position, kind, index)
+
+
+def test_fork_own_message_gets_time_for_a_local_model():
+    """The addon says how long it waits for an own message; the program types up to shortly before that.
+    Without that word (the original addon) it keeps the original 5 seconds."""
+    from types import SimpleNamespace
+    main = _bridge_main()
+    typed = []
+    real_type, real_clip, real_sleep = main.bridge.type_into_chat, main.set_clipboard, main.time.sleep
+    main.bridge.type_into_chat = lambda hwnd: typed.append(hwnd) or True
+    main.set_clipboard = lambda text: True
+    main.time.sleep = lambda seconds: None
+    try:
+        fake = SimpleNamespace(reader=SimpleNamespace(hwnd=1))
+        now = main.time.monotonic()
+        assert main.App._type_line(fake, "/p hello", now - 12) is False and not typed, "original addon: 5 s"
+        fake.own_wait = 25.0
+        assert main.App._type_line(fake, "/p hello", now - 12) is True and typed
+        assert main.App._type_line(fake, "/p hello", now - 23) is False, "too late: the addon has given up"
+    finally:
+        main.bridge.type_into_chat, main.set_clipboard, main.time.sleep = real_type, real_clip, real_sleep
 
 if __name__ == "__main__":
     failed = 0

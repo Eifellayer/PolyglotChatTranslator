@@ -103,6 +103,9 @@ LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi di
 # "[[TF:12L:tr>ru]]". Eski köprü numarayı olduğu gibi geri yazar ("12L:tr"); eski eklenti işareti koymaz.
 LANGS_FLAG = "L"
 AUTO_MIN_SECONDS, AUTO_MAX_SECONDS = 0.20, 5.0       # eklenti köprünün yazmasını 6 sn bekler
+# Fork: this fork's addon says in its languages frame how long it waits for an own message (25 s, a local
+# model needs that); the program then types up to OWN_MARGIN seconds before that instead of after 5.
+OWN_MARGIN = 3.0
 # Eklenti geri dönüşü 6,5 sn bekler ve karesini 2,5 sn'de bir kez yineler (1.6.10 ve öncesi 4 sn, yinelemez):
 # çeviri, isteğin karesi okunduktan en geç 3,3 sn sonra yapıştırılır; daha geç gelen eklentinin beklemediği yere düşerdi.
 RETURN_MIN_SECONDS, RETURN_MAX_SECONDS = 0.10, 3.3
@@ -1007,18 +1010,21 @@ class App:
                         trace.info("local AI: second model unloaded (no own message for a while)")
             self._idle_watch = threading.Thread(target=watch, daemon=True, name="local-ai-idle")
             self._idle_watch.start()
+        chat_only = False
         if not localai.installed_all():
             # Fork: fetch what is missing in the background; the AI starts by itself afterwards
             if localai.setup_running():
                 self._write([(tr("The local AI is still downloading. It starts by itself when the download is done."), "note")])
             else:
                 self.local_setup()
-            return
+            if not localai.installed():
+                return
+            chat_only = True                             # the chat model is there: it translates meanwhile
         self._write([(tr("Loading the local AI… (takes a moment after the start)"), "note")])
 
         def work():
             try:
-                localai.start()
+                localai.start(second=False) if chat_only else localai.start()
                 message = (tr("✔ Local AI ready."), "note")
             except Exception as exc:  # noqa: BLE001
                 logging.warning("local AI: %s", exc)
@@ -1407,7 +1413,8 @@ class App:
     def _apply_game_languages(self, text: str):
         """Eklentide seçilen diller ("benim dilim\noyun dili"). Diller oyundan seçilir: ayar buna göre
         düzeltilip kaydedilir, ayar penceresindeki dil kutuları bu oturumda kilitlenir."""
-        my, game = (text.split("\n") + ["", ""])[:2]
+        my, game, wait = (text.split("\n") + ["", "", ""])[:3]
+        self.own_wait = float(wait) if wait.isdigit() else 0.0      # fork: see OWN_MARGIN
         if my not in translator.LANGUAGE_NAMES or game not in translator.LANGUAGE_NAMES:
             trace.info("oyundan gelen diller tanınmadı: %r", text[:40])
             return
@@ -1541,7 +1548,7 @@ class App:
         if len(line.encode("utf-8")) > CHAT_BYTE_LIMIT or not set_clipboard(line):
             return False
         time.sleep(max(0.0, AUTO_MIN_SECONDS - (time.monotonic() - started)))   # sohbet kutusu kapansın
-        if time.monotonic() - started > AUTO_MAX_SECONDS:
+        if time.monotonic() - started > max(AUTO_MAX_SECONDS, getattr(self, "own_wait", 0.0) - OWN_MARGIN):
             return False
         typed = bridge.type_into_chat(self.reader.hwnd)
         trace.info("sohbete yaz: %s", "tamam" if typed else "olmadı (" + bridge.last_failure + ")")

@@ -13,7 +13,7 @@ from i18n import tr
 
 TIMEOUT = 8
 LOCAL_TIMEOUT = 40                                   # fork: a model on the CPU needs longer
-OUT_TIMEOUT = 20                                     # fork: second model for own messages; then the first answers
+OUT_TIMEOUT = 12                                     # fork: second model for own messages; then the first answers
 QUEST_TIMEOUT = 12                                   # görev metni uzun: servise biraz daha süre tanınır
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
 LANGUAGES = [

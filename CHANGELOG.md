@@ -2,6 +2,14 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.5 – Eigene Nachrichten bekommen genug Zeit
+
+- Eigene Nachrichten: Das Addon wartet jetzt 25 statt 7 Sekunden darauf, dass das Programm die Übersetzung schreibt, und das Programm schreibt sie bis kurz davor statt nur 5 Sekunden lang. Vorher meldete das Addon „Programm antwortet nicht“, und die Übersetzung landete in der Zwischenablage, sobald ein lokales Modell länger brauchte. Addon und Programm müssen dafür beide diese Version haben; gemischt gilt die alte Wartezeit.
+- Das zweite Modell lädt mit niedrigster Priorität. Bei Bedarf geladen nahm es dem Chat-Modell den Prozessor weg, das die Nachricht in der Zwischenzeit übersetzt.
+- Antwortet das zweite Modell nicht in 12 Sekunden (vorher 20), übernimmt das Chat-Modell.
+- Das Chat-Modell startet auch dann, wenn das zweite Modell noch heruntergeladen wird. Vorher wurde so lange gar nichts übersetzt.
+- Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.0.4 – Setup in 20 Sprachen
 
 - Das Setup richtet sich nach der Sprache von Windows und fragt nur noch, wenn Windows keine der angebotenen Sprachen spricht.

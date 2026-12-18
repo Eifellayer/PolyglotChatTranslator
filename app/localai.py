@@ -527,6 +527,15 @@ def _end(process: subprocess.Popen) -> None:
             process.kill()
 
 
+def _priority(process, priority_class: int) -> None:
+    """Loaded: the second model runs like the first from now on."""
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(int(process._handle), priority_class)
+    except Exception:  # noqa: BLE001 - not Windows, or the process is gone
+        pass
+
+
 def start(wait: float = 120.0, root: str | None = None, second: bool | None = None) -> None:
     """Starts llama.cpp for the chosen model, and a second one for the model for own messages if another
     is chosen (unless they already answer on their ports), and waits until the models are loaded.
@@ -545,7 +554,7 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
         if wrong:
             _stop_locked()
             _kill_strays()
-        if not installed_all(root):
+        if not all(installed(root, out) for out in wanted):
             raise LocalAIError("The local AI is not set up")
         started = []
         for out in wanted:
@@ -554,7 +563,10 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
                 continue
             process = _processes.get(port)
             if process is None or process.poll() is not None:
-                flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+                # The second model loads at idle priority: loaded on demand it otherwise took the processor
+                # from the chat model, which answers the message meanwhile (16 tokens took 16 seconds).
+                flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
+                    subprocess, "IDLE_PRIORITY_CLASS" if out else "BELOW_NORMAL_PRIORITY_CLASS", 0)
                 with open(log_path(root, out), "wb") as log:
                     process = _processes[port] = subprocess.Popen(
                         command(root, out), cwd=os.path.dirname(server_path(root)), stdin=subprocess.DEVNULL,
@@ -563,6 +575,9 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
     deadline = time.monotonic() + wait * (2 if len(started) > 1 else 1)
     while time.monotonic() < deadline:
         if all(_healthy_port(port) for port, _process in started):
+            for port, process in started:
+                if port == OUT_PORT:
+                    _priority(process, getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
             return
         for _port_number, process in started:
             if process.poll() is not None:
