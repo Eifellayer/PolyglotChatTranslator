@@ -16,7 +16,7 @@ Stand der Prüfung: 2026-12-17.
 
 ## Neu in diesem Addon
 
-- Die Questpakete des Originals (Questübersetzungen unter MIT mit Einzelnachweisen) sind seit 2.0.0 nicht mehr enthalten.
+- Die Questpakete des Originals (Questübersetzungen unter MIT mit Einzelnachweisen) sind in Polyglot Chat Translator nicht mehr enthalten.
 - `addon/PolyglotChatTranslator/Detect.lua` (Spracherkennung) und die deutschen Texte in `Locale.lua` sind selbst geschrieben. Es wurde kein fremder Code übernommen.
 
 ## Zur Laufzeit geladen (nicht im Repository, nicht im Setup)

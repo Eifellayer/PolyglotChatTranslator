@@ -1,8 +1,11 @@
 # Changelog
 
-Änderungen dieses Forks gegenüber dem Original. Die Versionsnummer hängt an die des Originals eine vierte Stelle an.
+Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
-## 2.0.0 – Polyglot Chat Translator
+## 1.0.0 – Polyglot Chat Translator
+
+Erste Version unter eigenem Namen. Änderungen gegenüber dem Fork-Stand 1.7.1.1:
+
 
 - Eigenes Addon unter neuem Namen: Addon-Ordner `PolyglotChatTranslator`, Programm `PolyglotChatTranslator.exe`, eigene Lua-Globals, eigener Slash-Befehl `/pct` (auch `/polyglot`, das alte `/tf` geht weiter). Original und dieses Addon stören sich nicht mehr gegenseitig.
 - Eigene Sprache beim ersten Start aus der Sprache des Spielclients statt fest Deutsch; wählbar wie bisher in den Einstellungen.
@@ -21,6 +24,8 @@
 - Einstellungen des Addons aus `TranslateForever` werden nicht übernommen (eigene SavedVariables-Datei).
 - Burning Crusade Classic ist nicht mehr eingetragen.
 - Nur durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
+# Vorgeschichte (Fork von TranslateForever)
 
 ## 1.7.1.1 – Nachträge (Dateien am selben Release ersetzt)
 

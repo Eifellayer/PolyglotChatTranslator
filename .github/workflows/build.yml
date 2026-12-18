@@ -12,7 +12,7 @@
 #   6. VT_API_KEY gizli değeri varsa zip'i ve kurulumu VirusTotal'da taratır ve sonuç bağlantısını sürüm
 #      notunun sonuna ekler. Gizli değer yoksa bu adım atlanır.
 # Von Hand gestartet (workflow_dispatch) ohne Angabe: Das Release bleibt unberührt, die Dateien hängen nur am Lauf.
-# Von Hand gestartet mit Angabe eines Tags (z. B. v2.0.0): Die Dateien werden an dieses Release gehängt; gibt es
+# Von Hand gestartet mit Angabe eines Tags (z. B. v1.0.0): Die Dateien werden an dieses Release gehängt; gibt es
 # es noch nicht, wird es mit dem passenden Abschnitt aus CHANGELOG.md angelegt.
 name: Build
 
