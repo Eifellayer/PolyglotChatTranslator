@@ -2,6 +2,14 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.8 – Japanisch im Chat lesbar
+
+- Die Chatschrift des Spiels kennt keine japanischen Silbenzeichen (Hiragana, Katakana) und zeigt dafür Kästchen. Das Addon bringt jetzt eine freie Schrift mit, die lateinische Buchstaben samt Umlauten und Japanisch enthält (aus Noto Sans und Noto Sans JP, SIL Open Font License).
+- Sie schaltet sich ein, sobald Japanisch im Chat auftaucht oder als Schreibsprache gewählt wird, und das Addon sagt das einmal. Aus und an: `/pct font` oder in den Optionen unter „Chat“. Der Chat sieht damit etwas anders aus als mit der Spielschrift.
+- Auf chinesischen, koreanischen und japanischen Spielversionen ändert das Addon an der Chatschrift nichts, dort stellt das Spiel diese Schriften selbst dar.
+- Nach dem Update muss das Spiel einmal ganz neu gestartet werden, `/reload` lädt keine neue Schriftdatei.
+- Nur das Addon ist geändert. Durch Tests gedeckt, im Spiel noch nicht ausprobiert.
+
 ## 1.0.7 – In jeder Sprache schreiben
 
 - Neben den Sprachknöpfen am Chat steht ein „+“. Es öffnet die Liste aller 35 Sprachen; die gewählte Sprache wird zur Schreibsprache und bekommt einen eigenen Knopf. So lässt sich auch in Sprachen schreiben, die im Chat noch nicht vorkamen, etwa Japanisch oder Chinesisch.

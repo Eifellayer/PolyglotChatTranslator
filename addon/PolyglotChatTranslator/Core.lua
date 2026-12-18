@@ -790,6 +790,7 @@ end
 -- Remembers that author wrote in language code. level: 2 = desktop program, 1 = clear built-in guess.
 function F.NoteLanguage(author, code, level)
     if not (DB and TF.IsLanguage(code)) then return end
+    if code == "ja" then F.WantJapanese() end
     local now = type(time) == "function" and time() or 0
     local key = F.PlayerKey(author)
     if key then
@@ -852,6 +853,7 @@ end
 -- Chooses the language your messages go out in (reply button). Your own language = send as typed.
 function TF.SetWriteLanguage(code)
     if not (DB and TF.IsLanguage(code)) then return false end
+    if code == "ja" then F.WantJapanese() end
     DB.active = true
     if code == DB.offlineMy then
         TF.SetSetting("auto", false)
@@ -1954,6 +1956,71 @@ local function BubbleFonts()
     return fonts
 end
 
+-- Fork: Japanese in the chat. The game's chat font is a family with members for Latin, Russian, Korean
+-- and Chinese text; nothing in it draws hiragana and katakana, which fall to the Latin member and show
+-- as boxes. With DB.cjkFont the Latin member of the chat fonts is replaced by the bundled "Polyglot Sans
+-- JP" (Noto Sans for every Latin letter, Noto Sans JP for kana and kanji). Chinese, Korean and Japanese
+-- game clients already draw these scripts: their fonts are never touched.
+F.CJK_FONT = "Interface\\AddOns\\PolyglotChatTranslator\\Fonts\\PolyglotSansJP-Regular.ttf"
+F.cjkSaved = {}                                   -- font object -> its original file
+
+function F.AsianClient()
+    local locale = GetLocale and GetLocale() or ""
+    return locale == "koKR" or locale == "zhCN" or locale == "zhTW" or locale == "jaJP"
+end
+TF.AsianClient = F.AsianClient
+
+-- The chat's font families: the game's own and the ones the chat addon Chattynator builds from them.
+function F.ChatFamilies()
+    local list = {}
+    for _, name in ipairs({ "ChatFontNormal", "ChatFontSmall", "ChatBubbleFont" }) do
+        if type(_G[name]) == "table" then list[#list + 1] = _G[name] end
+    end
+    local ok, names = pcall(function() return GetFonts and GetFonts() end)
+    if ok and type(names) == "table" then
+        for _, name in ipairs(names) do
+            if type(name) == "string" and name:find("^ChattynatorFont") and type(_G[name]) == "table" then
+                list[#list + 1] = _G[name]
+            end
+        end
+    end
+    return list
+end
+
+function F.ApplyChatFont()
+    if not DB then return end
+    local on = DB.cjkFont == true and not F.AsianClient()
+    local ours = F.CJK_FONT:lower()
+    for _, family in ipairs(F.ChatFamilies()) do
+        local member = family
+        if family.GetFontObjectForAlphabet then
+            local ok, roman = pcall(family.GetFontObjectForAlphabet, family, "roman")
+            if ok and type(roman) == "table" then member = roman end
+        end
+        local ok, file, size, flags = pcall(member.GetFont, member)
+        if ok and type(file) == "string" and type(size) == "number" then
+            flags = type(flags) == "string" and flags or ""
+            local isOurs = file:lower():gsub("/", "\\") == ours
+            if on and not isOurs then
+                F.cjkSaved[member] = file
+                pcall(member.SetFont, member, F.CJK_FONT, size, flags)
+            elseif not on and F.cjkSaved[member] then
+                pcall(member.SetFont, member, F.cjkSaved[member], size, flags)
+                F.cjkSaved[member] = nil
+            end
+        end
+    end
+end
+TF.ApplyChatFont = F.ApplyChatFont
+
+-- Japanese was seen or chosen for the first time: the font is switched on, once, and said. A player who
+-- switched it off (false) is not asked again.
+function F.WantJapanese()
+    if not DB or DB.cjkFont ~= nil or F.AsianClient() then return end
+    TF.SetSetting("cjkFont", true)
+    PrintChat(T("Japanese in the chat: the chat font was switched to one that can show it. Off again: /pct font"))
+end
+
 -- Bütün sohbet pencerelerinin yazma kutularını ve konuşma balonlarını düzeltir; ayar kapalıysa
 -- özgün yazı tipini geri verir.
 local function FixChatFonts()
@@ -2252,6 +2319,7 @@ function TF.SetSetting(key, value)
     DB[key] = value
     if key == "auto" or key == "autosend" then passUntil, passText, pasteBox = nil, nil, nil end
     if key == "fixFont" then FixChatFonts() end
+    if key == "cjkFont" then F.ApplyChatFont() end
     Fire("settings")
 end
 
@@ -2294,6 +2362,15 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     end
     if cmd == "incoming" or cmd == "eingehend" then
         Toggle("autoIn", T("Translate foreign-language messages on their own"))
+        return
+    end
+    if cmd == "font" or cmd == "schrift" then           -- /pct font: chat font that can show Japanese
+        if F.AsianClient() then
+            Print(T("This game client already shows Japanese; the chat font stays as it is."))
+            return
+        end
+        TF.SetSetting("cjkFont", not (DB.cjkFont == true))
+        Print(T("Chat font for Japanese") .. ": " .. OnOff(DB.cjkFont))
         return
     end
     if cmd == "rp" then                                 -- /pct rp: roleplay mode on / off
@@ -2459,6 +2536,8 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         SetupIncoming()
         SetupOutgoing()
         FixChatFonts()
+        F.ApplyChatFont()
+        C_Timer.After(5, Safe(function() F.ApplyChatFont() end))   -- fonts a chat addon builds after login
         F.BindPush()
         -- Remembered from the last session: lines go out at once and the program delivers them, without
         -- waiting for a first answer (asking needs the keyboard, which is not free while the player moves).

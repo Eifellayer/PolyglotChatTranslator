@@ -3940,6 +3940,57 @@ def test_fork_own_message_gets_time_for_a_local_model():
     finally:
         main.bridge.type_into_chat, main.set_clipboard, main.time.sleep = real_type, real_clip, real_sleep
 
+def test_fork_japanese_chat_font_replaces_only_the_latin_member_and_never_on_asian_clients():
+    lua, g = boot(language="de", translate_all=False, saved=FORK)
+    lua.execute(r"""
+        local function Font(file)
+            local f = { font = { file, 14, "" } }
+            function f:GetFont() return unpack(self.font) end
+            function f:SetFont(file, size, flags) self.font = { file, size, flags } end
+            return f
+        end
+        local function Family(name)
+            local fam = Font("Fonts\\ARIALN.TTF")
+            fam.members = { roman = Font("Fonts\\ARIALN.TTF"), korean = Font("Fonts\\2002.TTF"),
+                            simplifiedchinese = Font("Fonts\\ARKai_C.ttf") }
+            function fam:GetFontObjectForAlphabet(alphabet) return self.members[alphabet] end
+            _G[name] = fam
+        end
+        Family("ChatFontNormal"); Family("ChattynatorFontdefault14"); Family("SomeOtherFont")
+        function GetFonts() return { "ChatFontNormal", "ChattynatorFontdefault14", "SomeOtherFont" } end
+        function Roman(name) return (_G[name].members.roman:GetFont()) end
+        function Korean(name) return (_G[name].members.korean:GetFont()) end
+    """)
+    f = lua.eval("PolyglotChatTranslator")
+    db = lua.eval("PolyglotChatTranslatorDB")
+    ours = "Interface\\AddOns\\PolyglotChatTranslator\\Fonts\\PolyglotSansJP-Regular.ttf"
+    assert os.path.exists(os.path.join(ROOT, "addon", "PolyglotChatTranslator", "Fonts", "PolyglotSansJP-Regular.ttf")), "the font ships with the addon"
+    assert db.cjkFont is None
+    f.ApplyChatFont()
+    assert g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF", "nothing changes until Japanese shows up"
+    lua.execute("for i = #PRINTS, 1, -1 do PRINTS[i] = nil end")
+    f.SetWriteLanguage("ja")                            # Japanese chosen: switched on once, and said
+    assert db.cjkFont is True
+    assert g.Roman("ChatFontNormal") == ours and g.Roman("ChattynatorFontdefault14") == ours
+    assert g.Roman("SomeOtherFont") == "Fonts\\ARIALN.TTF", "only chat fonts"
+    assert g.Korean("ChatFontNormal") == "Fonts\\2002.TTF", "the game's own Korean and Chinese members stay"
+    said = [m for m in lines(g.PRINTS) + lines(g.CHATLINES) if "/pct font" in m]
+    assert len(said) == 1, "said once, with the way to switch it off"
+    f.SetSetting("cjkFont", False)                      # off: the original comes back
+    assert g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF" and g.Roman("ChattynatorFontdefault14") == "Fonts\\ARIALN.TTF"
+    f.SetWriteLanguage("ja")
+    assert db.cjkFont is False and g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF", "switched off stays off"
+    # A Chinese, Korean or Japanese game client draws these scripts itself: never touched.
+    for client in ("zhCN", "zhTW", "koKR", "jaJP"):
+        lua.execute('function GetLocale() return "%s" end' % client)
+        db.cjkFont = None
+        f.SetWriteLanguage("ja")
+        assert db.cjkFont is None, client
+        db.cjkFont = True
+        f.ApplyChatFont()
+        assert g.Roman("ChatFontNormal") == "Fonts\\ARIALN.TTF", client
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
