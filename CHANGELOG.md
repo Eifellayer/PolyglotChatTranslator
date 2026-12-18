@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.19 – Eigene Nachrichten gehen vor
+
+- Während eine eigene Nachricht übersetzt wird, beginnt das Windows-Programm keine neue Übersetzung einer fremden Zeile. Vorher hielt reger Chat ein langsames lokales Modell so beschäftigt, dass selbst ein kurzes „Ja“ des Spielers dahinter in den Zeitüberlauf lief. Fremde Zeilen kommen dadurch in dem Moment etwas später.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt, auf einem echten PC nicht ausprobiert.
+
 ## 1.0.18 – Prozessorlast wählbar, Grafikspeicher für das Antwortmodell
 
 - Neue Auswahl „Prozessor“ in den Einstellungen der eingebauten lokalen KI: Niedrig, Mittel oder Hoch. Mittel ist das bisherige Verhalten (die Hälfte der Prozessor-Threads, höchstens 8); Niedrig nimmt ein Viertel, Hoch drei Viertel (höchstens 16). Die Auswahl zeigt die Zahl der Threads für den eigenen PC.

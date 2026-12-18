@@ -4387,6 +4387,43 @@ def test_fork_processor_load_of_the_local_ai_can_be_chosen():
         la.select("large", 0, None)
 
 
+def test_fork_own_messages_go_before_incoming_lines():
+    """A slow local model was kept busy by incoming chat; the player's own "yes" timed out behind it."""
+    import threading
+    import time as _time
+    main = _bridge_main()
+    tr = main.translator
+    config = {"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "fast"}}
+    t = tr.Translator(config)
+    release, entered, order = threading.Event(), threading.Event(), []
+
+    def fake(text, target, settings, *a, **kw):
+        order.append(text)
+        if text == "ja":
+            entered.set()
+            release.wait(5)
+        return "x " + text
+    original = tr.openai_compatible
+    tr.openai_compatible = fake
+    try:
+        assert t._chat_llm()["model"] == "fast", "nothing waits while no own message runs"
+        own = threading.Thread(target=lambda: t._own("ja", "en"))
+        own.start()
+        assert entered.wait(5)
+        incoming = threading.Thread(target=lambda: order.append(t._chat_llm()["model"]))
+        incoming.start()
+        _time.sleep(0.3)
+        assert order == ["ja"], "the incoming line is held back"
+        assert t._chat_llm(wait=False)["model"] == "fast", "the own message itself never waits"
+        release.set()
+        own.join(5)
+        incoming.join(5)
+        assert order == ["ja", "fast"] and t._own_idle.is_set()
+    finally:
+        release.set()
+        tr.openai_compatible = original
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

@@ -16,6 +16,7 @@ from i18n import tr
 TIMEOUT = 8
 LOCAL_TIMEOUT = 40                                   # fork: a model on the CPU needs longer
 OUT_TIMEOUT = 12                                     # fork: second model for own messages; then the first answers
+OWN_FIRST_WAIT = 60.0                                # fork: longest an incoming line waits for an own message
 QUEST_TIMEOUT = 12                                   # görev metni uzun: servise biraz daha süre tanınır
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesindeki İngilizce ad)
 LANGUAGES = [
@@ -281,6 +282,11 @@ class Translator:
         self.last_fallback = ""                          # yapay zekâ servisi yerine Google kullanıldıysa nedeni
         self._cache: dict[tuple[str, str], str] = {}
         self.out_failed = ""                             # fork: why the second model did not answer
+        # Fork: own messages go first. While one is being translated, no new incoming line is started:
+        # a slow local model was kept busy by the chat, and even a "yes" of the player timed out behind it.
+        self._own_idle = threading.Event()
+        self._own_idle.set()
+        self._own_count, self._own_lock = 0, threading.Lock()
 
     def uses_llm(self) -> bool:
         return self.config.get("provider") == "openai" and llm_ready(self.config.get("openai") or {})
@@ -294,11 +300,14 @@ class Translator:
             ready = getattr(self, "out_ready", None)
             if ready is None or ready():
                 return other
-        return self._chat_llm()
+        return self._chat_llm(wait=not outgoing)
 
-    def _chat_llm(self) -> dict:
+    def _chat_llm(self, wait: bool = True) -> dict:
         """Fork: the model for incoming text. With "one at a time" (localai.OUT_EXCLUSIVE) that is the
-        model for own messages for as long as it is loaded; chat_moved is set by main.pyw."""
+        model for own messages for as long as it is loaded; chat_moved is set by main.pyw.
+        wait: incoming text first lets a running own message finish (OWN_FIRST_WAIT seconds at most)."""
+        if wait:
+            self._own_idle.wait(OWN_FIRST_WAIT)
         moved = getattr(self, "chat_moved", None)
         other = self.config.get("openai_out")
         if moved is not None and other and llm_ready(other) and moved():
@@ -308,6 +317,19 @@ class Translator:
     def _own(self, text: str, target: str, **options) -> str:
         """Fork: asks the model for own messages. If it fails or takes too long, the first model answers,
         so a message is never lost to the second one (out_failed says why, for the log)."""
+        with self._own_lock:
+            self._own_count += 1
+            self._own_idle.clear()
+        try:
+            return self._own_now(text, target, **options)
+        finally:
+            with self._own_lock:
+                self._own_count -= 1
+                if self._own_count <= 0:
+                    self._own_count = 0
+                    self._own_idle.set()
+
+    def _own_now(self, text: str, target: str, **options) -> str:
         settings = self._llm(True)
         # The addon waits a limited time for an own message (longer for a long one); main.pyw says how
         # much of it is left for translating. The second model gets the larger part, the first the rest.
@@ -315,7 +337,7 @@ class Translator:
         if settings is self.config.get("openai_out"):
             # "One at a time": the chat model is unloaded, nobody could take over, so this model gets
             # all of the time instead of the larger part.
-            alone = self._chat_llm() is settings
+            alone = self._chat_llm(wait=False) is settings
             try:
                 return openai_compatible(text, target, settings, exact=True, **options,
                                          timeout=max(OUT_TIMEOUT, budget * (0.95 if alone else 0.6)))
@@ -323,7 +345,7 @@ class Translator:
                 self.out_failed = str(exc)
                 if alone:
                     raise
-            settings = self._chat_llm()
+            settings = self._chat_llm(wait=False)
         elif self.config.get("openai_out"):
             # not loaded yet (it loads in the background): once it is, it reads its instruction ahead
             threading.Thread(target=self.warm, args=(target,), daemon=True, name="warm").start()
