@@ -66,6 +66,11 @@ SHOW_FLAG = os.path.join(DATA_DIR, "show.flag")      # ikinci kez başlatılınc
 MUTEX_NAME = "PolyglotChatTranslatorBridgeSingleInstance"
 # Kurulum programı bu olayı işaretleyince köprü ayarlarını kaydedip kapanır (güncelleme ve kaldırma).
 QUIT_EVENT_NAME = "PolyglotChatTranslatorBridgeQuit"
+# Fork: the setup holds this mutex while it runs. A program started meanwhile would lock the file the
+# setup is replacing ("access denied"), so it does not start; the copy the setup itself starts at its
+# end (AFTER_SETUP_ARG) waits until the setup is gone.
+SETUP_MUTEX_NAME = "PolyglotChatTranslatorSetup"
+AFTER_SETUP_ARG = "--after-setup"
 DEFAULT_CONFIG = {
     "my_language": "de",                             # fork: Almanca (özgün programda "tr")
     "game_language": "en",
@@ -429,6 +434,8 @@ _kernel32.GlobalLock.restype = ctypes.c_void_p
 _kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
 _kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
 _kernel32.CreateMutexW.restype = wintypes.HANDLE
+_kernel32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel32.OpenMutexW.restype = wintypes.HANDLE
 _kernel32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
 _kernel32.CreateEventW.restype = wintypes.HANDLE
 _kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
@@ -1939,9 +1946,35 @@ def watch_quit_event(app: App) -> None:
     threading.Thread(target=wait, daemon=True, name="quit-event").start()
 
 
+def setup_running() -> bool:
+    handle = _kernel32.OpenMutexW(0x00100000, False, SETUP_MUTEX_NAME)      # SYNCHRONIZE
+    if handle:
+        _kernel32.CloseHandle(handle)
+    return bool(handle)
+
+
+def wait_for_setup(after_setup: bool, running=None, sleep=time.sleep, tell=None) -> bool:
+    """False: a setup is running and this copy must not start (the user is told). The copy started by
+    the setup waits up to a minute for it to end and then starts anyway."""
+    running = running or setup_running
+    if not running():
+        return True
+    if not after_setup:
+        (tell or (lambda text: _user32.MessageBoxW(None, text, "Polyglot Chat Translator", 0x40)))(
+            tr("The setup of Polyglot Chat Translator is still running. Finish it first; the program starts afterwards."))
+        return False
+    for _ in range(60):
+        if not running():
+            break
+        sleep(1.0)
+    return True
+
+
 def main():
     logging.basicConfig(filename=LOG_PATH, level=logging.WARNING, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(message)s")
+    if not wait_for_setup(AFTER_SETUP_ARG in sys.argv[1:]):
+        return
     mutex = _kernel32.CreateMutexW(None, False, MUTEX_NAME)
     if mutex and ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
         with open(SHOW_FLAG, "w", encoding="utf-8"):     # çalışan kopya penceresini gösterir

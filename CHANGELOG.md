@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.11 – Programm und Setup kommen sich nicht mehr in die Quere
+
+- Wurde das Programm gestartet, während ein Setup noch lief, sperrte es die Datei, die das Setup gerade ersetzen wollte; das Setup brach mit „Zugriff verweigert“ ab. Jetzt startet das Programm nicht, solange ein Setup läuft, und sagt das. Die Kopie, die das Setup am Ende selbst startet, wartet, bis das Setup fertig ist.
+- Nur das Programm und das Setup sind geändert. Durch Tests gedeckt; das stille Setup mit Neustart läuft beim Bau auf einem Windows-Rechner durch.
+
 ## 1.0.10 – Hinweis zur Windows-Warnung beim Setup
 
 - README, der Hinweis im Spiel bei fehlendem Programm und die Update-Meldung im Programm erklären jetzt, dass Windows beim Start des Setups „Der Computer wurde durch Windows geschützt“ zeigen kann (das Setup ist nicht signiert) und wie es weitergeht: „Weitere Informationen“, dann „Trotzdem ausführen“.

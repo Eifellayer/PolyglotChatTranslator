@@ -4119,6 +4119,26 @@ def test_fork_update_accepts_only_this_projects_checked_files():
     assert sorted(os.listdir(os.path.join(game, "Interface", "AddOns"))) == ["PolyglotChatTranslator"], "no leftovers"
 
 
+def test_fork_program_does_not_start_while_a_setup_runs():
+    """A program started during a setup locked the file the setup was replacing ("access denied").
+    Now it says so and does not start; the copy the setup starts itself waits for the setup to end."""
+    main = _bridge_main()
+    told, state = [], {"running": True, "slept": 0}
+
+    def sleep(seconds):
+        state["slept"] += 1
+        if state["slept"] == 3:
+            state["running"] = False
+    assert main.wait_for_setup(False, running=lambda: False, tell=told.append) is True and not told
+    assert main.wait_for_setup(False, running=lambda: True, tell=told.append) is False and len(told) == 1
+    assert main.wait_for_setup(True, running=lambda: state["running"], sleep=sleep, tell=told.append) is True
+    assert state["slept"] == 3 and len(told) == 1, "the setup's own copy waits and is not turned away"
+    script = open(os.path.join(ROOT, "installer", "PolyglotChatTranslator.iss"), encoding="utf-8-sig").read()
+    assert "SetupMutex=" + main.SETUP_MUTEX_NAME in script
+    runs = [line for line in script.splitlines() if line.startswith('Filename: "{app}\\{#AppExe}"')]
+    assert len(runs) == 3 and all(main.AFTER_SETUP_ARG in line for line in runs), runs
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

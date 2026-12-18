@@ -37,6 +37,8 @@ UsedUserAreasWarning=no
 ; Çalışan köprüyü kurulum kendisi kapatır ([Code] CloseBridge): Kur'a basılınca önce kapanma isteği
 ; gönderilir (1.6.2 ve sonrası ayarlarını kaydedip kapanır), kapanmayan eski sürüm sonlandırılır.
 CloseApplications=yes
+; Fork: while a setup runs the program does not start (it would lock the file the setup replaces).
+SetupMutex=PolyglotChatTranslatorSetup
 RestartApplications=no
 SetupIconFile={#Root}\build\PolyglotChatTranslator.ico
 UninstallDisplayIcon={app}\{#AppExe}
@@ -202,10 +204,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 ; İlk kurulumda pencere görünür açılır (tanıtım notları). Güncellemede, Windows açılışında başlatma seçiliyse
 ; köprü gizli başlar: oyun açıksa hemen, değilse oyun açılınca görünür.
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: not StartHidden
-Filename: "{app}\{#AppExe}"; Parameters: "--with-game"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: StartHidden
+Filename: "{app}\{#AppExe}"; Parameters: "--after-setup"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: not StartHidden
+Filename: "{app}\{#AppExe}"; Parameters: "--with-game --after-setup"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: StartHidden
 ; Fork: an update started by the program itself (/SILENT /RELAUNCH=1) starts the program again, not elevated.
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: Relaunch
+Filename: "{app}\{#AppExe}"; Parameters: "--after-setup"; Flags: nowait runasoriginaluser; Check: Relaunch
 
 [Code]
 const

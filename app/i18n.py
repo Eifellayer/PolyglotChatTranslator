@@ -328,6 +328,7 @@ DE.update({
     '✔ Local AI downloaded.': '✔ Lokale KI heruntergeladen.',
     'First steps': 'Erste Schritte',
     'First steps...': 'Erste Schritte...',
+    'The setup of Polyglot Chat Translator is still running. Finish it first; the program starts afterwards.': 'Das Setup von Polyglot Chat Translator läuft noch. Bitte erst abschließen, danach startet das Programm.',
     'Install or update the game addon...': 'Addon fürs Spiel installieren oder aktualisieren...',
     'Check for a new version now': 'Jetzt nach neuer Version suchen',
     'The version could not be checked. Is the internet reachable?': 'Die Version ließ sich nicht prüfen. Ist das Internet erreichbar?',
