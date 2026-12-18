@@ -34,7 +34,9 @@ def asset(path: str, port: int) -> dict:
 
 
 def running() -> bool:
-    out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {EXE}"], capture_output=True, text=True).stdout
+    # CSV output: the table cuts image names at 25 characters, one short of this program's name
+    out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {EXE}"],
+                         capture_output=True, text=True).stdout
     return EXE.lower() in out.lower()
 
 
