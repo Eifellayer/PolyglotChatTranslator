@@ -72,6 +72,7 @@ DEFAULT_CONFIG = {
     "local_gpu_gb": 0,                               # fork: GB of graphics memory the local AI may use (0: none)
     "local_model_out": "",                           # fork: second model for own messages ("" = the same one)
     "openai_out": None,                              # fork: its service settings, written by the settings window
+    "local_out_on_demand": True,                     # fork: load the second model only while own messages are written
     "offline": False,                                # fork: translate locally only, nothing to the internet
     "provider": "google",
     "service": "google",
@@ -92,7 +93,7 @@ DEFAULT_CONFIG = {
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb",
-                 "local_model_out", "openai_out")
+                 "local_model_out", "openai_out", "local_out_on_demand")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -968,6 +969,17 @@ class App:
             return
         localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),
                        self.config.get("local_model_out"))
+        localai.OUT_ON_DEMAND = bool(self.config.get("local_out_on_demand", True))
+        # On demand: the translator asks before every own message whether the second model is loaded
+        self.translator.out_ready = localai.out_ready if localai.OUT_ON_DEMAND else None
+        if localai.OUT_ON_DEMAND and not getattr(self, "_idle_watch", None):
+            def watch():
+                while True:
+                    time.sleep(30)
+                    if localai.unload_idle():
+                        trace.info("local AI: second model unloaded (no own message for a while)")
+            self._idle_watch = threading.Thread(target=watch, daemon=True, name="local-ai-idle")
+            self._idle_watch.start()
         if not localai.installed_all():
             self._write([(tr("The local AI is not set up yet: Settings > Translation service > Set up local AI."), "error")])
             return

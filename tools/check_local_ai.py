@@ -55,17 +55,39 @@ def check_pair(pair: str) -> int:
             with open(localai.log_path(None, out), encoding="utf-8", errors="replace") as f:
                 print(f.read()[-2000:])
         raise
-    print(f"start: {time.monotonic() - started:.0f} s; serving {localai.running_model()} and "
-          f"{localai.running_model(out=True)}", flush=True)
+    print(f"start: {time.monotonic() - started:.0f} s; serving '{localai.running_model()}', second model "
+          f"loaded: {localai.healthy(out=True)} (on demand: it must not be loaded yet)", flush=True)
     config = {"provider": "openai", "offline": True, "openai": localai.settings(), "openai_out": localai.settings(True)}
     t = translator.Translator(config)
-    for label, work in (("incoming", lambda: t.translate_detect("привет всем, кто идёт в подземелье?", "de")),
-                        ("outgoing", lambda: t.translate("wir warten noch auf den heiler", "en", outgoing=True)),
-                        ("spelling", lambda: t.correct("hat jemant lust auf die instanz heute abend?", "de"))):
+    t.out_ready = localai.out_ready
+    asked = []
+    real = translator.openai_compatible
+
+    def spy(text, target, settings, *args, **kw):
+        asked.append(settings["model"])
+        return real(text, target, settings, *args, **kw)
+    translator.openai_compatible = spy
+
+    def run(label, work):
+        del asked[:]
         began = time.monotonic()
-        print(f"{label:9} {time.monotonic() - began:5.1f} s  {work()}" if False else
-              (lambda result: f"{label:9} {time.monotonic() - began:5.1f} s  {result}")(work()), flush=True)
-    print("memory:", memory_mb().replace("\n", " | "), flush=True)
+        result = work()
+        print(f"{label:22} {time.monotonic() - began:5.1f} s  by {asked}  {result}", flush=True)
+
+    run("incoming", lambda: t.translate_detect("привет всем, кто идёт в подземелье?", "de"))
+    run("own, model loading", lambda: t.translate("wir warten noch auf den heiler", "en", outgoing=True))
+    began = time.monotonic()
+    while not localai.healthy(out=True) and time.monotonic() - began < 600:
+        time.sleep(1)
+    print(f"second model loaded after {time.monotonic() - began:.0f} s", flush=True)
+    run("own, model loaded", lambda: t.translate("kommt jemand mit in die instanz?", "en", outgoing=True))
+    run("spelling", lambda: t.correct("hat jemant lust auf die instanz heute abend?", "de"))
+    print("memory, both:", memory_mb().replace("\n", " | "), flush=True)
+    print("unload when just used:", localai.unload_idle())
+    print("unload after the pause:", localai.unload_idle(time.monotonic() + localai.OUT_IDLE + 1))
+    time.sleep(3)
+    print("first still up:", localai.healthy(), "second gone:", not localai.healthy(out=True))
+    print("memory, first only:", memory_mb().replace("\n", " | "), flush=True)
     localai.stop()
     time.sleep(2)
     print("after stop:", localai.healthy(), localai.healthy(out=True))

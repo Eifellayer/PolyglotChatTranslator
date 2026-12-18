@@ -283,7 +283,10 @@ class Translator:
         ("openai_out", written by the settings window for the built-in local AI)."""
         other = self.config.get("openai_out") if outgoing else None
         if other and self.uses_llm() and llm_ready(other):
-            return other
+            # loaded on demand: while it loads, the first model answers, so no message waits
+            ready = getattr(self, "out_ready", None)
+            if ready is None or ready():
+                return other
         return self.config.get("openai") or {}
 
     def offline(self) -> bool:
@@ -303,11 +306,12 @@ class Translator:
 
     def translate(self, text: str, target: str, outgoing: bool = False) -> str:
         """outgoing: the player's own message (fork: it may go to a second, more careful model)."""
-        key = (text, target) if not (outgoing and self.config.get("openai_out")) else ("out:" + target, text)
+        settings = self._llm(outgoing)
+        key = ("out:" + target, text) if settings is self.config.get("openai_out") else (text, target)
         if key not in self._cache:
             if self.uses_llm():
                 try:
-                    result = openai_compatible(text, target, self._llm(outgoing),
+                    result = openai_compatible(text, target, settings,
                                                self.config.get("style") or DEFAULT_STYLE)
                 except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
                     self.last_fallback = str(exc)

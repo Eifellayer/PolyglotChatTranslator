@@ -62,6 +62,13 @@ MODEL_MIN_BYTES = DOWNLOAD_MB = RAM_GB = GPU_GB = 0
 # incoming chat can use a fast model and outgoing text a more careful one. "" = one model does both.
 # It runs as a second llama.cpp on its own port, on the processor; both models are in memory then.
 OUT_KEY = ""
+# The second model is only needed while the player writes. On demand (the default) it is loaded with the
+# first own message and unloaded again after OUT_IDLE seconds without one; until it is loaded, own
+# messages go to the first model, so nothing waits.
+OUT_ON_DEMAND = True
+OUT_IDLE = 300.0
+_out_used = 0.0                                      # time.monotonic() of the last own message
+_out_loading = False
 
 
 def select(key: str | None, gpu_gb=0, out_key: str | None = None) -> str:
@@ -380,15 +387,69 @@ def healthy(timeout: float = 1.0, out: bool = False) -> bool:
     return _healthy_port(_port(out), timeout)
 
 
-def start(wait: float = 120.0, root: str | None = None) -> None:
-    """Starts llama.cpp for the chosen model, and a second one for the model for own messages if another
-    is chosen (unless they already answer on their ports), and waits until the models are loaded."""
+def out_ready(root: str | None = None) -> bool:
+    """Called for every own message: is the second model loaded? Notes the use (it stays loaded for
+    OUT_IDLE seconds after the last one) and, if it is not loaded, loads it in the background."""
+    global _out_used, _out_loading
+    if not OUT_KEY:
+        return False
+    _out_used = time.monotonic()
+    if _healthy_port(OUT_PORT, 0.3) and _model_on(OUT_PORT, 0.5) == _alias(True):
+        return True
     with _lock:
-        wanted = (False, True) if OUT_KEY else (False,)
+        if _out_loading:
+            return False
+        _out_loading = True
+
+    def work():
+        global _out_loading
+        try:
+            start(root=root, second=True)
+        except Exception:  # noqa: BLE001 - own messages keep going to the first model
+            pass
+        finally:
+            _out_loading = False
+    threading.Thread(target=work, daemon=True, name="local-ai-out").start()
+    return False
+
+
+def unload_idle(now: float | None = None) -> bool:
+    """Unloads the second model when no own message came for OUT_IDLE seconds. True if it was unloaded."""
+    if not (OUT_ON_DEMAND and OUT_KEY) or _out_loading:
+        return False
+    if (now if now is not None else time.monotonic()) - _out_used < OUT_IDLE:
+        return False
+    with _lock:
+        process = _processes.pop(OUT_PORT, None)
+        if process is None:
+            return False
+        _end(process)
+    return True
+
+
+def _end(process: subprocess.Popen) -> None:
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+def start(wait: float = 120.0, root: str | None = None, second: bool | None = None) -> None:
+    """Starts llama.cpp for the chosen model, and a second one for the model for own messages if another
+    is chosen (unless they already answer on their ports), and waits until the models are loaded.
+    second: also start the second model; by default only when it is not loaded on demand."""
+    if second is None:
+        second = not OUT_ON_DEMAND
+    with _lock:
+        wanted = (False, True) if OUT_KEY and second else (False,)
         # Another model answers on a port, or a second server is left that is no longer wanted: all of
         # ours are stopped (strays of an earlier run can only be ended together) and started again.
         wrong = any(_healthy_port(_port(out)) and _model_on(_port(out)) not in ("", _alias(out)) for out in wanted)
-        if not OUT_KEY and (OUT_PORT in _processes or _healthy_port(OUT_PORT, 0.3)):
+        if _healthy_port(OUT_PORT, 0.3) and (not OUT_KEY or _model_on(OUT_PORT) not in ("", _alias(True))):
+            wrong = True
+        elif not OUT_KEY and OUT_PORT in _processes:
             wrong = True
         if wrong:
             _stop_locked()
@@ -421,12 +482,7 @@ def start(wait: float = 120.0, root: str | None = None) -> None:
 
 def _stop_locked() -> None:
     for port, process in list(_processes.items()):
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(5)
-            except subprocess.TimeoutExpired:
-                process.kill()
+        _end(process)
         _processes.pop(port, None)
 
 

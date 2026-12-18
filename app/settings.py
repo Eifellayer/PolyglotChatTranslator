@@ -172,6 +172,9 @@ def open_settings(app) -> None:
     out_box.pack(side="left")
     ttk.Label(out_frame, text=tr("A second model for what you write. Both are kept in memory then."),
               wraplength=200, style="TF.Hint.TLabel").pack(side="left", padx=8)
+    out_demand = tk.BooleanVar(value=bool(config.get("local_out_on_demand", True)))
+    demand_box = ttk.Checkbutton(body, variable=out_demand, style="TF.TCheckbutton",
+                                 text=tr("Load the model for own messages only while you write (frees its memory after 5 minutes)"))
     local_size = tk.StringVar(value=size_labels[localai.MODEL_KEY])
     size_box = ttk.Combobox(body, textvariable=local_size, values=list(size_labels.values()), state="readonly",
                             width=46, style="TF.TCombobox")
@@ -254,11 +257,13 @@ def open_settings(app) -> None:
             size_box.grid(row=10, column=1, sticky="w", pady=3)
             gpu_frame.grid(row=16, column=0, columnspan=2, sticky="w", pady=(6, 0))
             out_frame.grid(row=17, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            demand_box.grid(row=18, column=0, columnspan=2, sticky="w", pady=(4, 0))
             local_refresh()
         else:
             local_frame.grid_remove()
             gpu_frame.grid_remove()
             out_frame.grid_remove()
+            demand_box.grid_remove()
             size_box.grid_remove()
             model_entry.grid()
             key_link.grid()
@@ -348,6 +353,7 @@ def open_settings(app) -> None:
             config["openai"] = llm_settings()
         # Fork: the second model for own messages exists only for the built-in local AI
         config["local_model_out"] = out_of[local_out.get()] if preset["id"] == "builtin" else ""
+        config["local_out_on_demand"] = bool(out_demand.get())
         if preset["id"] == "builtin" and localai.OUT_KEY:
             config["openai_out"] = localai.settings(True)
         else:

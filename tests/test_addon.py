@@ -3553,8 +3553,42 @@ def test_fork_local_ai_second_model_for_own_messages():
         del asked[:]
         t.translate("hallo zusammen", "en", outgoing=True)
         assert asked == ["fast"], "without a second model everything goes to the one"
+        # loaded on demand: while the second model is not loaded yet, the first one answers
+        config["openai_out"] = {"base_url": "http://127.0.0.1:8574/v1", "model": "careful"}
+        state = {"ready": False}
+        t.out_ready = lambda: state["ready"]
+        t.clear_cache()
+        del asked[:]
+        t.translate("guten morgen", "en", outgoing=True)
+        state["ready"] = True
+        t.translate("guten abend", "en", outgoing=True)
+        assert asked == ["fast", "careful"], asked
+
     finally:
         tr.openai_compatible = original
+
+    # the second model is unloaded after a pause, and only then
+    import time as _time
+    ended = []
+    real_end, real_idle = la._end, la.OUT_IDLE
+    la._end = ended.append
+    try:
+        la.select("g4-e4b", 0, "g4-12b")
+        la.OUT_ON_DEMAND = True
+        la._processes[la.OUT_PORT] = "process"
+        la._out_used = _time.monotonic()
+        assert la.unload_idle() is False and not ended, "just used: stays loaded"
+        assert la.unload_idle(_time.monotonic() + la.OUT_IDLE + 1) is True and ended == ["process"]
+        assert la.OUT_PORT not in la._processes
+        la._processes[la.OUT_PORT] = "process"
+        la.OUT_ON_DEMAND = False
+        assert la.unload_idle(_time.monotonic() + 10_000) is False, "kept loaded when asked to"
+        first = la.command("/x")
+        assert "--port" in first
+    finally:
+        la._end, la.OUT_IDLE, la.OUT_ON_DEMAND = real_end, real_idle, True
+        la._processes.pop(la.OUT_PORT, None)
+        la.select(la.DEFAULT_MODEL)
 
 def test_fork_a_lost_answer_is_fetched_again_and_the_program_stays_up():
     lua, g = _fork_boot(", autoIn = true")
