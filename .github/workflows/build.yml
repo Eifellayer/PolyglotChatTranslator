@@ -14,6 +14,8 @@
 # Von Hand gestartet (workflow_dispatch) ohne Angabe: Das Release bleibt unberührt, die Dateien hängen nur am Lauf.
 # Von Hand gestartet mit Angabe eines Tags (z. B. v1.0.0): Die Dateien werden an dieses Release gehängt; gibt es
 # es noch nicht, wird es mit dem passenden Abschnitt aus CHANGELOG.md angelegt.
+# Ist das Secret VT_API_KEY hinterlegt, gehen Setup und Programm-Zip dabei zu VirusTotal, und die Links zu den
+# Berichten stehen danach am Ende der Release-Notizen (tools/release_virustotal.py).
 name: Build
 
 on:
@@ -139,6 +141,29 @@ jobs:
             ^PolyglotChatTranslator-setup-.*\.exe$
           update_release_body: true
           request_rate: 4
+
+      # Fork: releases made by this workflow do not fire a "release" event, so the step above never
+      # runs for them. This pair sends the two programs to VirusTotal from the build folder and
+      # writes the report links into the release text. A VirusTotal outage must not stop a release.
+      - name: VirusTotal-Prüfung (von Hand gestarteter Bau)
+        id: vt
+        if: github.event_name != 'release' && inputs.tag != '' && env.VT_API_KEY != ''
+        continue-on-error: true
+        uses: crazy-max/ghaction-virustotal@v4
+        with:
+          vt_api_key: ${{ secrets.VT_API_KEY }}
+          files: |
+            dist/PolyglotChatTranslator-setup-*.exe
+            dist/PolyglotChatTranslator-windows-*.zip
+          request_rate: 4
+
+      - name: VirusTotal-Links in die Release-Notizen
+        if: steps.vt.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/release_virustotal.py "${{ inputs.tag }}" "${{ github.repository }}" "dist/PolyglotChatTranslator-setup-*.exe" "dist/PolyglotChatTranslator-windows-*.zip"
 
   # Lädt das Addon zu CurseForge hoch: bei einem neuen Release von selbst, bei einem vorhandenen nur auf
   # Wunsch (Eingabe "curseforge"), damit dieselbe Version dort nicht mehrfach erscheint. Läuft erst, wenn im
