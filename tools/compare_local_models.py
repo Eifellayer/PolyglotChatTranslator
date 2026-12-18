@@ -40,7 +40,10 @@ def run_gemma() -> list[str]:
 
 
 EXTRA = [("fix", "hat jemant lust auf die instanz heute abend?"), ("fix", "can sombody help me with this quets pls"),
-         ("rp", "bin gleich zurück, muss kurz afk"), ("rp", "hat wer lust mit in die höhle zu kommen?")]
+         ("rp", "bin gleich zurück, muss kurz afk"), ("rp", "hat wer lust mit in die höhle zu kommen?"),
+         # Own messages into languages with another script: nothing may be dropped (greeting plus noun).
+         ("ja", "Hallo Bär"), ("ja", "Hallo, wie geht es dir?"), ("ja", "danke für die Gruppe, bis morgen"),
+         ("zh-CN", "Hallo Bär"), ("ko", "Hallo Bär"), ("ru", "Hallo Bär")]
 
 
 def run_extra() -> list[str]:
@@ -49,7 +52,12 @@ def run_extra() -> list[str]:
     out = []
     for kind, text in EXTRA:
         started = time.monotonic()
-        result = t.correct(text, "de") if kind == "fix" else t.roleplay(text, "de")
+        if kind == "fix":
+            result = t.correct(text, "de")
+        elif kind == "rp":
+            result = t.roleplay(text, "de")
+        else:
+            result = t.translate(text, kind, outgoing=True)
         out.append(f"{time.monotonic() - started:4.1f} s {result}")
     return out
 
