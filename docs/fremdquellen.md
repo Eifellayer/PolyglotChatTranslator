@@ -17,6 +17,7 @@ Stand der Prüfung: 2026-12-18.
 ## Neu in diesem Addon
 
 - Die Questpakete des Originals (Questübersetzungen unter MIT mit Einzelnachweisen) sind in Polyglot Chat Translator nicht mehr enthalten.
+- Schrift „Polyglot Sans JP“ (`addon/PolyglotChatTranslator/Fonts/PolyglotSansJP-Regular.ttf`): zusammengesetzt aus [Noto Sans](https://github.com/google/fonts/tree/main/ofl/notosans) und [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp), beide SIL Open Font License 1.1. Die Lizenz erlaubt Weitergabe und Veränderung; die veränderte Schrift trägt einen eigenen Namen. Lizenztext und Urheberhinweise in `Fonts/OFL-PolyglotSansJP.txt`, Bauanleitung in `tools/build_cjk_font.py`.
 - `addon/PolyglotChatTranslator/Detect.lua` (Spracherkennung) und die deutschen Texte in `Locale.lua` sind selbst geschrieben. Es wurde kein fremder Code übernommen.
 
 ## Im Windows-Programm und im Setup enthalten
