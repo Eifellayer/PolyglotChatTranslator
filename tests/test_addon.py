@@ -998,6 +998,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     lua, g = boot()
     tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
     assert db.languagesSet is None and (db.offlineMy, db.offlineGame) == ("tr", "en")
+    tf.ProgramCheck = lambda *a: None                   # fork: the check after login would ask a "[ping]" first
     g.FireEvent("PLAYER_ENTERING_WORLD")
     g.RunTimers()
     assert _frames_of(g, bridge.KIND_LANGS) == [], "diller seçilmeden programa gönderilmez"
@@ -1037,6 +1038,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     drain(again)
     again.RunTimers()
     drain(again)
+    again.PolyglotChatTranslator.ProgramCheck = lambda *a: None      # fork: see above
     again.FireEvent("PLAYER_ENTERING_WORLD")
     again.RunTimers()
     sent = _collect_frames(again)
@@ -3822,9 +3824,21 @@ def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing()
     f.Welcome()
     f.Welcome()
     assert count("Willkommen!") == 1, "the welcome is said once, in German, in the chat where it stays readable"
+    # The program is asked first. While the player moves nothing is asked and nothing is claimed.
+    timers = lua.eval("function() local t = TIMERS; TIMERS = {}; for _, fn in ipairs(t) do fn() end end")
+    lua.execute("TIMERS = {}")
+    lua.execute("function IsPlayerMoving() return true end function GetUnitSpeed() return 7 end")
     f.ProgramCheck()
+    assert count("releases/latest") == 0 and not _frames_of(g, bridge.KIND_REQUEST), "moving: no claim yet"
+    lua.execute("function IsPlayerMoving() return false end function GetUnitSpeed() return 0 end")
+    timers()                                            # the check comes back and asks
+    assert _frames_of(g, bridge.KIND_REQUEST), "the program is asked"
+    assert count("releases/latest") == 0, "asked, not answered yet: still no claim"
+    lua.execute("NOW = NOW + 10")
+    timers()                                            # no answer: now it is said, once
     assert count("releases/latest") == 1 and count("Das Windows-Programm läuft nicht") == 1
     assert count("Wörterbuch") == 1
+    lua.execute("for i = #PRINTS, 1, -1 do PRINTS[i] = nil end")
     _alive(g)                                           # empties PRINTS
     f.ProgramCheck()
     assert count("releases/latest") == 0, "nothing is said once the program has answered"

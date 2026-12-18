@@ -444,8 +444,22 @@ end
 TF.Welcome = F.Welcome
 
 -- Fork: a while after login, when the Windows program has not answered. In plain words, with the link.
-function F.ProgramCheck()
+-- Fork: the program is only called missing after it was asked and did not answer. Silence alone says
+-- nothing: after a /reload nothing is asked until a foreign line waits, and nothing is asked while the
+-- player moves, types or fights (then the check comes back later, up to two minutes).
+function F.ProgramCheck(tries)
     if not F.Active() or aliveAt or (DB and DB.offlineAlways) then return end
+    tries = tries or 0
+    local asked = not (TF.ChatPending() or F.Moving() or (InCombatLockdown and InCombatLockdown()))
+        and TF.Request("my", "[ping]", "ping", function(result, why)
+            if result then F.PumpAuto() elseif why == "nobridge" and not aliveAt then F.ProgramMissing() end
+        end)
+    if not asked and tries < 12 then
+        C_Timer.After(10, function() F.ProgramCheck(tries + 1) end)
+    end
+end
+
+function F.ProgramMissing()
     noticeAt = GetTime()
     PrintChat(T("|cffdd6666The Windows program is not running.|r Start \"Polyglot Chat Translator\" on your PC, then type /reload. Not installed yet? Free download: ")
         .. DOWNLOAD_URL .. "/releases/latest")
@@ -2464,7 +2478,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         end))
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
         C_Timer.After(8, Safe(function() F.Welcome() end))
-        C_Timer.After(25, Safe(function() F.ProgramCheck() end))
+        C_Timer.After(25, Safe(function() TF.ProgramCheck() end))
     else
         Layout()
     end

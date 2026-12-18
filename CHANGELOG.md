@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.6 – Kein falscher Alarm „Programm läuft nicht“
+
+- Fehler aus 1.0.1 behoben: Das Addon meldete nach dem Einloggen oder `/reload` „Das Windows-Programm läuft nicht“, obwohl es lief. Es hatte das Programm bis dahin nur nicht gefragt. Jetzt fragt es erst nach und meldet das Fehlen nur, wenn keine Antwort kommt. Beim Laufen, Tippen und im Kampf wartet die Frage.
+- Nur das Addon ist geändert.
+
 ## 1.0.5 – Eigene Nachrichten bekommen genug Zeit
 
 - Eigene Nachrichten: Das Addon wartet jetzt 25 statt 7 Sekunden darauf, dass das Programm die Übersetzung schreibt, und das Programm schreibt sie bis kurz davor statt nur 5 Sekunden lang. Vorher meldete das Addon „Programm antwortet nicht“, und die Übersetzung landete in der Zwischenablage, sobald ein lokales Modell länger brauchte. Addon und Programm müssen dafür beide diese Version haben; gemischt gilt die alte Wartezeit.
