@@ -63,8 +63,19 @@ jobs:
       - name: Exe'yi derle
         shell: pwsh
         run: |
-          python -m pip install pyinstaller==6.22.3 pillow
+          python -m pip install pyinstaller==6.22.3 pillow anthropic==2.23.0
           python tools/build_bridge.py
+
+      # Fork: the frozen program must be able to reach Claude (SDK and its packages inside the exe).
+      - name: Claude im Programm
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "claude.txt"
+          $exe = Get-ChildItem -Recurse -Filter PolyglotChatTranslator.exe dist | Select-Object -First 1
+          Start-Process -FilePath $exe.FullName -ArgumentList "--selftest-claude", "`"$out`"" -Wait
+          $result = Get-Content $out -Raw
+          "Ergebnis: $result"
+          if ($result -ne "ok") { throw "Claude fehlt im Programm: $result" }
 
       - name: Kurulum programı
         shell: pwsh

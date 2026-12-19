@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.22 – Claude und ChatGPT als Dienst
+
+- Neue Dienste in den Einstellungen: Anthropic Claude (Haiku 5.5, schnell und günstig, oder Opus 5.5, genauer) und OpenAI ChatGPT (GPT-5.4 mini). Sie stehen bei „Servis“ für alle Übersetzungen und bei „Eigene Nachrichten“ für das, was man selbst schreibt. Man braucht dafür einen eigenen Schlüssel des Anbieters; der Link, wo man ihn bekommt, steht unter dem Feld.
+- Claude wird über die offizielle Programmbibliothek von Anthropic angesprochen, mit wenig Nachdenkaufwand, damit eine Chatzeile schnell zurückkommt. Lehnt bei Opus ein Sicherheitsfilter eine Nachricht ab, beantwortet Anthropic sie im selben Aufruf mit einem Ersatzmodell. Lehnt Claude trotzdem ab oder antwortet nicht, übersetzt bei eigenen Nachrichten die lokale KI.
+- Der Bau prüft jetzt, dass das fertige Programm Claude erreichen kann.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt, mit den Diensten nicht ausprobiert.
+
 ## 1.0.21 – Eigene Nachrichten online, RP-Charakter
 
 - Eigene Nachrichten können jetzt über einen Online-Dienst laufen, während fremde Zeilen weiter von der eingebauten lokalen KI übersetzt werden. In den Einstellungen bei „Eigene Nachrichten“ stehen dafür Groq, Google Gemini und xAI Grok zur Wahl; darunter kommt ein Feld für den eigenen Schlüssel, mit Link, wo man ihn bekommt. Online geht nur, was man selbst schreibt. Fehlt der Schlüssel oder antwortet der Dienst nicht, übersetzt die lokale KI.

@@ -2026,7 +2026,33 @@ def wait_for_setup(after_setup: bool, running=None, sleep=time.sleep, tell=None)
     return True
 
 
+SELFTEST_CLAUDE_ARG = "--selftest-claude"
+
+
+def selftest_claude(path: str) -> None:
+    """Fork: used by the build. The frozen program sends one Claude request to a closed local port, which
+    proves that the SDK and everything it imports made it into the exe. Writes the outcome to path."""
+    outcome = "ok"
+    for model in ("claude-haiku-5-5", "claude-opus-5-5"):     # plain and beta request
+        settings = {"base_url": "http://127.0.0.1:9", "model": model, "api_key": "test"}
+        try:
+            translator.anthropic_messages("Hallo", "Translate.", settings, 5)
+            outcome = "unexpected answer"
+        except translator.TranslationError as exc:
+            if exc.__cause__ is None or "anthropic" not in type(exc.__cause__).__module__:
+                outcome = "%s: %s" % (model, exc)
+        except Exception as exc:                         # noqa: BLE001 - reported to the build
+            outcome = "%s: %s: %s" % (model, type(exc).__name__, exc)
+        if outcome != "ok":
+            break
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(outcome)
+
+
 def main():
+    if SELFTEST_CLAUDE_ARG in sys.argv[1:-1]:
+        selftest_claude(sys.argv[sys.argv.index(SELFTEST_CLAUDE_ARG) + 1])
+        return
     logging.basicConfig(filename=LOG_PATH, level=logging.WARNING, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(message)s")
     if not wait_for_setup(AFTER_SETUP_ARG in sys.argv[1:]):

@@ -45,6 +45,15 @@ SERVICES = [
      "model": "gemini-3.5-flash-lite", "key_url": "https://aistudio.google.com/apikey", "extra": {}},
     {"id": "xai", "label": "xAI Grok", "base_url": "https://api.x.ai/v1", "model": "grok-4.20-0309-non-reasoning",
      "key_url": "https://console.x.ai", "extra": {}},
+    # Fork: OpenAI's ChatGPT (Chat Completions, reasoning off by default on this model).
+    {"id": "openai", "label": "OpenAI ChatGPT (GPT-5.4 mini)", "base_url": "https://api.openai.com/v1",
+     "model": "gpt-5.4-mini", "key_url": "https://platform.openai.com/api-keys", "extra": {}},
+    # Fork: Anthropic's Claude, through the official SDK (anthropic_messages). Haiku is fast and cheap
+    # enough for every chat line; Opus for own messages where quality counts more.
+    {"id": "claude-haiku", "label": "Anthropic Claude Haiku 5.5", "base_url": "https://api.anthropic.com",
+     "model": "claude-haiku-5-5", "key_url": "https://platform.claude.com/settings/keys", "extra": {}},
+    {"id": "claude", "label": "Anthropic Claude Opus 5.5", "base_url": "https://api.anthropic.com", "model": "claude-opus-5-5",
+     "key_url": "https://platform.claude.com/settings/keys", "extra": {}},
     {"id": "local", "label": "Bilgisayarımdaki model (Ollama)", "base_url": "http://localhost:11434/v1", "model": "",
      "key_url": "", "extra": {}},
     # Fork: llama.cpp with a small model on this computer, set up with one click (localai.py).
@@ -306,7 +315,7 @@ def is_online(settings: dict | None) -> bool:
 
 
 # Fork: online services for the player's own messages while incoming text stays on the local AI.
-OUT_ONLINE = ("groq", "gemini", "xai")
+OUT_ONLINE = ("claude", "claude-haiku", "openai", "groq", "gemini", "xai")
 
 
 def online_out_settings(service: str, api_key: str) -> dict | None:
@@ -328,9 +337,52 @@ def llm_ready(settings: dict) -> bool:
     return local or bool((settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY"))
 
 
+def is_anthropic(settings: dict | None) -> bool:
+    """Fork: Anthropic's API, called through its own SDK instead of the OpenAI-style request."""
+    return (urllib.parse.urlparse((settings or {}).get("base_url") or "").hostname or "") == "api.anthropic.com"
+
+
+def anthropic_messages(text: str, system: str, settings: dict, timeout: float) -> str:
+    """Fork: one Claude request (a chat line or an own message). Low effort keeps a chat line fast; on Claude Opus 5.5
+    a request that a safety classifier declines is answered by a fallback model in the same call. Any
+    failure raises TranslationError, and the local model then translates."""
+    try:
+        import anthropic                                 # only in the Windows build (see build.yml)
+    except ImportError as exc:
+        raise TranslationError(tr("Claude is not available in this version of the program")) from exc
+    api_key = (settings.get("api_key") or "").strip()
+    model = settings.get("model") or "claude-opus-5-5"
+    client = anthropic.Anthropic(api_key=api_key, base_url=settings.get("base_url") or None, timeout=timeout,
+                                 max_retries=0)
+    request = {"model": model, "max_tokens": 1024, "system": system,
+               "messages": [{"role": "user", "content": text}], "output_config": {"effort": "low"}}
+    try:
+        if model == "claude-opus-5-5":
+            response = client.beta.messages.create(**request, betas=["server-side-fallback-2026-07-01"],
+                                                   fallbacks="default")
+        else:
+            response = client.messages.create(**request)
+    except anthropic.AuthenticationError as exc:
+        raise TranslationError(tr("Claude: the key was not accepted")) from exc
+    except anthropic.RateLimitError as exc:
+        raise TranslationError(tr("Claude: too many requests or no credit left")) from exc
+    except anthropic.APIStatusError as exc:
+        raise TranslationError("Claude: HTTP %s" % exc.status_code) from exc
+    except anthropic.APIConnectionError as exc:      # also a timeout
+        raise TranslationError(tr("Claude: no connection")) from exc
+    if response.stop_reason == "refusal":
+        raise TranslationError(tr("Claude declined the message"))
+    answer = "".join(block.text for block in response.content if getattr(block, "type", "") == "text").strip()
+    if not answer:
+        raise TranslationError(tr("Boş çeviri döndü"))
+    return answer
+
+
 def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE,
                       prompt: str = "", timeout: float = TIMEOUT, exact: bool = False) -> str:
     """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
+    if is_anthropic(settings):                           # fork: Claude goes through its own SDK
+        return anthropic_messages(text, prompt or system_prompt(target, style), settings, timeout)
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
     api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")

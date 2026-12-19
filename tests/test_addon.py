@@ -4627,6 +4627,86 @@ def test_fork_own_messages_can_go_to_an_online_service():
     assert "rp_character" in main.SETTINGS_KEYS and "rp_custom" in main.SETTINGS_KEYS
 
 
+
+def test_fork_own_messages_can_go_to_claude():
+    """Claude goes through Anthropic's SDK: low effort, server-side fallback on Opus, a refusal or an
+    error becomes TranslationError (then the local model translates). ChatGPT is offered too."""
+    import types as _types
+    main = _bridge_main()
+    tr = main.translator
+    calls = []
+
+    class Err(Exception):
+        def __init__(self, status=0):
+            super().__init__("x"); self.status_code = status
+
+    class Response:
+        def __init__(self, reason, text):
+            self.stop_reason = reason
+            self.content = [_types.SimpleNamespace(type="thinking", text="hmm"),
+                            _types.SimpleNamespace(type="text", text=text)]
+
+    answer = {"value": Response("end_turn", " Hello there ")}
+
+    def create(**kw):
+        calls.append(kw)
+        if isinstance(answer["value"], Exception):
+            raise answer["value"]
+        return answer["value"]
+
+    class Client:
+        def __init__(self, **kw):
+            calls.append(("client", kw))
+            self.messages = _types.SimpleNamespace(create=create)
+            self.beta = _types.SimpleNamespace(messages=_types.SimpleNamespace(create=create))
+
+    fake = _types.ModuleType("anthropic")
+    fake.Anthropic = Client
+    fake.APIStatusError = type("APIStatusError", (Err,), {})
+    fake.AuthenticationError = type("AuthenticationError", (fake.APIStatusError,), {})
+    fake.RateLimitError = type("RateLimitError", (fake.APIStatusError,), {})
+    fake.APIConnectionError = type("APIConnectionError", (Exception,), {})
+    old = sys.modules.get("anthropic")
+    sys.modules["anthropic"] = fake
+    try:
+        opus = tr.online_out_settings("claude", "sk-test")
+        assert tr.is_anthropic(opus) and not tr.is_anthropic({"base_url": "https://api.groq.com/openai/v1"})
+        assert tr.openai_compatible("Hallo", "en", opus, prompt="Translate.") == "Hello there"
+        client, request = calls[0][1], calls[1]
+        assert client["api_key"] == "sk-test" and client["max_retries"] == 0
+        assert request["model"] == "claude-opus-5-5" and request["output_config"] == {"effort": "low"}
+        assert request["fallbacks"] == "default" and request["betas"] == ["server-side-fallback-2026-07-01"]
+        assert request["system"] == "Translate." and "thinking" not in request and "temperature" not in request
+        calls.clear()
+        haiku = tr.online_out_settings("claude-haiku", "sk-test")
+        tr.openai_compatible("Hallo", "en", haiku, prompt="Translate.")
+        assert calls[1]["model"] == "claude-haiku-5-5" and "fallbacks" not in calls[1]
+        for value in (Response("refusal", ""), Response("end_turn", "  "), fake.AuthenticationError(401),
+                      fake.RateLimitError(429), fake.APIStatusError(500), fake.APIConnectionError("down")):
+            answer["value"] = value
+            try:
+                tr.openai_compatible("Hallo", "en", opus, prompt="Translate.")
+                raise AssertionError("no error for %r" % value)
+            except tr.TranslationError:
+                pass
+    finally:
+        if old is None:
+            sys.modules.pop("anthropic", None)
+        else:
+            sys.modules["anthropic"] = old
+    sys.modules["anthropic"] = None                     # the SDK is missing (e.g. an old build)
+    try:
+        try:
+            tr.anthropic_messages("Hallo", "x", opus, 5)
+            raise AssertionError("missing SDK not reported")
+        except tr.TranslationError:
+            pass
+    finally:
+        sys.modules.pop("anthropic", None)
+    assert {"claude", "claude-haiku", "openai"} <= set(tr.OUT_ONLINE) <= set(tr.SERVICE_BY_ID)
+    chatgpt = tr.online_out_settings("openai", "k")
+    assert chatgpt["base_url"] == "https://api.openai.com/v1" and not tr.is_anthropic(chatgpt)
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

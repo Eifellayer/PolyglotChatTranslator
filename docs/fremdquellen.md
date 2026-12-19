@@ -32,6 +32,8 @@ Das Programm wird mit PyInstaller gebaut und bringt deshalb die Python-Laufzeit 
 | PyInstaller (Startprogramm) | GPL-2.0-or-later mit Ausnahme | Die Ausnahme erlaubt jede Lizenz für das gebaute Programm |
 | Inno Setup (baut das Setup) | Inno-Setup-Lizenz | Nutzung frei; nur Werkzeug, kein Code im Programm |
 | Pillow (nur beim Bauen, für das Symbol) | MIT-CMU | Wird nicht mitgeliefert |
+| [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python) (`anthropic`, für Claude) | Apache-2.0 | Weitergabe erlaubt, Hinweis in THIRD-PARTY-NOTICES.txt |
+| Pakete des SDK: annotated-types, anyio, docstring_parser, h11, jiter, pydantic, pydantic_core, truststore, typing-inspection (MIT); httpcore2, httpx2, idna (BSD-3-Clause); sniffio (MIT oder Apache-2.0); opentelemetry-api (Apache-2.0); typing_extensions (PSF-2.0) | siehe links | Alle erlauben die Weitergabe, keine GPL |
 
 Das Logo und die Symbole sind mit `docs/logo/*.py` selbst gezeichnet; es sind keine Schriftdateien und keine fremden Bilder enthalten.
 
@@ -49,7 +51,7 @@ Welche Datei geladen wird, wählt man in den Einstellungen; es ist immer nur lla
 
 ## Dienste zur Laufzeit
 
-Das Windows-Programm schickt Chattext zur Übersetzung an den eingestellten Dienst: ohne Schlüssel an Google Translate, sonst an den selbst gewählten KI-Dienst. Zur Spracherkennung dient dieselbe Google-Anfrage. Mit der eingebauten lokalen KI und dem Haken „Nur lokal übersetzen“ geht nichts davon ins Internet; das Modell erkennt die Sprache selbst.
+Das Windows-Programm schickt Chattext zur Übersetzung an den eingestellten Dienst: ohne Schlüssel an Google Translate, sonst an den selbst gewählten KI-Dienst (zum Beispiel Anthropic Claude, OpenAI ChatGPT, Google Gemini, xAI Grok, Groq) mit dem eigenen Schlüssel. Zur Spracherkennung dient dieselbe Google-Anfrage. Mit der eingebauten lokalen KI und dem Haken „Nur lokal übersetzen“ geht nichts davon ins Internet; das Modell erkennt die Sprache selbst.
 
 Die Google-Anfrage ohne Schlüssel nutzt, wie im Original, eine nicht dokumentierte Adresse von Google Translate. Dafür gibt es keine Zusage von Google; sie kann jederzeit gesperrt werden.
 

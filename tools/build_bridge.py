@@ -77,6 +77,10 @@ def main() -> int:
         "--name", "PolyglotChatTranslator", "--paths", os.path.join(ROOT, "app"),
         "--version-file", version_file, "--icon", icon,
         "--distpath", DIST, "--workpath", BUILD, "--specpath", BUILD,
+        # Fork: Claude's SDK loads parts of itself late, and two of its packages read their own version
+        # (and OpenTelemetry its entry points) from the package metadata when imported.
+        "--collect-submodules", "anthropic",
+        "--copy-metadata", "httpx2", "--copy-metadata", "httpcore2", "--copy-metadata", "opentelemetry-api",
         os.path.join(ROOT, "app", "main.pyw"),
     ], check=True)
 

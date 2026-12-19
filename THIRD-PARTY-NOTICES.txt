@@ -28,6 +28,15 @@ PyInstaller bootloader
   with PyInstaller to be distributed under any license
   https://pyinstaller.org/en/stable/license.html
 
+Anthropic Python SDK (anthropic), used to reach Claude
+  License: Apache License 2.0
+  https://github.com/anthropics/anthropic-sdk-python
+  Packages it brings along: annotated-types, anyio, docstring_parser, h11,
+  jiter, pydantic, pydantic_core, truststore and typing-inspection (MIT
+  License); httpcore2, httpx2 and idna (BSD 3-Clause License); sniffio (MIT
+  or Apache License 2.0); opentelemetry-api (Apache License 2.0);
+  typing_extensions (Python Software Foundation License 2.0).
+
 Microsoft Visual C++ runtime
   Redistributed as permitted by the Microsoft Visual Studio license terms.
 
