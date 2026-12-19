@@ -221,7 +221,7 @@ RAW_MARK = "[[TF>]]"                                 # eklenti bu işareti silip
 WHISPER_NAME_WORDS = {"/w": 1, "/whisper": 1, "/t": 1, "/tell": 1, "/cw": 2}
 GWL_EXSTYLE, WS_EX_NOACTIVATE, GA_ROOT, SW_HIDE, SW_SHOWNOACTIVATE = -20, 0x08000000, 2, 0, 4
 HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = -1, 0x0001, 0x0002, 0x0004, 0x0010
-MIN_WIDTH, MIN_HEIGHT = 300, 150
+MIN_WIDTH, MIN_HEIGHT = 340, 150
 
 
 trace = logging.getLogger("bridge-trace")
@@ -271,6 +271,7 @@ def split_command(text: str) -> tuple[str, str]:
 # iki kelimelik adlarda "/cw Ad Soyad". Elle yazılan önek yalnızca o mesaj için geçerlidir.
 CHANNELS = (("", "Oyundaki kanal"), ("/s", "Say"), ("/p", "Grup"), ("/raid", "Raid"), ("/i", "Instance"),
             ("/g", "Lonca"), ("/1", "Genel"))
+ONLY_TRANSLATE = "#translate"                       # fork: channel choice "translate only, do not send"
 RECENT_WHISPERS = 5                                  # menüde gösterilen son fısıltı alıcıları
 CHANNEL_LABEL_CHARS = 24                             # kanal düğmesinde en çok bu kadar harf
 
@@ -302,7 +303,9 @@ def recipient_from_text(text: str) -> str:
 def channel_label(prefix: str) -> str:
     """Kanal düğmesinin yazısı: 'Grup ▾', 'Fısıltı: Dark Mage ▾'."""
     name = whisper_name(prefix)
-    if name:
+    if prefix == ONLY_TRANSLATE:
+        label = tr("Translate only")
+    elif name:
         label = tr("Fısıltı: ") + name
     else:
         label = next((tr(text) for value, text in CHANNELS if value == prefix), prefix)
@@ -314,6 +317,8 @@ def channel_label(prefix: str) -> str:
 def saved_channel(config: dict) -> str:
     """Kaydedilmiş kanal; elle bozulmuşsa oyundaki kanal."""
     prefix = config.get("window_channel")
+    if prefix == ONLY_TRANSLATE:
+        return prefix
     if isinstance(prefix, str) and (prefix == "" or prefix.startswith("/")):
         return " ".join(prefix.split())
     return ""
@@ -593,29 +598,32 @@ class App:
         self.body = body = tk.Frame(root, bg=BG)
         body.pack(fill="both", expand=True, padx=1, pady=1)
 
+        # Fork: two rows, so that nothing is cut off in a narrow window: title and buttons on top,
+        # connection state and version below.
         self.header = header = tk.Frame(body, bg=PANEL)
         header.pack(fill="x")
-        title = tk.Label(header, text="Polyglot Chat Translator", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
-        title.pack(side="left", padx=(8, 4), pady=2)
-        version = tk.Label(header, text=self.version, bg=PANEL, fg=DIM, font=small)
-        version.pack(side="left", padx=(0, 8))
-        self.status = tk.Label(header, text=tr("● oyun aranıyor"), bg=PANEL, fg=DIM, font=small)
-        self.status.pack(side="left")
-        close = tk.Label(header, text="✕", bg=CLOSE_BG, fg=GOLD, font=(BODY_FONT, size, "bold"), width=3, cursor="hand2")
+        top = tk.Frame(header, bg=PANEL)
+        top.pack(fill="x")
+        title = tk.Label(top, text="Polyglot Chat Translator", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
+        title.pack(side="left", padx=(8, 4), pady=(3, 0))
+        line = tk.Frame(header, bg=PANEL)
+        line.pack(fill="x")
+        self.status = tk.Label(line, text=tr("● oyun aranıyor"), bg=PANEL, fg=DIM, font=small)
+        self.status.pack(side="left", padx=(9, 0), pady=(0, 4))
+        version = tk.Label(line, text=self.version, bg=PANEL, fg=DIM, font=small)
+        version.pack(side="right", padx=(0, 10), pady=(0, 4))
+        close = tk.Label(top, text="✕", bg=CLOSE_BG, fg=GOLD, font=(BODY_FONT, size, "bold"), width=3, cursor="hand2")
         close.pack(side="right", padx=(2, 4), pady=3)
         close.bind("<Button-1>", lambda _e: self.hide())
-        self.collapse_button = tk.Label(header, text="—", bg=PANEL, fg=GOLD, font=(BODY_FONT, size, "bold"),
+        self.collapse_button = tk.Label(top, text="—", bg=PANEL, fg=GOLD, font=(BODY_FONT, size, "bold"),
                                         width=3, cursor="hand2")
         self.collapse_button.pack(side="right", pady=3)
         self.collapse_button.bind("<Button-1>", lambda _e: self.toggle_collapse())
-        self.gear = gear = tk.Label(header, text=tr("Ayarlar"), bg=PANEL, fg=GOLD, font=small, cursor="hand2")
-        gear.pack(side="right", padx=(0, 6), pady=3)
+        self.gear = gear = tk.Label(top, text="⚙", bg=PANEL, fg=GOLD, font=(BODY_FONT, size + 1),
+                                    width=3, cursor="hand2")
+        gear.pack(side="right", pady=3)
         gear.bind("<Button-1>", lambda _e: self.open_settings())
-        # Fork: translate any text by hand, without a game channel
-        self.translate_link = tk.Label(header, text=tr("Translate"), bg=PANEL, fg=GOLD, font=small, cursor="hand2")
-        self.translate_link.pack(side="right", padx=(0, 10), pady=3)
-        self.translate_link.bind("<Button-1>", lambda _e: self.open_translate())
-        for widget in (header, title, version, self.status):
+        for widget in (header, top, line, title, version, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
             widget.bind("<Double-Button-1>", lambda _e: self.toggle_collapse())
@@ -644,7 +652,7 @@ class App:
         self.channel_menu = tk.Menu(root, tearoff=0)
         self.channel_var = tk.StringVar(value=saved_channel(self.config))
         self._show_channel()
-        self.entry = tk.Entry(bottom, bg=PANEL, fg=DIM, insertbackground=FG, bd=0, font=font)
+        self.entry = tk.Entry(bottom, bg=PANEL, fg=DIM, insertbackground=FG, bd=0, font=font, highlightthickness=0)
         self.entry.pack(fill="x", padx=(6, 8), pady=6)
         self.entry.insert(0, placeholder())
         self.entry.bind("<Button-1>", self._start_typing)
@@ -1182,8 +1190,7 @@ class App:
         """Arayüz dili değişince sabit yazıları (başlık, menü, yazı kutusu) yeniler."""
         old_placeholder = placeholder()
         i18n.set_language(self.config.get("ui_language"))
-        self.gear.configure(text=tr("Ayarlar"))
-        self.translate_link.configure(text=tr("Translate"))
+
         self.status.configure(text=tr("● oyun bağlı" if self.game_found else "● oyun aranıyor"))
         for index, label in enumerate(MENU_LABELS):
             if label:
@@ -1987,6 +1994,8 @@ class App:
         text = self.entry.get().strip()
         if self._asking_name:
             return self._recipient_entered(text)
+        if saved_channel(self.config) == ONLY_TRANSLATE and not text.startswith("/"):
+            return self._entry_translate_only(_event)    # fork: the box is a plain translator then
         if text and text != placeholder():
             self.entry.delete(0, "end")
             typed, message = split_command(text)
@@ -1995,6 +2004,8 @@ class App:
                                                                     whisper_name(typed))
                 self._save_channel()
             chosen = saved_channel(self.config) if self.config.get("window_auto_send") else ""  # panoya: kanal yok
+            if chosen == ONLY_TRANSLATE:
+                chosen = ""
             prefix = typed or chosen                     # elle yazılan önek yalnızca bu mesaj için
             meta = tr("[elle {}] sen").format(prefix) if prefix else tr("[elle] sen")
             self._translate(message, self.config["game_language"], meta, "manual", prefix=prefix)
@@ -2008,13 +2019,16 @@ class App:
             text, color = tr("Kime?"), GOLD
         else:
             text = channel_label(saved_channel(self.config))
-            color = GOLD if self.config.get("window_auto_send") else DIM
+            color = GOLD if self.config.get("window_auto_send") or saved_channel(self.config) == ONLY_TRANSLATE else DIM
         self.channel_button.configure(text=text, fg=color)
 
     def _open_channel_menu(self, event):
         menu = self.channel_menu
         menu.delete(0, "end")
         self.channel_var.set(saved_channel(self.config))
+        menu.add_radiobutton(label=tr("Translate only (nothing goes into the game)"), value=ONLY_TRANSLATE,
+                             variable=self.channel_var, command=lambda: self._set_channel(ONLY_TRANSLATE))
+        menu.add_separator()
         for prefix, label in CHANNELS:
             menu.add_radiobutton(label=tr(label) + (f"   {prefix}" if prefix else ""), value=prefix,
                                  variable=self.channel_var, command=lambda p=prefix: self._set_channel(p))

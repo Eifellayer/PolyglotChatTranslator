@@ -16,7 +16,7 @@ EN = {
     "● oyun aranıyor": "● looking for the game",
     "● oyun bağlı": "● game connected",
     "Yazmak için tıkla · kendi dilinde yaz, Enter → soldaki kanala gider (ya da /p, /w İsim)":
-        "Click to type · write in your language, Enter → goes to the channel on the left (or /p, /w Name)",
+        "Type here and press Enter",
     # yazı kutusunun kanalı
     "Oyundaki kanal": "Game's channel",
     "Grup": "Party",
@@ -158,7 +158,7 @@ DE = {
     "● oyun aranıyor": "● Spiel wird gesucht",
     "● oyun bağlı": "● Spiel verbunden",
     "Yazmak için tıkla · kendi dilinde yaz, Enter → soldaki kanala gider (ya da /p, /w İsim)":
-        "Zum Schreiben klicken · in deiner Sprache schreiben, Enter → geht in den Kanal links (oder /p, /w Name)",
+        "Hier schreiben und Enter drücken",
     "Oyundaki kanal": "Kanal im Spiel",
     "Grup": "Gruppe",
     "Lonca": "Gilde",
@@ -310,6 +310,8 @@ DE.update({
     'High ({} threads): faster translations, the game may stutter': 'Hoch ({} Threads): schnellere Übersetzungen, das Spiel kann ruckeln',
     'Own messages:': 'Eigene Nachrichten:',
     'Compare models': 'Modelle vergleichen',
+    'Translate only': 'Nur übersetzen',
+    'Translate only (nothing goes into the game)': 'Nur übersetzen (nichts geht ins Spiel)',
     'Translate text...': 'Text übersetzen...',
     'Translate text': 'Text übersetzen',
     'Text (any language):': 'Text (beliebige Sprache):',

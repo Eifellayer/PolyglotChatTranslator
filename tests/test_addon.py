@@ -4936,6 +4936,36 @@ def test_fork_one_click_updates_program_and_addon():
     assert th.Thread is main.threading.Thread
 
 
+def test_fork_input_box_can_be_set_to_translate_only():
+    """Channel choice "translate only": Enter in the program's input box translates and copies,
+    nothing is typed into the game; a typed /p still goes to the game."""
+    import queue as q
+    main = _bridge_main()
+    assert main.saved_channel({"window_channel": main.ONLY_TRANSLATE}) == main.ONLY_TRANSLATE
+    assert main.channel_label(main.ONLY_TRANSLATE).startswith(main.tr("Translate only"))
+    app = main.App.__new__(main.App)
+    app.config = {"window_channel": main.ONLY_TRANSLATE, "window_auto_send": True,
+                  "my_language": "de", "game_language": "en"}
+    app._asking_name = False
+    seen = []
+    class Box:
+        def __init__(self, text):
+            self.text = text
+        def get(self):
+            return self.text
+        def delete(self, *a):
+            self.text = ""
+    app.entry = Box("hallo zusammen")
+    app._entry_translate_only = lambda event: seen.append("translate") or "break"
+    app._translate = lambda *a, **kw: seen.append(("send", kw.get("prefix")))
+    app._leave_typing = lambda: None
+    app._save_channel = lambda: None
+    assert app._entry_submit(None) == "break" and seen == ["translate"]
+    app.entry = Box("/p hallo")
+    app._entry_submit(None)
+    assert seen[-1] == ("send", "/p"), seen
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)
