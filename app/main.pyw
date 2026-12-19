@@ -1823,7 +1823,7 @@ class App:
             return False
         return True
 
-    def _parts(self, head: str, text: str) -> list[str]:
+    def _chat_lines(self, head: str, text: str) -> list[str]:
         """Fork: the game sends at most CHAT_BYTE_LIMIT bytes per line. A longer translation becomes several
         lines, each with the channel command in front. Only with an addon that is asked before each line
         (asks_first); the original addon would translate the second line again."""
@@ -1838,10 +1838,10 @@ class App:
             lines = []
             if mode == "auto":
                 # Kanalı oyunun kendi komutu seçer: "/1 Hello". Eklenti bu mesajı bekliyor, dokunmaz.
-                lines = self._parts(prefix + " " if prefix else "", result)
+                lines = self._chat_lines(prefix + " " if prefix else "", result)
             elif mode == "manual" and self.config.get("window_auto_send"):
                 # Eklenti bu mesajı beklemiyor: işaret, "çevirme, olduğu gibi gönder" demektir.
-                lines = self._parts((prefix + " " if prefix else "") + RAW_MARK, result)
+                lines = self._chat_lines((prefix + " " if prefix else "") + RAW_MARK, result)
             sent = bool(lines)
             for number, line in enumerate(lines):
                 # fork: each further part gets its own time to be typed

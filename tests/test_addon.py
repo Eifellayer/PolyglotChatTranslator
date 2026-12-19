@@ -4750,12 +4750,26 @@ def test_fork_long_translations_go_out_in_several_lines():
     for part in main.split_chat("wort " * 46 + link + " ende", 250):
         assert part.count("|H") == part.count("|h") // 2, part
     app = main.App.__new__(main.App)
+    app._parts = {}                                      # the program's own table of split requests
     app.asks_first = True
-    lines = app._parts("/p ", text)
+    lines = app._chat_lines("/p ", text)
     assert len(lines) > 1 and all(l.startswith("/p ") and len(l.encode("utf-8")) <= 255 for l in lines)
     app.asks_first = False                               # the original addon: one line or the clipboard
-    assert app._parts("/p ", text) == ["/p " + text]
-    assert app._parts("/p ", "kurz") == ["/p kurz"]
+    assert app._chat_lines("/p ", text) == ["/p " + text]
+    assert app._chat_lines("/p ", "kurz") == ["/p kurz"]
+    # the whole delivery, as the program runs it
+    import threading
+    app.asks_first = True
+    app.delivery_lock, app.config = threading.Lock(), {}
+    typed = []
+    app._type_line = lambda line, started: typed.append(line) or True
+    saved = main.set_clipboard
+    main.set_clipboard = lambda text: True
+    try:
+        assert app._deliver(text, "auto", 0.0, "/p") == "sent"
+    finally:
+        main.set_clipboard = saved
+    assert len(typed) > 1 and all(l.startswith("/p ") for l in typed), typed
 
 
 def test_fork_addon_lets_every_part_of_a_long_translation_through():

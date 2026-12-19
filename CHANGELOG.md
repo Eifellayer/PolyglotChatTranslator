@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.26 – Fehler aus 1.0.25 behoben
+
+- In 1.0.25 brach das Senden jeder eigenen übersetzten Nachricht mit einem Programmfehler ab („'dict' object is not callable“). Ursache war ein Namenskonflikt im neuen Code zum Aufteilen langer Nachrichten. Behoben; ein Test prüft jetzt den ganzen Weg bis zum Tippen.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt, im Spiel nicht ausprobiert.
+
 ## 1.0.25 – Lange Übersetzungen in mehreren Zeilen
 
 - Das Spiel nimmt höchstens 255 Bytes pro Chatzeile. War die Übersetzung einer eigenen Nachricht länger, landete sie bisher nur in der Zwischenablage, und das Addon meldete einen Zeitüberlauf. Jetzt teilt das Windows-Programm sie in mehrere Zeilen, möglichst am Satzende, sonst zwischen Wörtern, und schickt sie nacheinander in denselben Kanal. Gegenstands- und Questlinks werden nicht zerschnitten. Klappt eine Zeile nicht, kommt der Rest in die Zwischenablage.
