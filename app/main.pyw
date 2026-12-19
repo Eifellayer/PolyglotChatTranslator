@@ -459,6 +459,35 @@ MARKER_GAP = 12                                      # köprü penceresi oyunun 
 CF_UNICODETEXT, GMEM_MOVEABLE, ERROR_ALREADY_EXISTS = 13, 0x0002, 183
 
 
+def split_chat(text: str, limit: int) -> list[str]:
+    """Fork: cuts text into pieces of at most limit UTF-8 bytes, at the end of a sentence where it can,
+    else between words, else between characters. Game links ("|H...|h[...]|h") are never cut."""
+    text = " ".join(text.split())
+    parts = []
+    while len(text.encode("utf-8")) > limit:
+        cut = 0
+        for index in range(1, len(text) + 1):            # longest prefix that fits
+            if len(text[:index].encode("utf-8")) > limit:
+                break
+            cut = index
+        window = text[:cut]
+        opened = window.rfind("|H")
+        if opened > 0 and window.find("|h", window.find("|h", opened + 2) + 2) == -1:
+            window = window[:opened]                     # a link that would be cut goes to the next piece
+        best = max(window.rfind(". "), window.rfind("! "), window.rfind("? "), window.rfind("… "))
+        if best >= len(window) // 3:
+            piece = window[:best + 1]
+        elif window.rfind(" ") > 0:
+            piece = window[:window.rfind(" ")]
+        else:
+            piece = window or text[:cut]
+        parts.append(piece.strip())
+        text = text[len(piece):].strip()
+    if text:
+        parts.append(text)
+    return parts
+
+
 def _open_clipboard() -> bool:
     for _ in range(10):
         if _user32.OpenClipboard(None):
@@ -1794,17 +1823,35 @@ class App:
             return False
         return True
 
+    def _parts(self, head: str, text: str) -> list[str]:
+        """Fork: the game sends at most CHAT_BYTE_LIMIT bytes per line. A longer translation becomes several
+        lines, each with the channel command in front. Only with an addon that is asked before each line
+        (asks_first); the original addon would translate the second line again."""
+        line = head + text
+        if len(line.encode("utf-8")) <= CHAT_BYTE_LIMIT or not getattr(self, "asks_first", False):
+            return [line]
+        return [head + part for part in split_chat(text, CHAT_BYTE_LIMIT - len(head.encode("utf-8")))]
+
     def _deliver(self, result: str, mode: str, started: float, prefix: str = "") -> str:
         """Giden çeviriyi oyuna ulaştırır (iş parçacığında çalışır). Dönen: sent · clipboard · failed."""
         with self.delivery_lock:
-            line = None
+            lines = []
             if mode == "auto":
                 # Kanalı oyunun kendi komutu seçer: "/1 Hello". Eklenti bu mesajı bekliyor, dokunmaz.
-                line = (prefix + " " if prefix else "") + result
+                lines = self._parts(prefix + " " if prefix else "", result)
             elif mode == "manual" and self.config.get("window_auto_send"):
                 # Eklenti bu mesajı beklemiyor: işaret, "çevirme, olduğu gibi gönder" demektir.
-                line = (prefix + " " if prefix else "") + RAW_MARK + result
-            sent = line is not None and self._type_line(line, started)
+                lines = self._parts((prefix + " " if prefix else "") + RAW_MARK, result)
+            sent = bool(lines)
+            for number, line in enumerate(lines):
+                # fork: each further part gets its own time to be typed
+                if not self._type_line(line, started if number == 0 else time.monotonic()):
+                    sent = False
+                    if number:
+                        result = " ".join(lines[number:])   # what is left goes to the clipboard
+                    break
+                if len(lines) > 1:
+                    trace.info("teil %d von %d gesendet", number + 1, len(lines))
             if not set_clipboard(result):
                 return "sent" if sent else "failed"
             if sent:

@@ -4735,6 +4735,56 @@ def test_fork_rp_and_spelling_go_out_right_after_a_reload():
     frame = bridge.decode(screen(g))
     assert box.text == "" and frame and frame.text.startswith("rp:de"), (box.text, frame)
 
+
+def test_fork_long_translations_go_out_in_several_lines():
+    """The game takes at most 255 bytes per chat line. A longer translation of an own message is sent
+    as several lines, each with the channel command, cut at sentence ends; links stay whole."""
+    main = _bridge_main()
+    text = "Wir gehen gleich in die Instanz, bitte alle reparieren. " * 8 + "Danach treffen wir uns am Eingang."
+    parts = main.split_chat(text, 240)
+    assert len(parts) > 1 and all(len(p.encode("utf-8")) <= 240 for p in parts)
+    assert all(p.endswith(".") for p in parts), parts
+    assert " ".join(parts) == " ".join(text.split())
+    assert [len(p) for p in main.split_chat("ä" * 300, 200)] == [100, 100, 100], "bytes, not letters"
+    link = "|cff1eff00|Hitem:1234::::|h[Schwert der Macht]|h|r"
+    for part in main.split_chat("wort " * 46 + link + " ende", 250):
+        assert part.count("|H") == part.count("|h") // 2, part
+    app = main.App.__new__(main.App)
+    app.asks_first = True
+    lines = app._parts("/p ", text)
+    assert len(lines) > 1 and all(l.startswith("/p ") and len(l.encode("utf-8")) <= 255 for l in lines)
+    app.asks_first = False                               # the original addon: one line or the clipboard
+    assert app._parts("/p ", text) == ["/p " + text]
+    assert app._parts("/p ", "kurz") == ["/p kurz"]
+
+
+def test_fork_addon_lets_every_part_of_a_long_translation_through():
+    """A long translation comes as two lines, each after the program asked. Both go out as typed."""
+    lua, g = _fork_boot()
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    g.ReceiverPaste("[[TF:0L:de>en@fork]]ok")
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@fork]]ok")
+    drain(g)
+    db.spellcheck = False
+    slash(g, "to en")
+    g.RunTimers()
+    drain(g)
+    box = g.NewEditBox("PARTY")
+    box.text = "ein sehr langer text"
+    g.PreSend(box)
+    assert box.text == ""
+    drain(g)
+    for part in ("First part of it.", "Second part of it."):
+        _send_click(g)
+        opened = g.OPENED
+        assert opened is not None
+        opened.text = part
+        g.PreSend(opened)
+        assert opened.text == part, "goes out as the program typed it, not translated again"
+        drain(g)
+        g.OPENED = None
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)
