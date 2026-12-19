@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.30 – Text übersetzen
+
+- Programm: Neues Fenster „Übersetzen“ (oben neben „Einstellungen“ und im Rechtsklick-Menü unter „Text übersetzen...“). Text hineinschreiben oder einfügen, Zielsprache wählen, „Übersetzen“ oder Strg+Enter, Ergebnis mit einem Klick kopieren. Kein Chatkanal, nichts geht ins Spiel.
+- Das Fenster übersetzt in der Voreinstellung mit der lokalen KI auf dem eigenen Rechner, auch wenn der Chat einen Online-Dienst nutzt (die lokale KI wird dann bei Bedarf gestartet). Unten im Fenster lässt sich auf „Gleicher Dienst wie im Chat“ umstellen; die Wahl wird gemerkt.
+
 ## 1.0.29 – Modelle vergleichen
 
 - Einstellungen: Neuer Knopf „Modelle vergleichen“ bei der lokalen KI. Das Programm lässt jedes heruntergeladene Modell auf diesem Rechner nacheinander ein paar Chatzeilen übersetzen, misst die Zeit und trägt Vorschläge ein: das größte Modell, das eingehende Zeilen in etwa 3 Sekunden schafft, und das größte, das eigene Nachrichten in etwa 10 Sekunden schafft. Übernommen wird erst mit „Speichern“.

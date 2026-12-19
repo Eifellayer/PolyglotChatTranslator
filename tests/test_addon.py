@@ -4856,6 +4856,47 @@ def test_fork_models_can_be_compared_on_this_computer():
     for text in ("Compare models", "Suggestion for incoming messages: {}", "Trying {} ({} of {})…"):
         assert text in i18n.DE, text
 
+def test_fork_translate_window_uses_the_local_ai_by_default():
+    """The program's own translate window: local AI by default (started if the chat uses another
+    service), the chat's service on request, a clear error when no local AI is downloaded."""
+    main = _bridge_main()
+    qt = main.quicktranslate
+    la, tl = qt.localai, qt.translator
+    saved = la.installed, la.running_model, la.start, tl.openai_compatible
+    calls = []
+    class Tr:
+        def offline(self):
+            return False
+        def translate_detect(self, text, target):
+            calls.append(("service", text, target))
+            return "Hallo", "en"
+    import types
+    app = types.SimpleNamespace(translator=Tr(), config={"service": "google"})
+    try:
+        la.installed = lambda root=None, out=False: False
+        try:
+            qt.run(app, "hello", "de")
+            raise AssertionError("no local AI must raise")
+        except tl.TranslationError:
+            pass
+        la.installed = lambda root=None, out=False: True
+        la.running_model = lambda timeout=1.0, out=False: ""
+        la.start = lambda **kw: calls.append(("start", kw.get("second")))
+        tl.openai_compatible = lambda text, target, settings, **kw: (calls.append(("local", settings["base_url"])), "rechts")[1]
+        assert qt.run(app, "go right", "de") == ("rechts", "")
+        assert calls[0] == ("start", False) and calls[1][0] == "local" and str(la.PORT) in calls[1][1]
+        assert qt.run(app, "hello", "de", "service") == ("Hallo", "en")
+        assert calls[-1] == ("service", "hello", "de")
+        assert [key for key, _ in qt.MODES] == ["local", "service"]
+    finally:
+        la.installed, la.running_model, la.start, tl.openai_compatible = saved
+    source = open(os.path.join(ROOT, "app", "main.pyw"), encoding="utf-8").read()
+    assert "Translate text..." in source and "open_translate" in source
+    i18n = open(os.path.join(ROOT, "app", "i18n.py"), encoding="utf-8").read()
+    for text in ("Translate text...", "Into my language", "Local AI (on this computer)", "Copy translation"):
+        assert repr(text) + ":" in i18n, text
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

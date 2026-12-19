@@ -50,6 +50,7 @@ import hotkey  # noqa: E402
 import i18n  # noqa: E402
 import localai  # noqa: E402
 import popup  # noqa: E402
+import quicktranslate  # noqa: E402
 import settings  # noqa: E402
 import shortcut  # noqa: E402
 import translator  # noqa: E402
@@ -158,7 +159,7 @@ UPDATE_LABEL = "Yeni sürüm çıkınca haber ver"
 SHORTCUT_KEY = "shortcut_for"                        # config.json: kısayolların yazıldığı exe
 ADDON_LABEL = "Install or update the game addon..."
 CHECK_LABEL = "Check for a new version now"
-MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "First steps...", ADDON_LABEL, CHECK_LABEL, None,
+MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "Translate text...", "First steps...", ADDON_LABEL, CHECK_LABEL, None,
                "Temizle", "Tanılama görüntüsü kaydet",
                "Ayar dosyasını aç", None, "Report a bug...", "Suggest an improvement...", None, STARTUP_LABEL, UPDATE_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
                "Tamamen kapat")
@@ -610,6 +611,10 @@ class App:
         self.gear = gear = tk.Label(header, text=tr("Ayarlar"), bg=PANEL, fg=GOLD, font=small, cursor="hand2")
         gear.pack(side="right", padx=(0, 6), pady=3)
         gear.bind("<Button-1>", lambda _e: self.open_settings())
+        # Fork: translate any text by hand, without a game channel
+        self.translate_link = tk.Label(header, text=tr("Translate"), bg=PANEL, fg=GOLD, font=small, cursor="hand2")
+        self.translate_link.pack(side="right", padx=(0, 10), pady=3)
+        self.translate_link.bind("<Button-1>", lambda _e: self.open_translate())
         for widget in (header, title, version, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
@@ -670,26 +675,27 @@ class App:
 
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label=tr(MENU_LABELS[0]), command=self.open_settings)
-        self.menu.add_command(label=tr(MENU_LABELS[1]), command=self.open_welcome)
-        self.menu.add_command(label=tr(MENU_LABELS[2]), command=self.install_addon)
-        self.menu.add_command(label=tr(MENU_LABELS[3]), command=self.check_now)
+        self.menu.add_command(label=tr(MENU_LABELS[1]), command=self.open_translate)
+        self.menu.add_command(label=tr(MENU_LABELS[2]), command=self.open_welcome)
+        self.menu.add_command(label=tr(MENU_LABELS[3]), command=self.install_addon)
+        self.menu.add_command(label=tr(MENU_LABELS[4]), command=self.check_now)
         self.menu.add_separator()
-        self.menu.add_command(label=tr(MENU_LABELS[5]), command=self._clear)
-        self.menu.add_command(label=tr(MENU_LABELS[6]), command=self._save_diagnostic)
-        self.menu.add_command(label=tr(MENU_LABELS[7]), command=lambda: os.startfile(CONFIG_PATH))
+        self.menu.add_command(label=tr(MENU_LABELS[6]), command=self._clear)
+        self.menu.add_command(label=tr(MENU_LABELS[7]), command=self._save_diagnostic)
+        self.menu.add_command(label=tr(MENU_LABELS[8]), command=lambda: os.startfile(CONFIG_PATH))
         self.menu.add_separator()                        # fork: reporting is two clicks away
-        self.menu.add_command(label=tr(MENU_LABELS[9]),
-                              command=lambda: webbrowser.open(updates.report_url("bug", self.version)))
         self.menu.add_command(label=tr(MENU_LABELS[10]),
+                              command=lambda: webbrowser.open(updates.report_url("bug", self.version)))
+        self.menu.add_command(label=tr(MENU_LABELS[11]),
                               command=lambda: webbrowser.open(updates.report_url("idea")))
         self.menu.add_separator()
         self.startup_var = tk.BooleanVar(value=startup_enabled())
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[12]), variable=self.startup_var, command=self._toggle_startup)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[13]), variable=self.startup_var, command=self._toggle_startup)
         self.update_var = tk.BooleanVar(value=bool(self.config.get("update_check", True)))
-        self.menu.add_checkbutton(label=tr(MENU_LABELS[13]), variable=self.update_var, command=self._toggle_updates)
-        self.menu.add_command(label=tr(MENU_LABELS[14]), command=self._create_shortcuts)
-        self.menu.add_command(label=tr(MENU_LABELS[15]), command=self.hide)
-        self.menu.add_command(label=tr(MENU_LABELS[16]), command=self.quit)
+        self.menu.add_checkbutton(label=tr(MENU_LABELS[14]), variable=self.update_var, command=self._toggle_updates)
+        self.menu.add_command(label=tr(MENU_LABELS[15]), command=self._create_shortcuts)
+        self.menu.add_command(label=tr(MENU_LABELS[16]), command=self.hide)
+        self.menu.add_command(label=tr(MENU_LABELS[17]), command=self.quit)
         for widget in (self.log, header, title, version, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
 
@@ -1152,6 +1158,7 @@ class App:
         old_placeholder = placeholder()
         i18n.set_language(self.config.get("ui_language"))
         self.gear.configure(text=tr("Ayarlar"))
+        self.translate_link.configure(text=tr("Translate"))
         self.status.configure(text=tr("● oyun bağlı" if self.game_found else "● oyun aranıyor"))
         for index, label in enumerate(MENU_LABELS):
             if label:
@@ -1250,6 +1257,12 @@ class App:
             self.events.put(("done", lambda: self._write([message])))
 
         threading.Thread(target=work, daemon=True, name="local-ai").start()
+
+    def open_translate(self):
+        try:
+            quicktranslate.open_window(self)
+        except Exception:  # noqa: BLE001 - a broken window must never stop the program
+            logging.exception("translate window")
 
     def open_welcome(self):
         try:
