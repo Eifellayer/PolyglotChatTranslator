@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.29 – Modelle vergleichen
+
+- Einstellungen: Neuer Knopf „Modelle vergleichen“ bei der lokalen KI. Das Programm lässt jedes heruntergeladene Modell auf diesem Rechner nacheinander ein paar Chatzeilen übersetzen, misst die Zeit und trägt Vorschläge ein: das größte Modell, das eingehende Zeilen in etwa 3 Sekunden schafft, und das größte, das eigene Nachrichten in etwa 10 Sekunden schafft. Übernommen wird erst mit „Speichern“.
+- Am besten mit laufendem Spiel vergleichen, denn das Spiel teilt sich Prozessor und Grafikkarte mit der KI. Während des Vergleichs ruht die Übersetzung; danach starten die Modelle wieder. Gemessen wird nur die Geschwindigkeit, nicht die Qualität.
+- KI-Anweisung: Zeilen werden als Spielgeschehen gelesen (zum Beispiel „right“ als Richtung „rechts“).
+
 ## 1.0.28 – Grafikspeicher automatisch
 
 - Neue Auswahl beim Grafikspeicher der eingebauten lokalen KI: „so viel wie frei ist (automatisch)“. Das Programm misst beim Start des Modells, wie viel Grafikspeicher gerade frei ist, lässt 512 MB für Spiel und Treiber übrig und legt so viel vom Modell auf die Grafikkarte, wie hineinpasst. Den Rest rechnet der Prozessor. Lässt sich nichts messen oder ist keine Grafikkarte da, läuft alles auf dem Prozessor.

@@ -79,6 +79,8 @@ WOW_SLANG = (
     "gz, grats, gg, wp, idk, imo, rdy, r?, sec, wb, bb. German: mom (one moment), kp (no problem), "
     "ka (no idea), vllt (maybe), wd (back again), bb (bye), ini (dungeon), reppen (repair gear), "
     "and German verbs made from game terms such as pullen, buffen, looten, wipen, porten, inviten. "
+    "Read every line as said while playing: 'go right' or 'on the right' is a direction (German "
+    "'rechts'), not rights; 'pull' starts a fight, 'run' is a dungeon run, 'drop' is loot. "
 )
 
 LLM_PROMPT = (
