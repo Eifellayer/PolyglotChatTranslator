@@ -3702,7 +3702,7 @@ def test_fork_rp_mode_rewrites_own_messages():
     box.text = "bin gleich zurück, muss kurz afk"
     g.PreSend(box)
     frame = bridge.decode(screen(g))
-    assert box.text == "" and frame.kind == bridge.KIND_OUTGOING_TO and frame.text.startswith("rp:de\n"), frame
+    assert box.text == "" and frame.kind == bridge.KIND_OUTGOING_TO and frame.text.startswith("rp:de::"), frame
     box.text = "Habt Geduld, ich kehre in Kürze zurück."  # the program typed the rewritten line
     g.PreSend(box)
     assert box.text == "Habt Geduld, ich kehre in Kürze zurück."
@@ -4558,6 +4558,73 @@ def test_fork_program_asks_before_it_types_an_own_message():
         main.bridge.press_send_key, main.bridge.paste_and_enter, main.bridge.type_into_chat, \
             main.set_clipboard, main.time.sleep = saved
         main.time.monotonic = real_monotonic
+
+def test_fork_rp_character_comes_from_the_game_and_the_settings():
+    """RP mode: race, class and sex come from the game with the frame; manner and role from the settings."""
+    lua, g = _fork_boot()
+    lua.execute('function UnitRace() return "Ork", "Orc" end; function UnitClass() return "Krieger", "WARRIOR" end;'
+                'function UnitSex() return 3 end')
+    g.ReceiverPaste("[[TF:0L:de>en@fork]]ok")
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@fork]]ok")
+    drain(g)
+    slash(g, "rp")
+    box = g.NewEditBox("SAY")
+    box.text = "bin gleich zurück, muss kurz afk"
+    g.PreSend(box)
+    frame = bridge.decode(screen(g))
+    assert frame.text.startswith("rp:de:Orc:WARRIOR:f\n"), frame.text
+
+    main = _bridge_main()
+    tr = main.translator
+    prompt = tr.roleplay_prompt("de", "grim", "eine alte Schmiedin, die ihre Axt liebt", "Orc:WARRIOR:f")
+    assert "a female orc warrior" in prompt and "gruff" in prompt and "Schmiedin" in prompt, prompt
+    assert "grammatical gender" in prompt
+    assert "character is" not in tr.roleplay_prompt("de"), "neutral and nothing known: as before"
+    assert "an undead Forsaken" in tr.roleplay_prompt("de", game="Scourge::")
+    # the program reads the language and the character from the frame (an older program reads only the language)
+    from types import SimpleNamespace
+    seen = []
+    fake = SimpleNamespace(config={"my_language": "de", "game_language": "en"}, _last_auto=None,
+                           _translate=lambda *a, **k: seen.append((a, k)))
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_OUTGOING_TO, 1, "rp:de:Orc:WARRIOR:f\n[Sagen]\n/s\nhallo"))
+    assert fake.rp_game == "Orc:WARRIOR:f" and seen and seen[0][0][1] == "de" and seen[0][0][3] == "rp-auto", seen
+    # the cache keeps characters apart
+    calls = []
+    t = tr.Translator.__new__(tr.Translator)
+    t.config, t._cache = {"rp_character": "dwarf", "rp_custom": ""}, {}
+    t.uses_llm = lambda: True
+    t._own = lambda text, language, prompt="": calls.append(prompt) or "Bin gleich zurück, beim Barte meiner Ahnen."
+    t.roleplay("bin gleich zurück", "de", "Dwarf:WARRIOR:m")
+    t.config["rp_character"] = "elf"
+    t.roleplay("bin gleich zurück", "de", "Dwarf:WARRIOR:m")
+    assert len(calls) == 2 and "dwarf" in calls[0] and "elf" in calls[1]
+
+
+def test_fork_own_messages_can_go_to_an_online_service():
+    """Incoming text stays on the built-in local AI; own messages go to an online service with the
+    player's own key. Nothing is loaded or warmed up for it, and "one at a time" leaves it alone."""
+    main = _bridge_main()
+    tr = main.translator
+    online = tr.online_out_settings("groq", " my-key ")
+    assert online["base_url"].startswith("https://api.groq.com") and online["api_key"] == "my-key"
+    assert tr.online_out_settings("google", "x") is None and tr.online_out_settings("builtin", "x") is None
+    assert tr.is_online(online) and not tr.is_online({"base_url": "http://127.0.0.1:8573/v1"})
+    t = tr.Translator.__new__(tr.Translator)
+    import threading
+    t._own_idle = threading.Event(); t._own_idle.set()
+    chat = {"base_url": "http://127.0.0.1:8573/v1", "model": "g4-e4b", "api_key": "", "extra": {}}
+    t.config = {"provider": "openai", "openai": chat, "openai_out": online}
+    t.out_ready = lambda: False                          # no second local model is loaded
+    t.chat_moved = lambda: True
+    assert t._llm(True) is online, "an online service needs no loading"
+    assert t._llm(False) is chat and t._chat_llm(wait=False) is chat, "incoming text stays local"
+    assert t.warm("de") is False, "no warm-up request to a paid service"
+    online["api_key"] = ""
+    assert t._llm(True) is chat, "without a key the local model translates"
+    # the setting is saved and loaded with the others
+    assert "out_service" in main.SETTINGS_KEYS and "out_api_key" in main.SETTINGS_KEYS
+    assert "rp_character" in main.SETTINGS_KEYS and "rp_custom" in main.SETTINGS_KEYS
 
 
 if __name__ == "__main__":

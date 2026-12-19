@@ -165,8 +165,52 @@ ROLEPLAY_PROMPT = (
     "nothing more: one or two sentences, no additions, no explanations, no brackets or parentheses, no "
     "other language. Modern slang and game jargon are put in words of that world (for example, being away "
     "from the keyboard becomes stepping aside for a moment). Names stay as they are. Reply with the "
-    "rewritten message only."
+    "rewritten message only.{character}"
 )
+# Fork: who the player's character is in RP mode (chosen in the settings window).
+# (code, label in the settings window, description added to the instruction)
+RP_CHARACTERS = [
+    ("neutral", "Neutral (no particular manner)", ""),
+    ("friendly", "Friendly and warm", "a friendly, warm and cheerful person who likes to help"),
+    ("grim", "Gruff and unfriendly", "a gruff, grumpy and curt person who is short with others, "
+     "but never insulting or hateful"),
+    ("noble", "Noble and courtly", "a noble of high birth: courteous, dignified and refined, with courtly forms of address"),
+    ("rough", "Rough and plain-spoken", "a rough mercenary or tavern regular: plain, blunt and down to earth"),
+    ("mystic", "Mysterious and solemn", "a mysterious mage or seer: solemn, calm, speaks in images and hints"),
+    ("dwarf", "Hearty dwarf", "a hearty dwarf: loud, cheerful, proud, with sayings about beer, stone and the forge"),
+    ("elf", "Graceful elf", "a graceful elf: calm, poetic and a little aloof, with images of nature and the stars"),
+    ("orc", "Proud orc", "a proud orc warrior: short, forceful sentences, honour and battle"),
+    ("undead", "Dark undead", "one of the undead Forsaken: dark, dry and sarcastic"),
+]
+# Fork: race and class as the addon reports them (the game's own file names), for RP mode.
+RP_RACES = {"Human": "human", "Dwarf": "dwarf", "NightElf": "night elf", "Gnome": "gnome", "Orc": "orc",
+            "Troll": "troll", "Tauren": "tauren", "Scourge": "undead Forsaken", "BloodElf": "blood elf",
+            "Draenei": "draenei", "Goblin": "goblin", "Worgen": "worgen", "Pandaren": "pandaren"}
+RP_CLASSES = {"WARRIOR": "warrior", "PALADIN": "paladin", "HUNTER": "hunter", "ROGUE": "rogue", "PRIEST": "priest",
+              "SHAMAN": "shaman", "MAGE": "mage", "WARLOCK": "warlock", "DRUID": "druid", "DEATHKNIGHT": "death knight",
+              "MONK": "monk", "DEMONHUNTER": "demon hunter", "EVOKER": "evoker"}
+RP_DEFAULT = "neutral"
+
+
+def roleplay_prompt(language: str, character: str = RP_DEFAULT, custom: str = "", game: str = "") -> str:
+    """Fork: the RP instruction with the character: its manner (chosen), the player's own words about
+    it (role, background) and race, class and sex from the game ("Orc:WARRIOR:m")."""
+    parts = []
+    race, klass, sex = (game.split(":") + ["", "", ""])[:3]
+    body = " ".join(word for word in ({"m": "male", "f": "female"}.get(sex, ""), RP_RACES.get(race, ""),
+                                      RP_CLASSES.get(klass, "")) if word)
+    if body:
+        parts.append("a " + body if body[0] not in "aeiou" else "an " + body)
+    manner = {code: text for code, _label, text in RP_CHARACTERS}.get(character, "")
+    if manner:
+        parts.append("in manner " + manner)
+    own = " ".join((custom or "").split())[:300].rstrip(".")
+    if own:
+        parts.append("as the player describes them: " + own)
+    extra = (" The player's character is " + "; ".join(parts) + ". Let that show in the choice of words, the "
+             "tone and the grammatical gender where the language has one, but keep the meaning.") if parts else ""
+    return ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language), character=extra)
+
 
 
 def tidy_roleplay(original: str, rewritten: str) -> str:
@@ -255,6 +299,25 @@ def google(text: str, target: str, timeout: float = TIMEOUT) -> str:
     return google_detect(text, target, timeout)[0]
 
 
+def is_online(settings: dict | None) -> bool:
+    """Fork: does this service run on the internet (not on this computer)?"""
+    host = urllib.parse.urlparse((settings or {}).get("base_url") or "").hostname or ""
+    return bool(host) and host not in ("localhost", "127.0.0.1", "::1")
+
+
+# Fork: online services for the player's own messages while incoming text stays on the local AI.
+OUT_ONLINE = ("groq", "gemini", "xai")
+
+
+def online_out_settings(service: str, api_key: str) -> dict | None:
+    """Fork: the settings of an online service for own messages, or None for an unknown one."""
+    preset = SERVICE_BY_ID.get(service)
+    if service not in OUT_ONLINE or not preset:
+        return None
+    return {"base_url": preset["base_url"], "model": preset["model"], "api_key": (api_key or "").strip(),
+            "extra": dict(preset["extra"]), "service": service}
+
+
 def llm_ready(settings: dict) -> bool:
     """Yapay zekâ servisi kullanılabilir mi: adres ve model dolu, anahtar var (yerel servis anahtarsız olur)."""
     base_url = (settings.get("base_url") or "").strip()
@@ -313,6 +376,8 @@ class Translator:
         """Fork: the AI service's settings. For the player's own messages a second model can be set
         ("openai_out", written by the settings window for the built-in local AI)."""
         other = self.config.get("openai_out") if outgoing else None
+        if other and self.uses_llm() and llm_ready(other) and is_online(other):
+            return other                                 # an online service is always there
         if other and self.uses_llm() and llm_ready(other):
             # loaded on demand: while it loads, the first model answers, so no message waits
             ready = getattr(self, "out_ready", None)
@@ -328,7 +393,7 @@ class Translator:
             self._own_idle.wait(OWN_FIRST_WAIT)
         moved = getattr(self, "chat_moved", None)
         other = self.config.get("openai_out")
-        if moved is not None and other and llm_ready(other) and moved():
+        if moved is not None and other and llm_ready(other) and not is_online(other) and moved():
             return other
         return self.config.get("openai") or {}
 
@@ -378,6 +443,8 @@ class Translator:
         message itself is computed. Loads the model if it is loaded on demand. True when it was done."""
         other = self.config.get("openai_out")
         if not other or not self.uses_llm() or not llm_ready(other) or getattr(self, "_warming", False):
+            return False
+        if is_online(other):                             # nothing to load, and a request may cost money
             return False
         self._warming = True
         try:
@@ -489,16 +556,16 @@ class Translator:
             self._cache[key] = result
         return self._cache[key]
 
-    def roleplay(self, text: str, language: str) -> str:
+    def roleplay(self, text: str, language: str, game: str = "") -> str:
         """Fork: RP mode. The message rewritten as in-character speech. Without an AI service, on an error
         or an implausible answer it goes out as typed."""
         if not self.uses_llm():
             return text
-        key = ("rp:" + language, text)
+        character, custom = self.config.get("rp_character") or RP_DEFAULT, self.config.get("rp_custom") or ""
+        key = ("rp:" + language + ":" + character + ":" + game + ":" + custom, text)
         if key not in self._cache:
             try:
-                result = self._own(text, language,
-                                   prompt=ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language)))
+                result = self._own(text, language, prompt=roleplay_prompt(language, character, custom, game))
                 result = tidy_roleplay(text, result)
             except TranslationError:
                 result = ""

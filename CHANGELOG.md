@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.21 – Eigene Nachrichten online, RP-Charakter
+
+- Eigene Nachrichten können jetzt über einen Online-Dienst laufen, während fremde Zeilen weiter von der eingebauten lokalen KI übersetzt werden. In den Einstellungen bei „Eigene Nachrichten“ stehen dafür Groq, Google Gemini und xAI Grok zur Wahl; darunter kommt ein Feld für den eigenen Schlüssel, mit Link, wo man ihn bekommt. Online geht nur, was man selbst schreibt. Fehlt der Schlüssel oder antwortet der Dienst nicht, übersetzt die lokale KI.
+- RP-Modus: In den Einstellungen lässt sich die Art des Charakters wählen (neutral, freundlich, grimmig, edel, derb, geheimnisvoll, Zwerg, Elfe, Ork, Untoter) und frei eine Rolle oder ein Hintergrund beschreiben. Volk, Klasse und Geschlecht schickt das Addon von selbst mit; die KI richtet Wortwahl, Ton und grammatisches Geschlecht danach.
+- Addon und Windows-Programm sind geändert. Durch Tests gedeckt, im Spiel und mit den Diensten nicht ausprobiert.
+
 ## 1.0.20 – Kein Dazwischenfunken beim Tippen, WoW-Slang
 
 - Das Windows-Programm tippt eine fertig übersetzte eigene Nachricht nicht mehr blind in den Chat. Bisher drückte es Enter, fügte ein und drückte wieder Enter, egal was der Spieler gerade tat: Wer in dem Moment die nächste Nachricht schrieb, dem wurde sie abgeschnitten oder halb abgeschickt. Jetzt fragt das Programm das Addon mit einer eigenen Tastenkombination (Strg+Alt+Umschalt+F11). Nur wenn kein Textfeld benutzt wird, öffnet das Addon das Chatfeld und meldet das; erst dann wird getippt. Sonst versucht das Programm es kurz darauf wieder.

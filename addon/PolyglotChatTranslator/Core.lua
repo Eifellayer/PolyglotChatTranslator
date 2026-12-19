@@ -1843,6 +1843,16 @@ end
 -- in-character roleplay speech ("rp:de"). "((...))" (out of character) and "!" go out as typed.
 F.RP_KINDS = { SAY = true, YELL = true, EMOTE = true, WHISPER = true, PARTY = true, RAID = true }
 
+-- Fork: race, class and sex of the player's character for RP mode: ":Orc:WARRIOR:m" (the game's own
+-- file names, the same in every client language). The program puts them into the RP instruction.
+function F.RpCharacter()
+    local race = UnitRace and select(2, UnitRace("player")) or ""
+    local class = UnitClass and select(2, UnitClass("player")) or ""
+    local sex = UnitSex and UnitSex("player")
+    if IsSecret(race) or IsSecret(class) or IsSecret(sex) then return "" end
+    return ":" .. tostring(race or "") .. ":" .. tostring(class or "") .. ":" .. (sex == 2 and "m" or sex == 3 and "f" or "")
+end
+
 function F.Spellcheck(box, text, chatType)
     local rp = DB.rpMode and F.RP_KINDS[chatType]
     if not ((DB.spellcheck or rp) and TRANSLATABLE[chatType]) then return false end
@@ -1860,7 +1870,8 @@ function F.Spellcheck(box, text, chatType)
     local label = (LABELS[chatType] or chatType) .. " (" .. (rp and "RP" or T("spelling")) .. ")"
     box:SetText("")
     passSource = text
-    SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true, (rp and "rp:" or "fix:") .. (DB.offlineMy or "de"))
+    SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true,
+        (rp and "rp:" or "fix:") .. (DB.offlineMy or "de") .. (rp and F.RpCharacter() or ""))
     return true
 end
 

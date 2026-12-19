@@ -80,6 +80,10 @@ DEFAULT_CONFIG = {
     "local_gpu_gb": 0,                               # fork: GB of graphics memory the local AI may use (0: none)
     "local_model_out": "",                           # fork: second model for own messages ("" = the same one)
     "openai_out": None,                              # fork: its service settings, written by the settings window
+    "out_service": "",                               # fork: online service for own messages ("" = local)
+    "out_api_key": "",                               # fork: its key (only in config.json on this computer)
+    "rp_character": "neutral",                       # fork: the character's manner in RP mode
+    "rp_custom": "",                                 # fork: the player's own description ("custom")
     "local_out_exclusive": False,                    # fork: while the second model is loaded it translates all, the chat model is unloaded
     "local_out_on_demand": True,                     # fork: load the second model only while own messages are written
     "local_pending": False,                          # fork: local AI chosen at the first start, still downloading
@@ -103,7 +107,8 @@ DEFAULT_CONFIG = {
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
-                 "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive")
+                 "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive", "out_service",
+                 "out_api_key", "rp_character", "rp_custom")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -1463,8 +1468,10 @@ class App:
             to, label, prefix, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
             fix = to.startswith(FIX_TARGET)              # fork: spelling check of a message in my language
             rp = to.startswith(RP_TARGET)                # fork: RP mode, rewritten in character
+            if rp:                                       # fork: "rp:de:Orc:WARRIOR:m" (race, class, sex)
+                self.rp_game = ":".join(to.split(":")[2:5])
             if fix or rp:
-                to = translator.language_code(to.split(":", 1)[1]) or my
+                to = translator.language_code(to.split(":")[1]) or my
             else:
                 to = translator.language_code(to) or game
             now, key = time.monotonic(), to + "\n" + prefix + "\n" + text
@@ -1674,7 +1681,7 @@ class App:
                 elif mode == "fix-auto":
                     result = self.translator.correct(text, target)
                 elif mode == "rp-auto":
-                    result = self.translator.roleplay(text, target)
+                    result = self.translator.roleplay(text, target, getattr(self, "rp_game", ""))
                 elif mode in ("detect", "detect-auto"):
                     pending = self._inflight.get((text, target))
                     if pending is not None and not pending.wait(PREFETCH_WAIT_SECONDS) and mode == "detect-auto":

@@ -175,10 +175,17 @@ def open_settings(app) -> None:
     # Fork: a second model for the player's own messages (translation, spelling, roleplay)
     same_label = tr("Same model as for incoming messages")
     out_of = {same_label: "", **size_of}
-    local_out = tk.StringVar(value=size_labels.get(localai.OUT_KEY, same_label))
+    # Fork: or an online AI service for own messages, while incoming text stays on this computer
+    online_labels = {sid: tr("Online: {} (needs your own key, sends only what you write)").format(
+                         translator.SERVICE_BY_ID[sid]["label"]) for sid in translator.OUT_ONLINE}
+    online_of = {label: sid for sid, label in online_labels.items()}
+    saved_online = config.get("out_service") if config.get("out_service") in online_labels else ""
+    local_out = tk.StringVar(value=online_labels[saved_online] if saved_online
+                             else size_labels.get(localai.OUT_KEY, same_label))
     out_frame = ttk.Frame(body, style="TF.TFrame")
     ttk.Label(out_frame, text=tr("Own messages:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
-    out_box = ttk.Combobox(out_frame, textvariable=local_out, values=[same_label] + list(size_labels.values()),
+    out_box = ttk.Combobox(out_frame, textvariable=local_out,
+                           values=[same_label] + list(size_labels.values()) + list(online_labels.values()),
                            state="readonly", width=46, style="TF.TCombobox")
     out_box.pack(side="left")
     ttk.Label(out_frame, text=tr("A second model for what you write. Both are kept in memory then."),
@@ -186,6 +193,16 @@ def open_settings(app) -> None:
     out_demand = tk.BooleanVar(value=bool(config.get("local_out_on_demand", True)))
     demand_box = ttk.Checkbutton(body, variable=out_demand, style="TF.TCheckbutton",
                                  text=tr("Load the model for own messages only while you write (frees its memory after 5 minutes)"))
+    out_key = tk.StringVar(value=config.get("out_api_key") or "")
+    out_key_show = tk.BooleanVar(value=False)
+    out_key_frame = ttk.Frame(body, style="TF.TFrame")
+    ttk.Label(out_key_frame, text=tr("Key for own messages:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
+    out_key_entry = ttk.Entry(out_key_frame, textvariable=out_key, width=27, show="•", style="TF.TEntry")
+    out_key_entry.pack(side="left")
+    ttk.Checkbutton(out_key_frame, text=tr("göster"), variable=out_key_show, style="TF.TCheckbutton",
+                    command=lambda: out_key_entry.configure(show="" if out_key_show.get() else "•")).pack(side="left", padx=6)
+    out_key_link = ttk.Label(out_key_frame, text="", style="TF.Hint.TLabel")
+    out_key_link.pack(side="left", padx=6)
     out_exclusive = tk.BooleanVar(value=bool(config.get("local_out_exclusive", False)))
     exclusive_box = ttk.Checkbutton(body, variable=out_exclusive, style="TF.TCheckbutton",
                                     text=tr("While the model for own messages is loaded, it translates everything and the chat model is unloaded (saves memory)"))
@@ -195,10 +212,24 @@ def open_settings(app) -> None:
 
     def select_local() -> None:
         localai.CPU_LEVEL = cpu_of[local_cpu.get()]
-        localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()], out_of[local_out.get()])
+        localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()], out_of.get(local_out.get(), ""))
+
+    def out_rows() -> None:
+        """Fork: the key row for an online service, or the loading options for a local second model."""
+        online = online_of.get(local_out.get())
+        if online:
+            demand_box.grid_remove()
+            exclusive_box.grid_remove()
+            out_key_link.configure(text=tr("Anahtar al: ") + translator.SERVICE_BY_ID[online]["key_url"])
+            out_key_frame.grid(row=19, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        else:
+            out_key_frame.grid_remove()
+            demand_box.grid(row=19, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            exclusive_box.grid(row=20, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
     def size_changed(_event=None) -> None:
         select_local()
+        out_rows()
         local_refresh()
     size_box.bind("<<ComboboxSelected>>", size_changed)
     out_box.bind("<<ComboboxSelected>>", size_changed)
@@ -271,14 +302,14 @@ def open_settings(app) -> None:
             gpu_frame.grid(row=16, column=0, columnspan=2, sticky="w", pady=(6, 0))
             cpu_frame.grid(row=17, column=0, columnspan=2, sticky="w", pady=(6, 0))
             out_frame.grid(row=18, column=0, columnspan=2, sticky="w", pady=(6, 0))
-            demand_box.grid(row=19, column=0, columnspan=2, sticky="w", pady=(4, 0))
-            exclusive_box.grid(row=20, column=0, columnspan=2, sticky="w", pady=(2, 0))
+            out_rows()
             local_refresh()
         else:
             local_frame.grid_remove()
             gpu_frame.grid_remove()
             cpu_frame.grid_remove()
             out_frame.grid_remove()
+            out_key_frame.grid_remove()
             demand_box.grid_remove()
             exclusive_box.grid_remove()
             size_box.grid_remove()
@@ -311,15 +342,29 @@ def open_settings(app) -> None:
         return {"base_url": base_url.get().strip(), "model": model.get().strip(),
                 "api_key": api_key.get().strip(), "extra": extra}
 
-    # ---- deneme ----
+    # ---- fork: RP mode, who the character is ----
     ttk.Separator(body, style="TF.TSeparator").grid(row=21, column=0, columnspan=2, sticky="we", pady=10)
+    rp_labels = {code: tr(label) for code, label, _text in translator.RP_CHARACTERS}
+    rp_of = {label: code for code, label in rp_labels.items()}
+    rp_character = tk.StringVar(value=rp_labels.get(config.get("rp_character"), rp_labels[translator.RP_DEFAULT]))
+    rp_custom = tk.StringVar(value=config.get("rp_custom") or "")
+    rp_box = ttk.Combobox(body, textvariable=rp_character, values=list(rp_labels.values()), state="readonly",
+                          width=34, style="TF.TCombobox")
+    row(22, tr("RP character (/pct rp in the game)"), rp_box)
+    row(23, tr("Role or background (optional)"), ttk.Entry(body, textvariable=rp_custom, width=37, style="TF.TEntry"))
+    ttk.Label(body, text=tr("For example: an old blacksmith who loves his axe. Race, class and gender come from "
+                            "the game by themselves."), wraplength=470, style="TF.Hint.TLabel").grid(
+        row=24, column=0, columnspan=2, sticky="w")
+
+    # ---- deneme ----
+    ttk.Separator(body, style="TF.TSeparator").grid(row=25, column=0, columnspan=2, sticky="we", pady=10)
     test_frame = ttk.Frame(body, style="TF.TFrame")
     ttk.Entry(test_frame, textvariable=sample, width=40, style="TF.TEntry").pack(side="left")
     test_button = ttk.Button(test_frame, text=tr("Dene"), style="TF.TButton")
     test_button.pack(side="left", padx=6)
-    row(21, tr("Deneme cümlesi"), test_frame)
+    row(26, tr("Deneme cümlesi"), test_frame)
     ttk.Label(body, textvariable=result, wraplength=470, style="TF.Result.TLabel").grid(
-        row=22, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        row=27, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
     def test() -> None:
         text, target = sample.get().strip(), code_of[game_language.get()]
@@ -370,10 +415,17 @@ def open_settings(app) -> None:
             config["provider"] = "openai"
             config["openai"] = llm_settings()
         # Fork: the second model for own messages exists only for the built-in local AI
-        config["local_model_out"] = out_of[local_out.get()] if preset["id"] == "builtin" else ""
+        online = online_of.get(local_out.get(), "") if preset["id"] == "builtin" else ""
+        config["local_model_out"] = out_of.get(local_out.get(), "") if preset["id"] == "builtin" else ""
         config["local_out_on_demand"] = bool(out_demand.get())
         config["local_out_exclusive"] = bool(out_exclusive.get())
-        if preset["id"] == "builtin" and localai.OUT_KEY:
+        config["rp_character"] = rp_of.get(rp_character.get(), translator.RP_DEFAULT)
+        config["rp_custom"] = rp_custom.get().strip()[:300]
+        config["out_service"] = online
+        config["out_api_key"] = out_key.get().strip()
+        if online:
+            config["openai_out"] = translator.online_out_settings(online, out_key.get())
+        elif preset["id"] == "builtin" and localai.OUT_KEY:
             config["openai_out"] = localai.settings(True)
         else:
             config["openai_out"] = None
@@ -383,7 +435,7 @@ def open_settings(app) -> None:
             win.destroy()                                # fork: Save always closes the window
 
     buttons = ttk.Frame(body, style="TF.TFrame")
-    buttons.grid(row=23, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    buttons.grid(row=28, column=0, columnspan=2, sticky="e", pady=(14, 0))
     ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right")
     ttk.Button(buttons, text=tr("Kaydet"), command=save, style="TF.Accent.TButton").pack(side="right", padx=6)
 
