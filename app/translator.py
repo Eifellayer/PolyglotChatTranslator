@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import threading
@@ -403,6 +404,12 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
     result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers, timeout)
+    timings = result.get("timings") if isinstance(result, dict) else None
+    if isinstance(timings, dict):                        # fork: llama.cpp says where the time went
+        logging.getLogger("bridge-trace").info(
+            "ki: %s Anweisung neu (%d ms), %s Antwort (%d ms, %.1f Token/s)", timings.get("prompt_n"),
+            timings.get("prompt_ms") or 0, timings.get("predicted_n"), timings.get("predicted_ms") or 0,
+            timings.get("predicted_per_second") or 0)
     try:
         return result["choices"][0]["message"]["content"].strip()
     except (KeyError, IndexError, TypeError, AttributeError) as exc:

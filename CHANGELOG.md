@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.27 – Zeitmessung der lokalen KI im Protokoll
+
+- Das Protokoll des Programms nennt jetzt bei jeder Anfrage an die eingebaute lokale KI, wie lange sie für die Anweisung und für die Antwort gebraucht hat und wie viele Wörter pro Sekunde sie schreibt. Damit lässt sich sehen, woran es liegt, wenn eine Übersetzung lange dauert.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt.
+
 ## 1.0.26 – Fehler aus 1.0.25 behoben
 
 - In 1.0.25 brach das Senden jeder eigenen übersetzten Nachricht mit einem Programmfehler ab („'dict' object is not callable“). Ursache war ein Namenskonflikt im neuen Code zum Aufteilen langer Nachrichten. Behoben; ein Test prüft jetzt den ganzen Weg bis zum Tippen.
