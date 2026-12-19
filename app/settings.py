@@ -270,6 +270,67 @@ def open_settings(app) -> None:
 
     local_button.configure(command=local_click)
 
+    # Fork: which downloaded model is fast enough on this computer (best run with the game open)
+    bench_button = ttk.Button(local_frame, text=tr("Compare models"), style="TF.TButton")
+    bench_button.pack(side="left", padx=(8, 0))
+
+    def bench_text(results: list, chat: str, own: str) -> str:
+        rows = []
+        for r in results:
+            if r["seconds"] is None:
+                rows.append(tr("{name}: did not run ({error})").format(name=r["title"], error=tr(r["error"])))
+            else:
+                rows.append(tr("{name}: {seconds} s per line, {speed} words per second").format(
+                    name=r["title"], seconds=str(r["seconds"]).replace(".", tr(".")),
+                    speed=str(r["per_second"]).replace(".", tr("."))))
+        if chat:
+            rows.append(tr("Suggestion for incoming messages: {}").format(localai.MODELS[chat]["title"]))
+        else:
+            rows.append(tr("None is fast enough for incoming messages here. An online service is better."))
+        if own and not online_of.get(local_out.get()):
+            rows.append(tr("Suggestion for own messages: {}").format(localai.MODELS[own]["title"]))
+        if chat or own:
+            rows.append(tr("Entered above; press Save to keep it."))
+        return "\n".join(rows)
+
+    def bench_click() -> None:
+        keys = localai.bench_keys()
+        if not keys:
+            local_state.set(tr("No model is downloaded yet."))
+            return
+        bench_button.configure(state="disabled")
+        local_button.configure(state="disabled")
+        local_state.set(tr("Comparing {} models. This takes a few minutes; translations pause meanwhile.").format(len(keys)))
+        system = translator.system_prompt("en")
+
+        def progress(number, title):
+            app.events.put(("done", lambda: win.winfo_exists() and local_state.set(
+                tr("Trying {} ({} of {})…").format(title, number + 1, len(keys)))))
+
+        def work():
+            try:
+                results = localai.benchmark(system, progress=progress, keys=keys)
+            finally:
+                app.events.put(("done", app._start_local_ai))       # the chosen models come back
+
+            def show():
+                if not win.winfo_exists():
+                    return
+                chat, own = localai.bench_choice(results)
+                if chat:
+                    local_size.set(size_labels[chat])
+                if own and not online_of.get(local_out.get()):
+                    local_out.set(same_label if own == chat else size_labels[own])
+                if chat or own:
+                    size_changed()
+                local_state.set(bench_text(results, chat, own))
+                bench_button.configure(state="normal")
+                local_button.configure(state="normal")
+            app.events.put(("done", show))
+        threading.Thread(target=work, daemon=True, name="local-ai-bench").start()
+
+    bench_button.configure(command=bench_click)
+
     def local_tick() -> None:
         # Shows the progress of a download that runs in the program, also one started earlier
         if not win.winfo_exists():

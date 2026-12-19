@@ -348,14 +348,14 @@ def free_gpu_mb(root: str | None = None, runner=subprocess.run) -> int | None:
     return 0 if "Available devices" in output else None   # it ran and found no graphics card
 
 
-def gpu_layers(root: str | None = None, out: bool = False, free_mb=None) -> str:
+def gpu_layers(root: str | None = None, out: bool = False, free_mb=None, path: str | None = None) -> str:
     """The -ngl value: how many layers go to the graphics card for the chosen amount of graphics memory.
     About 15 % of it, at least 0.4 GB, is left for the context and working buffers. A second model for
     own messages stays on the processor: the graphics memory belongs to the one that reads the chat.
     Only with "one at a time" it gets that memory, because the chat model is unloaded then."""
     if not GPU_GB or (_second(out) and not _out_on_gpu()):
         return "0"
-    path = model_path(root, out)
+    path = path or model_path(root, out)
     try:
         size = os.path.getsize(path)
     except OSError:
@@ -461,10 +461,14 @@ def setup_start(on_progress=None, on_done=None, root: str | None = None,
 def command(root: str | None = None, out: bool = False) -> list[str]:
     # The model for own messages runs on the processor, where a cancelled request only stops between
     # two batches: small batches let it stop within a few seconds instead of blocking the first model.
-    batch = "64" if out else "256"
-    return [server_path(root), "-m", model_path(root, out), "--host", HOST, "--port", str(_port(out)),
-            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", gpu_layers(root, out), "-fit", "off",
-            "--alias", _alias(out), "--no-webui",
+    return _command(root, model_path(root, out), _port(out), _alias(out), gpu_layers(root, out),
+                    "64" if out else "256")
+
+
+def _command(root, path: str, port: int, alias: str, layers: str, batch: str) -> list[str]:
+    return [server_path(root), "-m", path, "--host", HOST, "--port", str(port),
+            "-c", str(CONTEXT), "-t", str(threads()), "-ngl", layers, "-fit", "off",
+            "--alias", alias, "--no-webui",
             # Two slots: the language question and the translation each keep their long instruction cached,
             # so only the new chat line is computed. Gemma uses sliding-window attention, whose cache can
             # only be reused with --swa-full; 8-bit cache entries keep that small. No mmap: the model is
@@ -474,6 +478,87 @@ def command(root: str | None = None, out: bool = False) -> list[str]:
             # Gemma 4 thinks before it answers unless told not to: a chat line then took 15 to 30 seconds
             # instead of one or two, and the largest one never finished in time.
             "--reasoning", "off"]
+
+
+BENCH_PORT = PORT + 3
+BENCH_LINES = ("Wer kommt mit in die Instanz? Wir brauchen noch einen Heiler.",
+               "Danke für die Hilfe, ich muss jetzt kurz reppen und bin gleich wieder da.")
+BENCH_CHAT_SECONDS = 3.0                             # a chat line should be there within this
+BENCH_OWN_SECONDS = 10.0                             # an own message may take a little longer
+
+
+def bench_keys(root: str | None = None) -> list[str]:
+    """Fork: the downloaded models, smallest first."""
+    found = [key for key, m in MODELS.items()
+             if os.path.exists(os.path.join(root or base_dir(), m["file"]))
+             and os.path.getsize(os.path.join(root or base_dir(), m["file"])) >= m["min_bytes"]]
+    return sorted(found, key=lambda key: MODELS[key]["download_mb"])
+
+
+def _bench_request(system: str, line: str, timeout: float) -> tuple[float, dict]:
+    body = json.dumps({"model": "bench", "max_tokens": 96, "messages": [
+        {"role": "system", "content": system}, {"role": "user", "content": line}]}).encode("utf-8")
+    request = urllib.request.Request(f"http://{HOST}:{BENCH_PORT}/v1/chat/completions", data=body,
+                                     headers={"Content-Type": "application/json"})
+    began = time.monotonic()
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    return time.monotonic() - began, (result.get("timings") or {})
+
+
+def benchmark(system: str, root: str | None = None, progress=None, keys=None, load_wait: float = 240.0,
+              line_wait: float = 90.0) -> list[dict]:
+    """Fork: tries every downloaded model on this computer, with the chosen processor and graphics
+    memory settings, while the game may run: one warm-up line, then one measured line. The running
+    models are stopped meanwhile; the caller starts them again. One dict per model."""
+    results = []
+    with _lock:
+        _stop_locked()
+    for number, key in enumerate(keys or bench_keys(root)):
+        model = MODELS[key]
+        if progress:
+            progress(number, model["title"])
+        path = os.path.join(root or base_dir(), model["file"])
+        layers = gpu_layers(root, path=path) if GPU_GB else "0"
+        entry = {"key": key, "title": model["title"], "ram_gb": model["ram_gb"], "layers": layers,
+                 "seconds": None, "per_second": None, "error": ""}
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+        process = None
+        try:
+            with open(os.path.join(root or base_dir(), "bench.log"), "wb") as output:
+                process = subprocess.Popen(
+                    _command(root, path, BENCH_PORT, "bench", layers, "256"), cwd=os.path.dirname(server_path(root)),
+                    stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, creationflags=flags)
+            deadline = time.monotonic() + load_wait
+            while not _healthy_port(BENCH_PORT):
+                if process.poll() is not None:
+                    raise LocalAIError(f"llama.cpp stopped (code {process.returncode})")
+                if time.monotonic() > deadline:
+                    raise LocalAIError("llama.cpp does not answer")
+                time.sleep(0.5)
+            _bench_request(system, BENCH_LINES[0], line_wait)
+            seconds, timings = _bench_request(system, BENCH_LINES[1], line_wait)
+            entry["seconds"] = round(seconds, 1)
+            entry["per_second"] = round(float(timings.get("predicted_per_second") or 0), 1)
+        except (OSError, ValueError, LocalAIError) as exc:
+            entry["error"] = str(exc) or type(exc).__name__
+        finally:
+            if process is not None:
+                _end(process)
+        log.warning("benchmark: %s, %s layers on the graphics card: %s s, %s tokens/s %s", model["title"],
+                    layers, entry["seconds"], entry["per_second"], entry["error"])
+        results.append(entry)
+    return results
+
+
+def bench_choice(results: list[dict]) -> tuple[str, str]:
+    """Fork: the largest model fast enough for chat lines, and the largest fast enough for own messages
+    ("" when none is)."""
+    fine = [r for r in results if r["seconds"] is not None]
+    fine.sort(key=lambda r: MODELS[r["key"]]["download_mb"])
+    chat = [r["key"] for r in fine if r["seconds"] <= BENCH_CHAT_SECONDS]
+    own = [r["key"] for r in fine if r["seconds"] <= BENCH_OWN_SECONDS]
+    return (chat[-1] if chat else ""), (own[-1] if own else "")
 
 
 def _model_on(port: int, timeout: float = 1.0) -> str:

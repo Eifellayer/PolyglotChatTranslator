@@ -4809,6 +4809,53 @@ def test_fork_addon_lets_every_part_of_a_long_translation_through():
         drain(g)
         g.OPENED = None
 
+
+def test_fork_models_can_be_compared_on_this_computer():
+    """The comparison tries every downloaded model with the current settings and suggests the largest
+    one that is fast enough for chat lines and for own messages."""
+    import tempfile
+    main = _bridge_main()
+    la = main.localai
+    saved = la.subprocess.Popen, la._healthy_port, la._bench_request, la._end, la.gpu_layers
+    speeds = {"g4-e2b": 1.2, "g4-e4b": 2.5, "g4-12b": 8.0, "g4-26b": 30.0}
+    started = []
+
+    class Process:
+        def __init__(self, cmd, **kw):
+            self.cmd = cmd
+            started.append(cmd[cmd.index("-m") + 1])
+            assert cmd[cmd.index("--port") + 1] == str(la.BENCH_PORT)
+        def poll(self):
+            return None
+    try:
+        with tempfile.TemporaryDirectory() as root:
+            for key in speeds:
+                with open(os.path.join(root, la.MODELS[key]["file"]), "wb") as f:
+                    f.truncate(la.MODELS[key]["min_bytes"])
+            assert la.bench_keys(root) == ["g4-e2b", "g4-e4b", "g4-12b", "g4-26b"]
+            la.subprocess.Popen = Process
+            la._healthy_port = lambda port, timeout=1.0: True
+            la._end = lambda process: None
+            la.gpu_layers = lambda root=None, out=False, free_mb=None, path=None: "all"
+            current = {}
+            def request(system, line, timeout):
+                key = [k for k in speeds if started[-1].endswith(la.MODELS[k]["file"])][0]
+                if key == "g4-26b":
+                    raise OSError("timed out")
+                return speeds[key], {"predicted_per_second": 20.0 / speeds[key]}
+            la._bench_request = request
+            seen = []
+            results = la.benchmark("Translate.", root=root, progress=lambda n, title: seen.append(title))
+            assert len(seen) == 4 and len(started) == 4
+            assert [r["seconds"] for r in results] == [1.2, 2.5, 8.0, None] and results[3]["error"]
+            assert la.bench_choice(results) == ("g4-e4b", "g4-12b")
+            assert la.bench_choice([r for r in results if r["key"] == "g4-26b"]) == ("", "")
+    finally:
+        la.subprocess.Popen, la._healthy_port, la._bench_request, la._end, la.gpu_layers = saved
+    i18n = main.i18n
+    for text in ("Compare models", "Suggestion for incoming messages: {}", "Trying {} ({} of {})…"):
+        assert text in i18n.DE, text
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)
