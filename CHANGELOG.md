@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.28 – Grafikspeicher automatisch
+
+- Neue Auswahl beim Grafikspeicher der eingebauten lokalen KI: „so viel wie frei ist (automatisch)“. Das Programm misst beim Start des Modells, wie viel Grafikspeicher gerade frei ist, lässt 512 MB für Spiel und Treiber übrig und legt so viel vom Modell auf die Grafikkarte, wie hineinpasst. Den Rest rechnet der Prozessor. Lässt sich nichts messen oder ist keine Grafikkarte da, läuft alles auf dem Prozessor.
+- Das ist jetzt die Voreinstellung für neue Installationen. Wer schon eine feste Menge eingestellt hat, behält sie und kann in den Einstellungen umstellen.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt, auf einem echten PC nicht ausprobiert.
+
 ## 1.0.27 – Zeitmessung der lokalen KI im Protokoll
 
 - Das Protokoll des Programms nennt jetzt bei jeder Anfrage an die eingebaute lokale KI, wie lange sie für die Anweisung und für die Antwort gebraucht hat und wie viele Wörter pro Sekunde sie schreibt. Damit lässt sich sehen, woran es liegt, wenn eine Übersetzung lange dauert.

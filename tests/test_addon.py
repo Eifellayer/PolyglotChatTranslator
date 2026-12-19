@@ -3446,10 +3446,20 @@ def test_fork_local_ai_setup_downloads_and_unpacks():
                 listing = _types_ns(stdout="Available devices:\n  Vulkan0: Some GPU (8192 MiB, 2900 MiB free)\n"
                                     "  Vulkan1: iGPU (2048 MiB, 1200 MiB free)\n", stderr="")
                 assert la.free_gpu_mb(root, runner=lambda *a, **k: listing) == 2900
-                assert la.free_gpu_mb(root, runner=lambda *a, **k: _types_ns(stdout="(none)", stderr="")) is None
+                assert la.free_gpu_mb(root, runner=lambda *a, **k: _types_ns(stdout="Available devices:\n  (none)\n", stderr="")) == 0
+                assert la.free_gpu_mb(root, runner=lambda *a, **k: _types_ns(stdout="", stderr="crash")) is None
                 def broken(*a, **k):
                     raise OSError("no exe")
                 assert la.free_gpu_mb(root, runner=broken) is None
+                la.select("g4-e4b", gpu_gb=la.GPU_AUTO)              # automatic: all that is free
+                assert la.gpu_layers(root, free_mb=99999) == "all"
+                assert la.gpu_layers(root, free_mb=2048 + la.GPU_RESERVE_MB) == "16"
+                real_free = la.free_gpu_mb
+                la.free_gpu_mb = lambda root=None, runner=None: None
+                try:
+                    assert la.gpu_layers(root) == "0", "automatic and nothing measured: processor only"
+                finally:
+                    la.free_gpu_mb = real_free
                 la.select("g4-e4b", gpu_gb=2)
                 la.select("g4-e4b", gpu_gb=8)
                 assert la.command(root)[la.command(root).index("-ngl") + 1] == "all"

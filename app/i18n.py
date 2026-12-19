@@ -309,6 +309,7 @@ DE.update({
     'Medium ({} threads)': 'Mittel ({} Threads)',
     'High ({} threads): faster translations, the game may stutter': 'Hoch ({} Threads): schnellere Übersetzungen, das Spiel kann ruckeln',
     'Own messages:': 'Eigene Nachrichten:',
+    'Graphics memory: as much as is free (automatic)': 'Grafikspeicher: so viel wie frei ist (automatisch)',
     'Online: {} (needs your own key, sends only what you write)': 'Online: {} (braucht deinen eigenen Schlüssel, schickt nur, was du schreibst)',
     'Key for own messages:': 'Schlüssel für eigene Nachrichten:',
     'Claude is not available in this version of the program': 'Claude ist in dieser Version des Programms nicht verfügbar',

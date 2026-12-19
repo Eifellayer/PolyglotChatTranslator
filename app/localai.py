@@ -56,7 +56,8 @@ MODELS = {
               "min_bytes": 2_000_000_000, "download_mb": 2600, "ram_gb": 3, "license": "Gemma"},
 }
 DEFAULT_MODEL = "large"
-GPU_CHOICES = (0, 1, 2, 3, 4, 6, 8, 12, 16, 24)      # GB of graphics memory for the AI; 0 = processor only
+GPU_CHOICES = (99, 0, 1, 2, 3, 4, 6, 8, 12, 16, 24)  # GB of graphics memory for the AI; 0 = processor only
+GPU_AUTO = 99                                        # fork: as much as is free when the model starts (default)
 # The chosen model (select()); module values so the rest of the code reads them in one place.
 MODEL_KEY = MODEL_FILE = MODEL_URL = MODEL_NAME = ""
 MODEL_MIN_BYTES = DOWNLOAD_MB = RAM_GB = GPU_GB = 0
@@ -340,8 +341,11 @@ def free_gpu_mb(root: str | None = None, runner=subprocess.run) -> int | None:
                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
-    found = [int(free) for free in re.findall(r"\(\d+ MiB, (\d+) MiB free\)", (result.stdout or "") + (result.stderr or ""))]
-    return max(found) if found else None
+    output = (result.stdout or "") + (result.stderr or "")
+    found = [int(free) for free in re.findall(r"\(\d+ MiB, (\d+) MiB free\)", output)]
+    if found:
+        return max(found)
+    return 0 if "Available devices" in output else None   # it ran and found no graphics card
 
 
 def gpu_layers(root: str | None = None, out: bool = False, free_mb=None) -> str:
@@ -359,6 +363,8 @@ def gpu_layers(root: str | None = None, out: bool = False, free_mb=None) -> str:
     layers = model_layers(path)
     chosen = GPU_GB * (1 << 30)
     free = (free_mb if free_mb is not None else free_gpu_mb(root))
+    if GPU_GB == GPU_AUTO and free is None:              # automatic, but nothing could be measured
+        free = 0
     if free is not None:                                 # fork: never more than is free right now
         chosen = min(chosen, max(0, free - GPU_RESERVE_MB) * (1 << 20))
     usable = max(0.0, chosen - max(0.4 * (1 << 30), 0.15 * chosen))
@@ -366,8 +372,8 @@ def gpu_layers(root: str | None = None, out: bool = False, free_mb=None) -> str:
         result = "all"
     else:
         result = str(max(0, int((layers + 1) * usable / size))) if layers else "0"
-    log.warning("graphics memory: chosen %s GB, free %s MiB, %s of %s layers on the graphics card",
-                GPU_GB, "unknown" if free is None else free, result, layers or "?")
+    log.warning("graphics memory: chosen %s, free %s MiB, %s of %s layers on the graphics card",
+                "automatic" if GPU_GB == GPU_AUTO else "%s GB" % GPU_GB, "unknown" if free is None else free, result, layers or "?")
     return result
 
 

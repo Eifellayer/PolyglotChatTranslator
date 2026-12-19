@@ -77,7 +77,8 @@ DEFAULT_CONFIG = {
     "ui_language": "",                               # "de" / "en" / "tr"; boşsa Windows'un diline göre
     "local_model": "large",                          # fork: model of the built-in local AI (a key of localai.MODELS)
     "local_cpu": "medium",                           # fork: low / medium / high: processor threads for the local AI
-    "local_gpu_gb": 0,                               # fork: GB of graphics memory the local AI may use (0: none)
+    "local_gpu_gb": 99,                              # fork: GB of graphics memory the local AI may use (0: none,
+                                                     # 99: all that is free); never more than is free at the start
     "local_model_out": "",                           # fork: second model for own messages ("" = the same one)
     "openai_out": None,                              # fork: its service settings, written by the settings window
     "out_service": "",                               # fork: online service for own messages ("" = local)
@@ -1263,7 +1264,7 @@ class App:
     def choose_local(self, model: str) -> None:
         """Fork, first start: download the local AI in the background and switch to it when it is there."""
         self.config["local_model"] = model
-        self.config["local_gpu_gb"] = 0
+        self.config["local_gpu_gb"] = DEFAULT_CONFIG["local_gpu_gb"]
         self.config["local_model_out"] = ""
         self.config["local_pending"] = True
         try:

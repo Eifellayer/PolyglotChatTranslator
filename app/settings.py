@@ -149,7 +149,9 @@ def open_settings(app) -> None:
                        name=m["title"], ram=m["ram_gb"], size=("%.1f" % (m["download_mb"] / 1000)).replace(".", tr(".")))
                    for key, m in sorted(localai.MODELS.items(), key=lambda item: item[1]["download_mb"])}
     size_of = {label: key for key, label in size_labels.items()}
-    gpu_labels = {gb: (tr("Processor only (no graphics memory)") if gb == 0 else tr("up to {} GB graphics memory").format(gb))
+    gpu_labels = {gb: (tr("Processor only (no graphics memory)") if gb == 0
+                       else tr("Graphics memory: as much as is free (automatic)") if gb == localai.GPU_AUTO
+                       else tr("up to {} GB graphics memory").format(gb))
                   for gb in localai.GPU_CHOICES}
     gpu_of = {label: gb for gb, label in gpu_labels.items()}
     local_gpu = tk.StringVar(value=gpu_labels.get(localai.GPU_GB, gpu_labels[0]))
