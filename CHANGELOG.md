@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.24 – RP-Modus gleich nach /reload, Knöpfe nur unter der Maus
+
+- RP-Modus und Rechtschreibprüfung schicken eigene Nachrichten jetzt auch gleich nach einem /reload oder einem Update des Programms ans Programm. Bisher warteten sie, bis sich das Programm in dieser Sitzung einmal gemeldet hatte, und das tat es erst bei der nächsten fremden Zeile. Bis dahin ging jede Nachricht still so raus, wie sie getippt war. Läuft das Programm wirklich nicht, kommt die Nachricht mit einem Hinweis zurück ins Chatfeld.
+- Die Chat-Knöpfe sind jetzt von Haus aus nur zu sehen, solange die Maus darüber ist oder man schreibt. Immer anzeigen: `/pct fade` oder Rechtsklick auf das „x“.
+- Nur das Addon ist geändert. Durch Tests gedeckt, im Spiel nicht ausprobiert.
+
 ## 1.0.23 – Grafikspeicher nur so viel, wie frei ist
 
 - Die eingebaute lokale KI fragt vor dem Start die Grafikkarte, wie viel Speicher gerade frei ist, und nimmt höchstens das (abzüglich einer Reserve von 512 MB für Spiel und Treiber). Bisher nahm sie stur die eingestellte Menge. Hielt das Spiel schon einen Teil des Grafikspeichers, legte Windows den Rest in den normalen Arbeitsspeicher und reichte ihn über die Grafikkarte durch. Das ist deutlich langsamer als ganz ohne Grafikkarte, so dass mehr eingestellter Grafikspeicher die KI langsamer machen konnte. Ist kaum etwas frei, läuft das Modell ganz auf dem Prozessor.

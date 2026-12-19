@@ -1862,7 +1862,10 @@ function F.Spellcheck(box, text, chatType)
     end
     if rp and text:match("^%s*%(%(") then rp = false end   -- out of character: spelling check only
     if not (rp or DB.spellcheck) then return false end
-    if not (DB.bridgeFork and DB.autosend and TF.BridgeAlive()) or OnlyLinks(text) then return false end
+    -- Fork: the fork's program answered before (DB.bridgeFork) and is not known to be down. After a
+    -- /reload or a program update it has not been heard from yet; RP and the check go to it anyway (if it
+    -- is really gone, the message comes back into the chat box with a notice, like a translation).
+    if not (DB.bridgeFork and DB.autosend) or UseOffline() or OnlyLinks(text) then return false end
     if (IsShiftKeyDown and IsShiftKeyDown()) or CharCount(text) < 4 then return false end
     if InCombatLockdown and InCombatLockdown() then return false end
     local prefix = ChannelPrefix(box, chatType)
@@ -2455,7 +2458,7 @@ end
 
 -- Fork: the chat buttons stay invisible until the mouse is over them or the chat box is open.
 function TF.FadeBar(on)
-    if on == nil then on = not (DB.chatBarFade == true) end
+    if on == nil then on = DB.chatBarFade == false end   -- fork: on unless switched off (nil = on)
     TF.SetSetting("chatBarFade", on and true or false)
     if on then
         Print(T("The chat buttons now show only while the mouse is over them or you are typing. Back to always: /pct fade, or right-click the x."))

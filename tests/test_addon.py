@@ -4228,7 +4228,9 @@ def test_fork_chat_buttons_can_show_only_under_the_mouse():
     assert alpha(True, True, False, False) == 1            # mouse over the bar
     assert alpha(True, False, True, False) == 1            # chat box open
     assert alpha(True, False, False, True) == 1            # dragged, or desktop tab selected
-    assert not db.chatBarFade
+    assert db.chatBarFade is None, "nothing saved: fading is on by default"
+    slash(g, "fade")
+    assert db.chatBarFade is False
     slash(g, "fade")
     assert db.chatBarFade is True and any("/pct fade" in str(t) for t in lines(g.NOTES) + lines(g.PRINTS))
     slash(g, "fade")
@@ -4719,6 +4721,19 @@ def test_fork_own_messages_can_go_to_claude():
     assert {"claude", "claude-haiku", "openai"} <= set(tr.OUT_ONLINE) <= set(tr.SERVICE_BY_ID)
     chatgpt = tr.online_out_settings("openai", "k")
     assert chatgpt["base_url"] == "https://api.openai.com/v1" and not tr.is_anthropic(chatgpt)
+
+
+def test_fork_rp_and_spelling_go_out_right_after_a_reload():
+    """After a /reload (or a program update) the program has not answered yet in this session. RP mode
+    and the spelling check must still hand the message to it, instead of sending it as typed."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true, rpMode = true")
+    db = g.PolyglotChatTranslatorDB
+    assert db.rpMode is True and not g.PolyglotChatTranslator.BridgeAlive()
+    box = g.NewEditBox("SAY")
+    box.text = "bin gleich zurück, muss kurz afk"
+    g.PreSend(box)
+    frame = bridge.decode(screen(g))
+    assert box.text == "" and frame and frame.text.startswith("rp:de"), (box.text, frame)
 
 def _types_ns(**kw):
     import types as _t

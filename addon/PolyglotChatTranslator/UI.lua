@@ -1748,7 +1748,7 @@ local function PlaceChatBar()
     end
 end
 
--- Fork: with "chatBarFade" the bar is invisible until the mouse is over it or the chat box is open.
+-- Fork: with "chatBarFade" (on unless set to false) the bar is invisible until the mouse is over it or the chat box is open.
 -- It stays shown while it is dragged and while the desktop tab is selected.
 function TF.ui.BarAlpha(fade, over, typing, busy)
     if fade and not (over or typing or busy) then return 0 end
@@ -1762,7 +1762,7 @@ local function FadeChatBar(self, elapsed)
     local typing = type(ChatEdit_GetActiveWindow) == "function" and ChatEdit_GetActiveWindow() ~= nil
     -- The area is a little larger than the bar, so that it is easy to find again.
     local over = self:IsMouseOver(12, -12, -12, 12) and true or false
-    local want = TF.ui.BarAlpha(TF.GetSetting("chatBarFade") and true or false, over, typing,
+    local want = TF.ui.BarAlpha(TF.GetSetting("chatBarFade") ~= false, over, typing,
         (self.moving or self.selected) and true or false)
     if self.fadeAlpha ~= want then
         self.fadeAlpha = want
