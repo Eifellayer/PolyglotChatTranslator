@@ -2,6 +2,14 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.20 – Kein Dazwischenfunken beim Tippen, WoW-Slang
+
+- Das Windows-Programm tippt eine fertig übersetzte eigene Nachricht nicht mehr blind in den Chat. Bisher drückte es Enter, fügte ein und drückte wieder Enter, egal was der Spieler gerade tat: Wer in dem Moment die nächste Nachricht schrieb, dem wurde sie abgeschnitten oder halb abgeschickt. Jetzt fragt das Programm das Addon mit einer eigenen Tastenkombination (Strg+Alt+Umschalt+F11). Nur wenn kein Textfeld benutzt wird, öffnet das Addon das Chatfeld und meldet das; erst dann wird getippt. Sonst versucht das Programm es kurz darauf wieder.
+- Solange der Spieler schreibt, verlängert das Addon die Wartezeit auf die Übersetzung in Schritten von 10 Sekunden (höchstens zwei Minuten) und sagt dem Programm, dass es die Übersetzung so lange aufheben soll. Läuft auch das ab, wird nichts über den getippten Text geschrieben; eine Chatzeile nennt die nicht gesendete Nachricht.
+- Eine Nachricht, die der Spieler abschickt, während die vorige noch übersetzt wird, wird jetzt wie jede andere übersetzt. Vorher hielt das Addon sie für die erwartete Übersetzung und schickte sie unübersetzt ab.
+- Die KI kennt jetzt von Haus aus WoW-Slang: Spielbegriffe wie aggro, pull, add, wipe, OOM, rezz, mats, need und greed oder Kürzel von Instanzen und Klassen bleiben stehen und werden nicht wörtlich übersetzt. Chat-Kürzel wie brb, omw, np oder die deutschen mom, kp, ka, ini und reppen werden verstanden und in der Zielsprache passend wiedergegeben. Die Rechtschreibprüfung hält solche Kürzel nicht für Fehler.
+- Addon und Windows-Programm sind geändert und brauchen beide die neue Version; mit einem älteren Addon tippt das Programm wie bisher. Durch Tests gedeckt, im Spiel und mit den lokalen Modellen nicht ausprobiert.
+
 ## 1.0.19 – Eigene Nachrichten gehen vor
 
 - Während eine eigene Nachricht übersetzt wird, beginnt das Windows-Programm keine neue Übersetzung einer fremden Zeile. Vorher hielt reger Chat ein langsames lokales Modell so beschäftigt, dass selbst ein kurzes „Ja“ des Spielers dahinter in den Zeitüberlauf lief. Fremde Zeilen kommen dadurch in dem Moment etwas später.

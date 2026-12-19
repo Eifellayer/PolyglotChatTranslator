@@ -123,6 +123,10 @@ AUTO_TARGET = "my:auto"                              # fork: automatic translati
 # addon's key, waits for its "ready" frame and pastes "[[TFP:<line>:<language>]]text" (no Enter).
 PUSH_MARK = "[[TFP:{}:{}]]"
 PUSH_READY_SECONDS = 0.6                             # how long the "ready" frame is awaited after the key
+SEND_READY_SECONDS = 0.6                             # how long the addon's "chat" frame is awaited
+SEND_RETRY_SECONDS = 0.7                             # the player is typing: asked again this much later
+HOLD_LEAD = 2.0                                      # a "hold" frame comes 5 s before the addon's limit,
+                                                     # the program stops OWN_MARGIN (3 s) before it
 PUSH_RETRY_SECONDS = 1.5                             # game not in front, the player types: tried again
 PUSH_KEEP_SECONDS = 60.0                             # a translation older than this is not delivered any more
 PUSH_BATCH = 4                                       # translations pasted together at most
@@ -512,6 +516,9 @@ class App:
         self._push_items: list[tuple[str, float]] = []    # fork: (text to paste, time it was ready)
         self._push_wake = threading.Event()
         self._no_enter = False                            # the addon takes pasted answers without Enter
+        self._chat_ready = threading.Event()              # the addon opened an empty chat box for an own message
+        self._own_hold = 0.0                              # the addon waits for own messages until then (monotonic)
+        self.asks_first = False                           # the addon has the key that opens the chat box
         self._push_ready = threading.Event()              # the addon's "ready" frame was seen
         self._push_halt = threading.Event()
         threading.Thread(target=self._push_loop, daemon=True, name="push").start()
@@ -1411,9 +1418,14 @@ class App:
     def _on_frame(self, frame: bridge.Frame):
         my, game = self.config["my_language"], self.config["game_language"]
         trace.info("kare tür=%d sıra=%d uzunluk=%d", frame.kind, frame.seq, len(frame.text))
-        if frame.kind == bridge.KIND_READY:              # fork: the addon holds the keyboard for a pushed text
+        if frame.kind == bridge.KIND_READY and frame.text == "chat":   # fork: chat box open for an own message
+            self._chat_ready.set()
+        elif frame.kind == bridge.KIND_READY:            # fork: the addon holds the keyboard for a pushed text
             self._no_enter = True
             self._push_ready.set()
+        elif frame.kind == bridge.KIND_HOLD:             # fork: the player is typing, the addon waits longer
+            seconds = float(frame.text) if frame.text.isdigit() else 0.0
+            self._own_hold = time.monotonic() + seconds + HOLD_LEAD
         elif frame.kind == bridge.KIND_PING:
             self._write([(tr("✔ Oyun bağlantısı çalışıyor."), "note")])
             self._push(PUSH_MARK.format(0, "hello"))     # fork: tells the addon that this program pushes
@@ -1589,7 +1601,8 @@ class App:
     def _apply_game_languages(self, text: str):
         """Eklentide seçilen diller ("benim dilim\noyun dili"). Diller oyundan seçilir: ayar buna göre
         düzeltilip kaydedilir, ayar penceresindeki dil kutuları bu oturumda kilitlenir."""
-        my, game, wait, per, most = (text.split("\n") + ["", "", "", "", ""])[:5]
+        my, game, wait, per, most, asks = (text.split("\n") + ["", "", "", "", "", ""])[:6]
+        self.asks_first = asks == "1"                    # fork: see _open_chat
         self.own_wait = float(wait) if wait.isdigit() else 0.0      # fork: see OWN_MARGIN
         # A longer message gets more time: one second per `per` bytes, at most `most` (see _own_limit).
         self.own_per = float(per) if per.isdigit() and int(per) > 0 else 0.0
@@ -1744,12 +1757,35 @@ class App:
             return False
         time.sleep(max(0.0, AUTO_MIN_SECONDS - (time.monotonic() - started)))   # sohbet kutusu kapansın
         limit = getattr(self, "own_now", 0.0) or getattr(self, "own_wait", 0.0)
-        if time.monotonic() - started > max(AUTO_MAX_SECONDS, limit - OWN_MARGIN):
+        until = started + max(AUTO_MAX_SECONDS, limit - OWN_MARGIN)
+        if getattr(self, "asks_first", False):
+            # Fork: never type into a box the player is using. The addon opens the chat box and says so;
+            # while the player types it stays silent and this is tried again, until the addon gives up.
+            typed = False
+            while not typed and time.monotonic() <= max(until, self._own_hold):
+                typed = self._open_chat() and bridge.paste_and_enter(self.reader.hwnd)
+                if not typed:
+                    time.sleep(SEND_RETRY_SECONDS)
+                    set_clipboard(line)                  # the player may have copied something meanwhile
+            trace.info("sohbete yaz: %s", "tamam" if typed else "olmadı (" + bridge.last_failure + ")")
+            time.sleep(0.15)
+            return typed
+        if time.monotonic() > until:
             return False
         typed = bridge.type_into_chat(self.reader.hwnd)
         trace.info("sohbete yaz: %s", "tamam" if typed else "olmadı (" + bridge.last_failure + ")")
         time.sleep(0.15)                                 # oyun panoyu okusun
         return typed
+
+    def _open_chat(self) -> bool:
+        """Fork: asks the addon to open an empty chat box. False while the player is typing."""
+        self._chat_ready.clear()
+        if not bridge.press_send_key(self.reader.hwnd):
+            return False
+        if not self._chat_ready.wait(SEND_READY_SECONDS):
+            bridge.last_failure = "oyuncu yazıyor"
+            return False
+        return True
 
     def _deliver(self, result: str, mode: str, started: float, prefix: str = "") -> str:
         """Giden çeviriyi oyuna ulaştırır (iş parçacığında çalışır). Dönen: sent · clipboard · failed."""

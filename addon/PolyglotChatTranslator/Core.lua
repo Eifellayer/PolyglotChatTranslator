@@ -64,6 +64,8 @@ function F.OwnWait(body) return math.min(F.OWN_MAX, F.OWN_WAIT + math.floor(#(bo
 TF.OwnWait = F.OwnWait
 F.KIND_PREFETCH = 11               -- "label\ntext": fork, translate an incoming line ahead (an original program skips it)
 F.KIND_READY = 12                  -- "": the receiver box has the keyboard, the program may paste now (push)
+                                   -- "chat": the chat box is open and empty, the program may type an own message
+F.KIND_HOLD = 13                   -- "seconds": the player is typing, the program keeps an own message that long
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
                                  -- (fısıltıda oyuncunun dili; oyun dilinden farklıysa kullanılır)
 local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
@@ -703,6 +705,7 @@ local languagesAgainAt, languagesResentAt, oldProgramNoted
 -- Fork: a third line says how long this addon waits for an own message (the original program ignores it).
 local function LanguagesPayload()
     return DB.offlineMy .. "\n" .. DB.offlineGame .. "\n" .. F.OWN_WAIT .. "\n" .. F.OWN_PER .. "\n" .. F.OWN_MAX
+        .. "\n" .. (F.pushBound and "1" or "0")         -- 1: this addon opens the chat box itself (F.SendReady)
 end
 
 -- again: kare kaçırılmasın diye RETRY_AT sonra bir kez daha (o anki dillerle) gösterilir.
@@ -1029,12 +1032,47 @@ receiver:SetScript("OnTextChanged", Safe(function(self, userInput)
     end
 end))
 
+-- Fork: own messages. The program used to press Enter to open the chat box before it typed a finished
+-- translation, whatever the player was doing: a message the player was typing just then was cut off or
+-- sent half written. Now it presses a second key (F.SEND_KEY) first. Only when no text box is in use
+-- does the addon open the chat box and show a "ready" frame with "chat"; the program types after that
+-- frame and tries again later otherwise.
+F.SEND_KEY, F.SEND_FRESH = "ALT-CTRL-SHIFT-F11", 2.0
+F.HOLD, F.HOLD_BEFORE, F.HOLD_MOST = 10, 5, 12      -- the wait grows by 10 s while the player types, 12 times
+
+-- Is the player using a text box? An open chat box without text does not count.
+function F.BoxBusy()
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    if IsSecret(focus) then return true end
+    if focus == nil or focus == receiver then return false end
+    local active = (ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow())
+        or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
+    if focus ~= active or type(focus) ~= "table" then return true end
+    local ok, typed = pcall(focus.GetText, focus)
+    return not ok or IsSecret(typed) or (type(typed) == "string" and typed:find("%S") ~= nil)
+end
+
+function F.SendReady()
+    if not DB then return end
+    F.sendSeen = true                                   -- this program asks before it types
+    if F.pushOpen or pendingCount > 0 or F.BoxBusy() then
+        F.Log("send: not now (a text box is in use or an answer is awaited)")
+        return
+    end
+    TF.PutInChat("", true)
+    F.sendOpenAt = GetTime()
+    SendToApp(F.KIND_READY, "chat", nil, true)
+end
+
 F.pushButton = CreateFrame("Button", "PolyglotChatTranslatorPush", UIParent)
 F.pushButton:SetScript("OnClick", Safe(function() F.PushReady() end))
+F.sendButton = CreateFrame("Button", "PolyglotChatTranslatorSend", UIParent)
+F.sendButton:SetScript("OnClick", Safe(function() F.SendReady() end))
 function F.BindPush()
     if F.pushBound or not SetOverrideBindingClick then return end
     if InCombatLockdown and InCombatLockdown() then return end       -- bound when the fight is over
     SetOverrideBindingClick(F.pushButton, true, F.PUSH_KEY, "PolyglotChatTranslatorPush")
+    SetOverrideBindingClick(F.sendButton, true, F.SEND_KEY, "PolyglotChatTranslatorSend")
     F.pushBound = true
 end
 
@@ -1731,6 +1769,7 @@ end
 
 local function SendAuto(text, label, body, again, target)
     local kind, head = KIND_OUTGOING_AUTO, ""
+    F.passMixed = passUntil ~= nil                    -- an earlier message is still on its way
     F.passReview = F.ReviewWanted(target) and (body:match("^([^\n]*)\n") or "") or nil
     if target then kind, head = F.KIND_OUTGOING_TO, target .. "\n" end
     SendToApp(kind, head .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
@@ -1747,9 +1786,28 @@ local function SendAuto(text, label, body, again, target)
         if passUntil ~= deadline then return end
         SendToApp(kind, head .. RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     end)
-    C_Timer.After(wait, function()
-        if passUntil ~= deadline then return end      -- çeviri geldi ya da yeni bir mesaj yazıldı
+    local holds, expire = 0, nil
+    -- Fork: while the player types, the program cannot deliver (F.SendReady). Shortly before the wait ends
+    -- it is made longer and the program is told to keep the translation (F.KIND_HOLD).
+    local function near()
+        if passUntil ~= deadline then return end
+        if F.sendSeen and holds < F.HOLD_MOST and F.BoxBusy() then
+            holds = holds + 1
+            deadline = GetTime() + F.HOLD_BEFORE + F.HOLD
+            passUntil = deadline
+            SendToApp(F.KIND_HOLD, tostring(F.HOLD), nil, true)
+            local due = deadline
+            C_Timer.After(F.HOLD, near)
+            C_Timer.After(F.HOLD + F.HOLD_BEFORE, function() expire(due) end)
+        end
+    end
+    expire = function(due)
+        if due ~= deadline or passUntil ~= deadline then return end   -- çeviri geldi, yeni bir mesaj yazıldı ya da süre uzadı
         passUntil = nil
+        if F.sendSeen and F.BoxBusy() then              -- fork: never write over what the player types
+            Print(T("This message of yours was not sent, because you were typing when its translation was ready: ") .. Escape(text))
+            return
+        end
         if passTouched then                           -- köprü yazarken Enter'a basıldı: köprü çalışıyor
             passTouched = nil
             local free = CloseEmptyChatBox()
@@ -1772,7 +1830,10 @@ local function SendAuto(text, label, body, again, target)
         BridgeNotice(result
             and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
             or T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."))
-    end)
+    end
+    C_Timer.After(math.max(0, wait - F.HOLD_BEFORE), near)
+    local due = deadline
+    C_Timer.After(wait, function() expire(due) end)
 end
 
 -- Fork: a message that goes out as typed (my own language) is first corrected by the desktop program
@@ -1842,10 +1903,21 @@ local function OnPreSendText(_, box)
         pasteBox = nil
         return
     end
-    if passUntil then                                 -- köprünün yazdığı ya da elle yapıştırılan çeviri
-        local onTime = GetTime() < passUntil
+    -- Fork: a program that asks before it types (F.SendReady) is known by that: its line arrives right
+    -- after the chat box was opened for it. Anything else is a new message the player typed while an
+    -- earlier one is still being translated, and is handled like any message.
+    local fresh = F.sendOpenAt ~= nil and GetTime() - F.sendOpenAt < F.SEND_FRESH
+    F.sendOpenAt = nil
+    if fresh and not passUntil then                   -- a late translation, or the second of two
+        BridgeUp()
+        return
+    end
+    if passUntil and (fresh or not F.sendSeen) then   -- köprünün yazdığı ya da elle yapıştırılan çeviri
+        local onTime = fresh or GetTime() < passUntil
         local source = passSource
-        passUntil, passSource = nil, nil
+        local mixed = F.passMixed
+        passUntil, passSource, F.passMixed = nil, nil, false
+        if mixed then source = nil end                -- which of the two messages this is, is not known
         if onTime then
             BridgeUp()
             if source and source:find("|H", 1, true) then   -- çeviride düz ad olarak dönen bağlantılar
@@ -1928,7 +2000,7 @@ end
 
 local function OnFocusLost(_, box)
     if pasteBox == box then pasteBox = nil end
-    if passUntil and passSentAt and GetTime() - passSentAt > TOUCH_AFTER then passTouched = true end
+    if passUntil and passSentAt and not F.sendSeen and GetTime() - passSentAt > TOUCH_AFTER then passTouched = true end
 end
 
 local function SetupOutgoing()
@@ -2644,7 +2716,10 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         -- waiting for a first answer (asking needs the keyboard, which is not free while the player moves).
         if DB and DB.pushProgram then F.pushSeen = true end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        F.BindPush()                                     -- fork: could not be bound during a fight
+        if not F.pushBound then                          -- fork: could not be bound during a fight
+            F.BindPush()
+            if F.pushBound then SendLanguages() end      -- the program may ask before it types from now on
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         C_Timer.After(3, function()

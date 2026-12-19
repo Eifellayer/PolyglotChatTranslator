@@ -54,13 +54,30 @@ SERVICES = [
 ]
 SERVICE_BY_ID = {service["id"]: service for service in SERVICES}
 
+# Fork: game slang the model should know by default. Small local models otherwise translate these
+# word by word ("wipe" as cleaning, "add" as adding, German "mom" as mother).
+WOW_SLANG = (
+    "Players write in game slang; read it the way players mean it. These game terms are used unchanged "
+    "in every language, keep them: LFG, LFM, WTS, WTB, WTT, DD, DPS, tank, heal, healer, aggro, pull, "
+    "add (an extra enemy), mob, boss, trash, wipe (the whole group dies), CC, kite, buff, debuff, nerf, "
+    "proc, CD (cooldown), OOM (out of mana), rez or rezz (resurrect), summ (summon), port (portal), "
+    "inv (invite), pst (whisper me), mats (materials), BoE, BoP, need, greed and pass (loot rolls), "
+    "SR and res (reserved item), prio, BiS, twink, alt, main, lvl, XP, g (gold), short names of "
+    "dungeons, raids, classes and specs (RFC, WC, SM, BRD, UBRS, MC, BWL, ZG, AQ, Naxx, Kara, "
+    "resto, prot, ret, holy, lock, dudu). Everyday chat shorthand is not kept: write the usual "
+    "shorthand or plain words of the target language for it. English: brb, afk, omw, np, ty, thx, "
+    "gz, grats, gg, wp, idk, imo, rdy, r?, sec, wb, bb. German: mom (one moment), kp (no problem), "
+    "ka (no idea), vllt (maybe), wd (back again), bb (bye), ini (dungeon), reppen (repair gear), "
+    "and German verbs made from game terms such as pullen, buffen, looten, wipen, porten, inviten. "
+)
+
 LLM_PROMPT = (
     "You translate World of Warcraft chat messages into {target}. Translate the meaning, not word "
-    "by word, and never change what is said or asked. The message can be in any language. Keep game "
-    "abbreviations and jargon (LFG, LFM, WTS, WTB, DPS, tank, heal, inv, summ, pst, gz) and player "
+    "by word, and never change what is said or asked. The message can be in any language. Keep player "
     "names as they are. Text that already stands in [square brackets] is a game link: copy it "
     "unchanged, brackets included. Never put square brackets around anything yourself. A capitalised "
     "word is not automatically a name (German capitalises every noun): translate ordinary words. "
+    + WOW_SLANG +
     "Reply with the translation only, no quotes or notes. {style}"
 )
 # Konuşma tarzı (ayar penceresinde seçilir; yalnızca yapay zekâ servislerinde geçerli; Google tek tarzda çevirir).
@@ -135,7 +152,8 @@ CORRECT_PROMPT = (
     "language (often English) is proofread in that language and stays in it. Correct spelling, grammar, "
     "capitalisation and punctuation mistakes only. Keep the wording, the tone, slang, game jargon and "
     "abbreviations (LFG, LFM, DPS, tank, heal, inv, brb, afk, gz), player names and anything in [brackets] "
-    "exactly as they are. Do not translate, do not rephrase, do not add anything. If there is nothing to "
+    "exactly as they are. Game slang and chat shorthand in any spelling (oom, rdy, mom, kp, ini, reppen, "
+    "pullen, gz, thx) is no mistake. Do not translate, do not rephrase, do not add anything. If there is nothing to "
     "correct, reply with the message unchanged. Reply with the message only, no quotes or notes."
 )
 

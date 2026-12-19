@@ -985,7 +985,7 @@ def test_offline_languages_can_be_changed_in_the_options():
     assert "8c8c8c" in items["ja"].label.text and "8c8c8c" not in items["pt"].label.text, "sözlükte olmayan gri"
     items["pt"].scripts.OnClick(items["pt"], "LeftButton")
     assert g.PolyglotChatTranslator.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
-    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen\n25\n4\n60"), "masaüstü programına gider"
+    assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen\n25\n4\n60\n1"), "masaüstü programına gider"
 
 
 
@@ -1016,16 +1016,16 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     # Oyunda seçilen dil programa gider (kaçırılmasın diye bir kez daha)
     tf.SetLanguages("tr", "en")
     assert db.bridgeMy == "tr", "program yeni dile geçer: etiket de"
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60\n1"]
     g.RunTimers()
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60\n1"]
     assert tf.SetLanguages("tr", "xx") is False and db.offlineGame == "en"
 
     # Program başka dille yanıt verdi (kareyi kaçırdı): diller yeniden gönderilir, en çok 10 sn'de bir
     g.Filter("CHAT_MSG_SAY", "my cat ate the quest item", "Bob", 2, "Player-1-OTHER")
     g.Click(2)
     g.ReceiverPaste("[[TF:2L:ru>de]]пока")
-    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60"]
+    assert _frames_of(g, bridge.KIND_LANGS) == ["tr\nen\n25\n4\n60\n1"]
     assert (db.offlineMy, db.offlineGame) == ("tr", "en"), "oyundaki seçim geçerlidir"
     g.Filter("CHAT_MSG_SAY", "see you at the old mill tomorrow", "Bob", 3, "Player-1-OTHER")
     g.Click(3)
@@ -1042,7 +1042,7 @@ def test_languages_are_chosen_in_the_addon_and_the_program_follows():
     again.FireEvent("PLAYER_ENTERING_WORLD")
     again.RunTimers()
     sent = _collect_frames(again)
-    assert [f.kind for f in sent] == [bridge.KIND_PING, bridge.KIND_LANGS] and sent[1].text == "de\nfr\n25\n4\n60", sent
+    assert [f.kind for f in sent] == [bridge.KIND_PING, bridge.KIND_LANGS] and sent[1].text == "de\nfr\n25\n4\n60\n1", sent
 
 
 def test_old_desktop_program_is_told_once_to_update():
@@ -3166,7 +3166,7 @@ def test_fork_reply_language_buttons_and_whispers_in_the_players_language():
     danish = bar.languages[4]
     danish.scripts.OnClick(danish, "LeftButton")
     assert tf.WriteLanguage() == "da" and tf.GetSetting("auto") is True and tf.GetSetting("offlineGame") == "da", (tf.WriteLanguage(), danish.code, danish.more, [b.label.text for b in lines(bar.languages)])
-    assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda\n25\n4\n60" for f in _frames_until_idle(g))
+    assert any(f.kind == bridge.KIND_LANGS and f.text == "de\nda\n25\n4\n60\n1" for f in _frames_until_idle(g))
     box = g.NewEditBox("PARTY")
     box.text = "ich bin gleich da"
     g.PreSend(box)
@@ -4422,6 +4422,142 @@ def test_fork_own_messages_go_before_incoming_lines():
     finally:
         release.set()
         tr.openai_compatible = original
+
+
+def _send_click(g):
+    """The desktop program asks before it types an own message: the second hidden button is clicked."""
+    button = g.PolyglotChatTranslatorSend
+    button.scripts.OnClick(button)
+
+
+def test_fork_program_never_types_while_the_player_is_typing():
+    """Before the program types a finished translation it asks the addon. While the player writes, the
+    addon does not answer and nothing is typed; the wait for the translation grows; a message the player
+    sends meanwhile is translated like any other and not mistaken for the awaited line."""
+    lua, g = _fork_boot()
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    g.ReceiverPaste("[[TF:0L:de>en@fork]]ok")
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@fork]]ok")
+    drain(g)
+    assert db.bridgeFork and tf.BridgeAlive()
+    db.spellcheck = False
+    slash(g, "to en")
+    g.RunTimers()                                        # timers left over from the start
+    drain(g)
+    box = g.NewEditBox("PARTY")
+    box.text = "ich bin gleich wieder da"
+    g.PreSend(box)
+    assert box.text == "", "handed to the program"
+    drain(g)
+
+    # the player writes the next message: the key gets no answer, the chat box is left alone
+    typing = g.NewEditBox("PARTY")
+    typing.text = "wartet kurz"
+    g.ACTIVE, g.FOCUS, g.OPENED = typing, typing, None
+    _send_click(g)
+    assert bridge.decode(screen(g)) is None and g.OPENED is None and typing.text == "wartet kurz"
+    # shortly before the wait ends it grows, and the program is told to keep the translation
+    g.RunTimers()
+    got = [(f.kind, f.text) for f in _collect_frames(g)]
+    assert (bridge.KIND_HOLD, "10") in got, got
+    assert g.OPENED is None and typing.text == "wartet kurz", "nothing is written over what the player types"
+    assert not any("antwortet nicht" in line for line in _shown(g)), _shown(g)
+
+    # the player sends that message: it goes to the program too, it is not taken for the translation
+    g.PreSend(typing)
+    assert typing.text == "", "the second message is translated as well"
+    drain(g)
+    g.ACTIVE, g.FOCUS = None, None
+
+    # now nothing is in the way: the addon opens the chat box and says so, the program types and sends
+    _send_click(g)
+    frame = bridge.decode(screen(g))
+    assert frame is not None and (frame.kind, frame.text) == (bridge.KIND_READY, "chat"), frame
+    assert g.OPENED is not None and g.OPENED.text == ""
+    held = g.OPENED
+    held.text = "I'll be right back"
+    g.PreSend(held)
+    assert held.text == "I'll be right back", "goes out as the program typed it"
+    drain(g)
+    _send_click(g)
+    second = g.OPENED
+    second.text = "wait a moment"
+    g.PreSend(second)
+    assert second.text == "wait a moment", "the second translation goes out as typed too"
+    # an open chat box without text is no reason to wait
+    drain(g)
+    empty = g.NewEditBox("SAY")
+    g.ACTIVE, g.FOCUS = empty, empty
+    _send_click(g)
+    frame = bridge.decode(screen(g))
+    assert frame is not None and frame.text == "chat"
+    # the languages frame tells the program that this addon has the key
+    assert tf.OwnWait and g.PolyglotChatTranslatorSend is not None
+
+
+def test_fork_program_asks_before_it_types_an_own_message():
+    """With an addon that has the key, the program presses it and types only after the answer; without
+    an answer (the player is typing) it asks again until the addon's limit, longer after a "hold" frame."""
+    from types import SimpleNamespace
+    import threading
+    main = _bridge_main()
+    calls = []
+    saved = main.bridge.press_send_key, main.bridge.paste_and_enter, main.bridge.type_into_chat, \
+        main.set_clipboard, main.time.sleep
+    clock = [main.time.monotonic()]
+    real_monotonic = main.time.monotonic
+    try:
+        main.set_clipboard = lambda text: True
+        main.time.sleep = lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+        main.time.monotonic = lambda: clock[0]
+        main.bridge.type_into_chat = lambda hwnd: calls.append("blind") or True
+        main.bridge.paste_and_enter = lambda hwnd: calls.append("paste") or True
+        fake = SimpleNamespace(reader=SimpleNamespace(hwnd=1), own_wait=25.0, asks_first=True, _own_hold=0.0,
+                               _chat_ready=threading.Event(), config={"my_language": "de", "game_language": "en"})
+        fake._chat_ready.wait = lambda seconds: fake._chat_ready.is_set()
+        fake._open_chat = lambda: main.App._open_chat(fake)
+        answers = iter([False, False, True])
+
+        def press(hwnd):
+            calls.append("key")
+            if next(answers):
+                fake._chat_ready.set()
+            return True
+        main.bridge.press_send_key = press
+        assert main.App._type_line(fake, "/p hello", clock[0]) is True
+        assert calls == ["key", "key", "key", "paste"], calls   # no Enter went into the game before the answer
+
+        # the player keeps typing: nothing is typed, and the program gives up at the addon's limit
+        del calls[:]
+        main.bridge.press_send_key = lambda hwnd: calls.append("key") or True
+        start = clock[0]
+        assert main.App._type_line(fake, "/p hello", start) is False
+        assert "paste" not in calls and "blind" not in calls and 21 < clock[0] - start < 24, clock[0] - start
+
+        # a "hold" frame from the addon keeps the translation longer
+        start = clock[0]
+        main.App._on_frame(fake, bridge.Frame(bridge.KIND_HOLD, 1, "10"))
+        assert abs(fake._own_hold - clock[0] - 12.0) < 0.01, "10 s more, counted like the addon does"
+        fake._own_hold = clock[0] + 40.0
+        assert main.App._type_line(fake, "/p hello", start) is False and 39 < clock[0] - start < 42
+
+        # the original addon has no such key: typed as before
+        del calls[:]
+        fake.asks_first = False
+        assert main.App._type_line(fake, "/p hello", clock[0]) is True and calls == ["blind"]
+        # the languages frame says whether the addon has the key
+        other = SimpleNamespace(config={"my_language": "de", "game_language": "en"}, languages_from_game=True,
+                                _local_choice=lambda: None)
+        try:
+            main.App._apply_game_languages(other, "de\nen\n25\n4\n60\n1")
+        except Exception:
+            pass
+        assert other.asks_first is True
+    finally:
+        main.bridge.press_send_key, main.bridge.paste_and_enter, main.bridge.type_into_chat, \
+            main.set_clipboard, main.time.sleep = saved
+        main.time.monotonic = real_monotonic
 
 
 if __name__ == "__main__":

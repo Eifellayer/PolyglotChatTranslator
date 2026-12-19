@@ -821,6 +821,7 @@ DE["Alt+click: show / hide the chat buttons"] = "Alt+Klick: Chat-Knöpfe ein- / 
 -- Read first, then send
 DE["Check"] = "Prüfen"
 DE["Read first, then send"] = "Erst lesen, dann senden"
+DE["This message of yours was not sent, because you were typing when its translation was ready: "] = "Diese Nachricht von dir wurde nicht gesendet, weil du gerade geschrieben hast, als die Übersetzung fertig war: "
 DE["The translation is in the chat box: read it, change it if you like, then press Enter to send."] = "Die Übersetzung steht im Chatfeld: lesen, bei Bedarf ändern, dann mit Enter senden."
 DE["Read first, then send: translations wait in the chat box"] = "Erst lesen, dann senden: Übersetzungen warten im Chatfeld"
 DE["On: your translated message is not sent by itself. It is put into the chat box, you read it, change it if you like and send it with Enter. Off: it is sent right away. Also the button next to the language buttons, or /pct review."] = "An: Deine übersetzte Nachricht wird nicht von selbst gesendet. Sie kommt ins Chatfeld, du liest sie, änderst sie bei Bedarf und sendest sie mit Enter. Aus: Sie wird sofort gesendet. Auch über den Knopf neben den Sprachknöpfen oder /pct review."

@@ -29,8 +29,10 @@ KIND_PART = 8            # "no\nsıra\ntoplam\nparça": tek kareye sığmayan is
 KIND_LANGS = 9           # "benim dilim\noyun dili": dilleri eklenti seçer, köprü kendi ayarını buna göre düzeltir
 KIND_OUTGOING_TO = 10    # "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, hedef dil karede yazar (fork)
 KIND_PREFETCH = 11       # fork: "label\ntext": translate an incoming line ahead, nothing is pasted
-KIND_READY = 12          # fork: the addon's receiver box has the keyboard: paste now (push)
-KINDS = tuple(range(1, 13))   # eski köprü 9, 10 ve 11'i tanımaz: kareyi okumadan atlar
+KIND_READY = 12          # fork: the addon's receiver box has the keyboard: paste now (push);
+                         # with the text "chat": the chat box is open and empty, type the own message now
+KIND_HOLD = 13           # fork: "seconds": the player is typing, keep the own message that much longer
+KINDS = tuple(range(1, 14))   # eski köprü 9, 10 ve 11'i tanımaz: kareyi okumadan atlar
 
 POLL_SECONDS = 0.04
 MISSES_TO_RESET = 3
@@ -307,6 +309,7 @@ _prototype(user32.SetWindowLongPtrW, ctypes.c_ssize_t, wintypes.HWND, ctypes.c_i
 
 VK_RETURN, VK_SHIFT, VK_CONTROL, VK_ALT, VK_LWIN, VK_RWIN = 0x0D, 0x10, 0x11, 0x12, 0x5B, 0x5C
 VK_A, VK_C, VK_V = 0x41, 0x43, 0x56
+VK_F11 = 0x7A
 VK_F12 = 0x7B
 _prototype(user32.GetClipboardSequenceNumber, wintypes.DWORD)
 INPUT_KEYBOARD, KEYEVENTF_KEYUP = 1, 0x0002
@@ -431,6 +434,29 @@ def press_push_key(hwnd: int | None) -> bool:
         return _fail("Shift/Ctrl/Alt/Enter basılı")
     sent = _send_keys(
         _key(VK_CONTROL), _key(VK_ALT), _key(VK_SHIFT), _key(VK_F12), _key(VK_F12, up=True),
+        _key(VK_SHIFT, up=True), _key(VK_ALT, up=True), _key(VK_CONTROL, up=True),
+    )
+    return sent or _fail("tuş gönderilemedi")
+
+
+def press_send_key(hwnd: int | None) -> bool:
+    """Fork: brings the game to the front and presses Ctrl+Alt+Shift+F11. The addon answers with a
+    "ready" frame saying "chat" once it has opened an empty chat box, and not at all while the player
+    is typing. Unlike type_into_chat, no Enter goes into the game before that answer."""
+    if not hwnd or not user32.IsWindow(hwnd) or user32.IsIconic(hwnd):
+        return _fail("oyun penceresi yok")
+    if user32.GetForegroundWindow() != hwnd:
+        user32.SetForegroundWindow(hwnd)
+        deadline = time.monotonic() + 1.0
+        while user32.GetForegroundWindow() != hwnd:
+            if time.monotonic() > deadline:
+                return _fail("oyun öne alınamadı")
+            time.sleep(0.02)
+        time.sleep(0.15)                       # the game takes the keyboard
+    if not _keys_released(0.3):
+        return _fail("Shift/Ctrl/Alt/Enter basılı")
+    sent = _send_keys(
+        _key(VK_CONTROL), _key(VK_ALT), _key(VK_SHIFT), _key(VK_F11), _key(VK_F11, up=True),
         _key(VK_SHIFT, up=True), _key(VK_ALT, up=True), _key(VK_CONTROL, up=True),
     )
     return sent or _fail("tuş gönderilemedi")
