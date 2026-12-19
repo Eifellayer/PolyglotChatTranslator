@@ -16,12 +16,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
 import time
 import urllib.request
+import logging
 import zipfile
+
+log = logging.getLogger(__name__)
 
 LLAMA_TAG = "b12939"
 # Two builds of llama.cpp: processor only, and Vulkan for any graphics card (NVIDIA, AMD, Intel) without
@@ -323,7 +327,24 @@ def model_layers(path: str) -> int:
     return 0
 
 
-def gpu_layers(root: str | None = None, out: bool = False) -> str:
+GPU_RESERVE_MB = 512                                 # left free for the game and the driver
+
+
+def free_gpu_mb(root: str | None = None, runner=subprocess.run) -> int | None:
+    """Free graphics memory in MiB as llama.cpp sees it (the largest free amount of its devices), or None
+    if it cannot be read. The game holds part of the graphics memory; without this check a model that
+    asks for more than is free spills into shared system memory over the bus and gets much slower
+    than on the processor alone."""
+    try:
+        result = runner([server_path(root), "--list-devices"], capture_output=True, text=True, timeout=20,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    found = [int(free) for free in re.findall(r"\(\d+ MiB, (\d+) MiB free\)", (result.stdout or "") + (result.stderr or ""))]
+    return max(found) if found else None
+
+
+def gpu_layers(root: str | None = None, out: bool = False, free_mb=None) -> str:
     """The -ngl value: how many layers go to the graphics card for the chosen amount of graphics memory.
     About 15 % of it, at least 0.4 GB, is left for the context and working buffers. A second model for
     own messages stays on the processor: the graphics memory belongs to the one that reads the chat.
@@ -336,10 +357,18 @@ def gpu_layers(root: str | None = None, out: bool = False) -> str:
     except OSError:
         return "0"
     layers = model_layers(path)
-    usable = max(0.0, GPU_GB * (1 << 30) - max(0.4 * (1 << 30), 0.15 * GPU_GB * (1 << 30)))
-    if usable >= size or not layers:
-        return "all" if usable >= size else "0"
-    return str(max(0, int((layers + 1) * usable / size)))
+    chosen = GPU_GB * (1 << 30)
+    free = (free_mb if free_mb is not None else free_gpu_mb(root))
+    if free is not None:                                 # fork: never more than is free right now
+        chosen = min(chosen, max(0, free - GPU_RESERVE_MB) * (1 << 20))
+    usable = max(0.0, chosen - max(0.4 * (1 << 30), 0.15 * chosen))
+    if usable >= size and layers:
+        result = "all"
+    else:
+        result = str(max(0, int((layers + 1) * usable / size))) if layers else "0"
+    log.warning("graphics memory: chosen %s GB, free %s MiB, %s of %s layers on the graphics card",
+                GPU_GB, "unknown" if free is None else free, result, layers or "?")
+    return result
 
 
 def install(progress=None, root: str | None = None, opener=urllib.request.urlopen) -> None:

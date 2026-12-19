@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.23 – Grafikspeicher nur so viel, wie frei ist
+
+- Die eingebaute lokale KI fragt vor dem Start die Grafikkarte, wie viel Speicher gerade frei ist, und nimmt höchstens das (abzüglich einer Reserve von 512 MB für Spiel und Treiber). Bisher nahm sie stur die eingestellte Menge. Hielt das Spiel schon einen Teil des Grafikspeichers, legte Windows den Rest in den normalen Arbeitsspeicher und reichte ihn über die Grafikkarte durch. Das ist deutlich langsamer als ganz ohne Grafikkarte, so dass mehr eingestellter Grafikspeicher die KI langsamer machen konnte. Ist kaum etwas frei, läuft das Modell ganz auf dem Prozessor.
+- Das Protokoll des Programms nennt jetzt bei jedem Start die eingestellte und die freie Menge und wie viele Schichten des Modells auf der Grafikkarte liegen.
+- Nur das Windows-Programm ist geändert. Durch Tests gedeckt, auf einem echten PC nicht ausprobiert.
+
 ## 1.0.22 – Claude und ChatGPT als Dienst
 
 - Neue Dienste in den Einstellungen: Anthropic Claude (Haiku 5.5, schnell und günstig, oder Opus 5.5, genauer) und OpenAI ChatGPT (GPT-5.4 mini). Sie stehen bei „Servis“ für alle Übersetzungen und bei „Eigene Nachrichten“ für das, was man selbst schreibt. Man braucht dafür einen eigenen Schlüssel des Anbieters; der Link, wo man ihn bekommt, steht unter dem Feld.

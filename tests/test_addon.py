@@ -3438,6 +3438,19 @@ def test_fork_local_ai_setup_downloads_and_unpacks():
             try:
                 cmd = la.command(root)
                 assert cmd[cmd.index("-ngl") + 1] == "16", cmd   # 1.6 of 2 GB usable, 4 GB file, 41 layers
+                # only what is free counts: 8 GB chosen, 2 GB + reserve free -> as with 2 GB
+                la.select("g4-e4b", gpu_gb=8)
+                assert la.gpu_layers(root, free_mb=2048 + la.GPU_RESERVE_MB) == "16"
+                assert la.gpu_layers(root, free_mb=300) == "0", "nothing free: all on the processor"
+                assert la.gpu_layers(root, free_mb=99999) == "all"
+                listing = _types_ns(stdout="Available devices:\n  Vulkan0: Some GPU (8192 MiB, 2900 MiB free)\n"
+                                    "  Vulkan1: iGPU (2048 MiB, 1200 MiB free)\n", stderr="")
+                assert la.free_gpu_mb(root, runner=lambda *a, **k: listing) == 2900
+                assert la.free_gpu_mb(root, runner=lambda *a, **k: _types_ns(stdout="(none)", stderr="")) is None
+                def broken(*a, **k):
+                    raise OSError("no exe")
+                assert la.free_gpu_mb(root, runner=broken) is None
+                la.select("g4-e4b", gpu_gb=2)
                 la.select("g4-e4b", gpu_gb=8)
                 assert la.command(root)[la.command(root).index("-ngl") + 1] == "all"
                 assert la.MODEL_NAME.endswith("-gpu8"), "a change of graphics memory restarts the server"
@@ -4706,6 +4719,11 @@ def test_fork_own_messages_can_go_to_claude():
     assert {"claude", "claude-haiku", "openai"} <= set(tr.OUT_ONLINE) <= set(tr.SERVICE_BY_ID)
     chatgpt = tr.online_out_settings("openai", "k")
     assert chatgpt["base_url"] == "https://api.openai.com/v1" and not tr.is_anthropic(chatgpt)
+
+def _types_ns(**kw):
+    import types as _t
+    return _t.SimpleNamespace(**kw)
+
 
 if __name__ == "__main__":
     failed = 0
