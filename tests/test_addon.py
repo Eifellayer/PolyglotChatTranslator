@@ -4897,6 +4897,45 @@ def test_fork_translate_window_uses_the_local_ai_by_default():
         assert repr(text) + ":" in i18n, text
 
 
+def test_fork_one_click_updates_program_and_addon():
+    """The update link first puts the addon of the same release into the game, then starts the setup;
+    an addon that cannot be written never stops the program update."""
+    import threading as th
+    main = _bridge_main()
+    up, ai = main.updates, main.addoninstall
+    saved = up.latest_release, up.download, up.pick, up.run_setup, ai.game_folders, ai.install, main.threading.Thread
+    steps = []
+    class Now:
+        def __init__(self, target=None, **kw):
+            self.target = target
+        def start(self):
+            self.target()
+    try:
+        up.latest_release = lambda: {"version": "9.9.9"}
+        up.pick = lambda release, kind: kind
+        up.download = lambda what, folder, progress=None: (steps.append("get " + what), what + ".file")[1]
+        up.run_setup = lambda path: steps.append("setup " + path)
+        ai.game_folders = lambda hints: ["C:/WoW/_forever_"]
+        ai.install = lambda path, folder: steps.append("addon " + path + " " + folder)
+        main.threading.Thread = Now
+        app = main.App.__new__(main.App)
+        app._busy, app.config, app.events, app._addon_told = set(), {}, main.queue.Queue(), "x"
+        app._write = lambda lines: None
+        app._percent = lambda text: None
+        app._game_paths = lambda: []
+        app.update_now()
+        assert steps == ["get addon", "addon addon.file C:/WoW/_forever_", "get setup", "setup setup.file"], steps
+        steps.clear()
+        def broken(path, folder):
+            raise OSError("denied")
+        ai.install = broken
+        app.update_now()
+        assert steps[-1] == "setup setup.file", steps
+    finally:
+        up.latest_release, up.download, up.pick, up.run_setup, ai.game_folders, ai.install, main.threading.Thread = saved
+    assert th.Thread is main.threading.Thread
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

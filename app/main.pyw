@@ -859,7 +859,7 @@ class App:
         trace.info("yeni sürüm var: %s (bu: %s)", latest, self.version)
         if updates.installed_by_setup():                 # fork: one click downloads and installs it
             self._write([(tr("New version {} (you have {}). Your settings are kept.").format(latest, self.version), "note"),
-                         (tr("▶ Click here to update now"), "do_update")])
+                         (tr("▶ Click here to update the program and the game addon now"), "do_update")])
             return
         self._write([(tr("Yeni sürüm var: {} (sizdeki {}). Kurulumu indirip çalıştırın; köprüyü kapatmanız "
                          "gerekmez, ayarlar korunur.").format(latest, self.version), "note"),
@@ -895,6 +895,7 @@ class App:
         def work():
             try:
                 release = updates.latest_release()
+                self._update_addon_too(release)          # fork: one click updates both
                 path = updates.download(updates.pick(release, "setup"), os.path.join(DATA_DIR, "update"),
                                         self._percent("Downloading the new version… {} %"))
                 self._say(tr("Starting the setup. Windows asks once for permission (if it says \"Windows protected your PC\": More info, then Run anyway); the program restarts by itself."))
@@ -909,6 +910,30 @@ class App:
                 self._busy.discard("update")
 
         threading.Thread(target=work, daemon=True, name="update").start()
+
+    def _update_addon_too(self, release: dict) -> None:
+        """Fork, part of the update: puts the addon of the same release into every game folder found.
+        It never stops the program update; a folder that cannot be written is only reported."""
+        try:
+            folders = addoninstall.game_folders(self._game_paths())
+            if not folders:
+                self._say(tr("Game folder not found: the addon was not updated (menu: install the addon)."))
+                return
+            self._say(tr("Updating the game addon…"))
+            path = updates.download(updates.pick(release, "addon"), os.path.join(DATA_DIR, "update"))
+            for folder in folders:
+                try:
+                    addoninstall.install(path, folder)
+                    self._say(tr("✔ Addon {} installed in: {}").format(release["version"], folder))
+                except OSError:
+                    logging.exception("addon install failed: %s", folder)
+                    self._say(tr("Could not write to: {} (start the program once as administrator, or use CurseForge)")
+                              .format(folder), "error")
+            self._addon_told = ""
+            self._say(tr("If the game is running: type /reload in the chat, or restart the game if the addon asks for it."))
+        except Exception:  # noqa: BLE001 - the program update goes on without the addon
+            logging.exception("addon update during program update")
+            self._say(tr("The addon could not be updated; the program update goes on."), "error")
 
     def _game_paths(self) -> list[str]:
         """Hints for where the game is: the running game's program and the folder remembered earlier."""

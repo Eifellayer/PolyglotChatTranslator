@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.31 – Programm und Addon mit einem Klick
+
+- Update: Der Hinweis auf eine neue Version heißt jetzt „Programm und Spiel-Addon jetzt aktualisieren“. Ein Klick legt zuerst das Addon derselben Version in jeden gefundenen Spielordner und startet dann das Setup des Programms. Lässt sich das Addon nicht schreiben, läuft das Programm-Update trotzdem weiter.
+- Gilt ab dem nächsten Update, das von dieser Version aus gestartet wird.
+
 ## 1.0.30 – Text übersetzen
 
 - Programm: Neues Fenster „Übersetzen“ (oben neben „Einstellungen“ und im Rechtsklick-Menü unter „Text übersetzen...“). Text hineinschreiben oder einfügen, Zielsprache wählen, „Übersetzen“ oder Strg+Enter, Ergebnis mit einem Klick kopieren. Kein Chatkanal, nichts geht ins Spiel.
