@@ -4966,6 +4966,47 @@ def test_fork_input_box_can_be_set_to_translate_only():
     assert seen[-1] == ("send", "/p"), seen
 
 
+def test_fork_translation_database_answers_repeated_lines():
+    """A line translated once comes from translations.db the next time, also after a restart, and
+    the AI is not asked again. It can be switched off; long lines and game links are not kept."""
+    import tempfile
+    main = _bridge_main()
+    tl, tm = main.translator, main.tmemory
+    saved = tl.google_detect, tl.google
+    asked = []
+    try:
+        tl.google_detect = lambda text, target, timeout=None: (asked.append(text), ("Hallo zusammen", "en"))[1]
+        tl.google = lambda text, target, timeout=None: (asked.append(text), "Danke")[1]
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "translations.db")
+            t = tl.Translator({"provider": "google"})
+            t.db = tm.TranslationDB(path)
+            assert t.translate_detect("hello all", "de") == ("Hallo zusammen", "en")
+            t2 = tl.Translator({"provider": "google"})            # program started again
+            t2.db = tm.TranslationDB(path)
+            assert t2.translate_detect("Hello  ALL!", "de") == ("Hallo zusammen", "en")
+            assert asked == ["hello all"] and t2.db.hits == 1
+            assert t2.translate("thx", "de") == "Danke" and t2.translate("thx", "de") == "Danke"
+            t3 = tl.Translator({"provider": "google", "translation_db": False})
+            t3.db = tm.TranslationDB(path)
+            t3.translate("thx", "de")
+            assert asked.count("thx") == 2, asked
+            assert "go right" not in asked
+            assert tm.TranslationDB.key("detect", "de", "x" * 300) is None
+            assert tm.TranslationDB.key("detect", "de", "|Hitem:1|h[Axe]|h") is None
+            assert t3.db.fix("de", "go right", "geh nach rechts")      # the player's correction
+            t3.db.put("detect", "de", "go right", "geh Rechte", "en")   # the AI must not replace it
+            t4 = tl.Translator({"provider": "google"})
+            t4.db = t3.db
+            assert t4.translate_detect("Go right!", "de")[0] == "geh nach rechts"
+            assert t4.translate("go right", "de") == "geh nach rechts" and t3.db.fixed_count() == 1
+            assert t3.db.clear() == 2 and t3.db.count() == 3              # corrections stay
+            assert t3.db.fixed_count() == 1
+            t.db._db.close(); t2.db._db.close(); t3.db._db.close()
+    finally:
+        tl.google_detect, tl.google = saved
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

@@ -51,6 +51,7 @@ import i18n  # noqa: E402
 import localai  # noqa: E402
 import popup  # noqa: E402
 import quicktranslate  # noqa: E402
+import tmemory  # noqa: E402
 import settings  # noqa: E402
 import shortcut  # noqa: E402
 import translator  # noqa: E402
@@ -98,6 +99,7 @@ DEFAULT_CONFIG = {
     "font_size": 11,
     "game_window_title": "World of Warcraft",
     "window_auto_send": True,
+    "translation_db": True,                          # fork: known lines come from translations.db
     "window_channel": "",                            # pencereden yazılan mesajın kanalı ("" oyundaki kanal)
     "recent_whispers": [],                           # kanal menüsündeki son fısıltı alıcıları
     "style": "everyday",                             # yapay zekâ çevirisinin tarzı: everyday · plain · polite
@@ -110,7 +112,7 @@ DEFAULT_CONFIG = {
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
                  "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive", "out_service",
-                 "out_api_key", "rp_character", "rp_custom")
+                 "out_api_key", "rp_character", "rp_custom", "translation_db")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -550,6 +552,10 @@ class App:
         self.version = updates.current_version()         # pencere başlığında ve sürüm denetiminde kullanılır
         i18n.set_language(self.config.get("ui_language"))
         self.translator = Translator(self.config)
+        try:                                             # fork: translations kept on disk
+            self.translator.db = tmemory.TranslationDB(os.path.join(DATA_DIR, "translations.db"))
+        except Exception:  # noqa: BLE001 - without the database everything still works
+            logging.exception("translation database")
         self.game_found = False
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.prefetch_pool = ThreadPoolExecutor(max_workers=1)   # fork: lines translated ahead, one at a time
@@ -705,7 +711,7 @@ class App:
         self.menu.add_command(label=tr(MENU_LABELS[16]), command=self.hide)
         self.menu.add_command(label=tr(MENU_LABELS[17]), command=self.quit)
         for widget in (self.log, header, title, version, self.status, mini, mini_title, self.mini_dot):
-            widget.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
+            widget.bind("<Button-3>", self._right_click)
 
         first_start = not self.config.get("intro_shown")
         if first_start:                                  # tanıtım yalnızca ilk açılışta; sonra kalabalık etmez
@@ -1097,6 +1103,51 @@ class App:
             self.log.delete("1.0", "100.0")
         self.log.configure(state="disabled")
         self.log.see("end")
+
+    # ---- fork: correct a translation by hand; the database keeps it for good ----------
+    def _fixable_tags(self, text: str, result: str, target: str, tag: str):
+        """Tags of a translated line: right-click on it offers "Correct translation…"."""
+        db = getattr(self.translator, "db", None)
+        if not (target and result and db is not None and db.key("plain", target, text)):
+            return tag
+        self._fix_count = getattr(self, "_fix_count", 0) + 1
+        name = f"fix{self._fix_count}"
+        fixables = self.__dict__.setdefault("_fixables", {})
+        fixables[name] = (text, result, target)
+        if len(fixables) > 300:                          # lines that scrolled out of the log
+            for old in list(fixables)[:100]:
+                fixables.pop(old, None)
+        return (tag, name)
+
+    def _right_click(self, event):
+        """Right-click: on a translated line "Correct translation…", elsewhere the window menu."""
+        if event.widget is self.log:
+            for name in self.log.tag_names(f"@{event.x},{event.y}"):
+                found = getattr(self, "_fixables", {}).get(name)
+                if found:
+                    return self._fix_menu(event, *found)
+        self.menu.tk_popup(event.x_root, event.y_root)
+
+    def _fix_menu(self, event, text: str, result: str, target: str):
+        menu = tk.Menu(self.root, tearoff=0)
+        menu.add_command(label=tr("Correct translation…"), command=lambda: self._fix(text, result, target))
+        menu.add_command(label=tr("Copy translation"), command=lambda: set_clipboard(result))
+        menu.tk_popup(event.x_root, event.y_root)
+        return "break"                                   # not the window menu as well
+
+    def _fix(self, text: str, result: str, target: str):
+        from tkinter import simpledialog
+        self._set_activatable(True)                      # the box must take the keyboard
+        try:
+            better = simpledialog.askstring(tr("Correct translation"), tr("Original: {}\n\nYour translation (used from now on):").format(text),
+                                            initialvalue=result, parent=self.root)
+        finally:
+            self._set_activatable(False)
+        if not better or not better.strip() or better.strip() == result:
+            return
+        if self.translator.db.fix(target, text, better):
+            self.translator.clear_cache()
+            self._write([(tr("✔ Saved. \"{}\" is translated as \"{}\" from now on.").format(text, better.strip()), "note")])
 
     def _clear(self):
         self.log.configure(state="normal")
@@ -1800,7 +1851,8 @@ class App:
                 delivery = self._return_to_game(request_id, answer, started, QUEST_RETURN_MAX_SECONDS)
             elif result and mode != "incoming":
                 delivery = self._deliver(result, "auto" if mode in ("fix-auto", "rp-auto") else mode, started, prefix)
-            self.events.put(("done", lambda: self._show(text, result, error, meta, outgoing, delivery)))
+            plain = target if mode not in ("quest", "fix-auto", "rp-auto") else ""   # fork: can be corrected
+            self.events.put(("done", lambda: self._show(text, result, error, meta, outgoing, delivery, plain)))
 
         self._submit(work)
 
@@ -1943,12 +1995,12 @@ class App:
             set_clipboard(previous if previous is not None else line)
         return "returned" if returned else "overlay"
 
-    def _show(self, text, result, error, meta, outgoing, delivery):
+    def _show(self, text, result, error, meta, outgoing, delivery, target=""):
         parts = [(meta, "meta"), (text, "original")]
         if error:
             parts.append((tr("Çeviri yapılamadı: ") + error, "error"))
         else:
-            parts.append((result, "outgoing" if outgoing else "incoming"))
+            parts.append((result, self._fixable_tags(text, result, target, "outgoing" if outgoing else "incoming")))
         if delivery == "sent":
             parts.append((tr("✔ gönderildi"), "note"))
         elif delivery == "returned":

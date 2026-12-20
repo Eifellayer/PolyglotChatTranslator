@@ -419,6 +419,29 @@ def open_settings(app) -> None:
                             "the game by themselves."), wraplength=470, style="TF.Hint.TLabel").grid(
         row=24, column=0, columnspan=2, sticky="w")
 
+    # ---- fork: translation database ----
+    remember = tk.BooleanVar(value=bool(config.get("translation_db", True)))
+    db_frame = ttk.Frame(body, style="TF.TFrame")
+    ttk.Checkbutton(db_frame, variable=remember, style="TF.TCheckbutton",
+                    text=tr("Remember translations (repeated lines come at once, without the AI)")).pack(side="left")
+    db_state = ttk.Label(db_frame, text="", style="TF.Hint.TLabel")
+    db_state.pack(side="left", padx=(10, 6))
+
+    def db_text() -> None:
+        db = getattr(app.translator, "db", None)
+        db_state.configure(text=tr("{} saved, {} corrected by you").format(db.count(), db.fixed_count())
+                           if db else tr("not available"))
+
+    def db_clear() -> None:
+        db = getattr(app.translator, "db", None)
+        if db:
+            db.clear()
+        db_text()
+
+    ttk.Button(db_frame, text=tr("Clear"), style="TF.TButton", command=db_clear).pack(side="left")
+    db_frame.grid(row=29, column=0, columnspan=2, sticky="w", pady=(10, 0))
+    db_text()
+
     # ---- deneme ----
     ttk.Separator(body, style="TF.TSeparator").grid(row=25, column=0, columnspan=2, sticky="we", pady=10)
     test_frame = ttk.Frame(body, style="TF.TFrame")
@@ -482,6 +505,7 @@ def open_settings(app) -> None:
         config["local_model_out"] = out_of.get(local_out.get(), "") if preset["id"] == "builtin" else ""
         config["local_out_on_demand"] = bool(out_demand.get())
         config["local_out_exclusive"] = bool(out_exclusive.get())
+        config["translation_db"] = bool(remember.get())
         config["rp_character"] = rp_of.get(rp_character.get(), translator.RP_DEFAULT)
         config["rp_custom"] = rp_custom.get().strip()[:300]
         config["out_service"] = online
@@ -498,7 +522,7 @@ def open_settings(app) -> None:
             win.destroy()                                # fork: Save always closes the window
 
     buttons = ttk.Frame(body, style="TF.TFrame")
-    buttons.grid(row=28, column=0, columnspan=2, sticky="e", pady=(14, 0))
+    buttons.grid(row=30, column=0, columnspan=2, sticky="e", pady=(14, 0))
     ttk.Button(buttons, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right")
     ttk.Button(buttons, text=tr("Kaydet"), command=save, style="TF.Accent.TButton").pack(side="right", padx=6)
 

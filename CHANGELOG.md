@@ -2,6 +2,14 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.33 – Übersetzungs-Datenbank und eigene Korrekturen
+
+- Programm: Übersetzungen werden in einer Datenbank auf dem eigenen Rechner gespeichert (translations.db im Datenordner). Eine Zeile, die schon einmal übersetzt wurde, kommt beim nächsten Mal sofort, ohne die KI zu fragen, auch nach einem Neustart. Groß- und Kleinschreibung, doppelte Leerzeichen und Punkte oder Ausrufezeichen am Ende zählen dabei nicht.
+- Was gespeichert wird: Zeilen bis 200 Zeichen ohne Spiel-Links. Antworten des Ersatzdienstes (wenn die KI ausfiel) werden nicht gespeichert. Bei mehr als 50.000 Einträgen fallen die am längsten nicht mehr gebrauchten weg.
+- Korrigieren: Rechtsklick auf eine übersetzte Zeile im Programmfenster, „Übersetzung korrigieren …“. Die eigene Fassung wird ab dann immer genommen, die KI überschreibt sie nie, und „Leeren“ lässt sie stehen.
+- Einstellungen: Schalter „Übersetzungen merken“ (an), Anzahl der gespeicherten und korrigierten Zeilen, Knopf „Leeren“.
+- Das Addon hat zusätzlich ein eigenes kleines Gedächtnis im Spiel; eine dort schon gemerkte Zeile zeigt die alte Übersetzung, bis dieses Gedächtnis geleert wird.
+
 ## 1.0.32 – Aufgeräumtes Programmfenster, „Nur übersetzen“
 
 - Programmfenster: Kopfzeile in zwei Zeilen. Oben Titel, Zahnrad (Einstellungen), Verkleinern und Schließen; darunter Verbindungsstand und Version. In schmalen Fenstern wird nichts mehr abgeschnitten. Mindestbreite 340 Pixel.

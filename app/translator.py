@@ -423,6 +423,7 @@ class Translator:
         self.config = config
         self.last_fallback = ""                          # yapay zekâ servisi yerine Google kullanıldıysa nedeni
         self._cache: dict[tuple[str, str], str] = {}
+        self.db = None                                   # fork: tmemory.TranslationDB, set by main.pyw
         self.out_failed = ""                             # fork: why the second model did not answer
         # Fork: own messages go first. While one is being translated, no new incoming line is started:
         # a slow local model was kept busy by the chat, and even a "yes" of the player timed out behind it.
@@ -539,11 +540,29 @@ class Translator:
     def clear_cache(self) -> None:
         self._cache.clear()
 
+    def _db_on(self):
+        """Fork: the translation database, if there is one and it is switched on."""
+        return self.db if self.db is not None and self.config.get("translation_db", True) else None
+
+    def _db_get(self, kind: str, target: str, text: str):
+        db = self._db_on()
+        return db.get(kind, target, text) if db else None
+
+    def _db_put(self, kind: str, target: str, text: str, result: str, source: str = "") -> None:
+        db = self._db_on()
+        if db and not self.last_fallback and result:     # a fallback answer is not worth keeping
+            db.put(kind, target, text, result, source)
+
     def translate(self, text: str, target: str, outgoing: bool = False) -> str:
         """outgoing: the player's own message (fork: it may go to a second, more careful model)."""
         settings = self._llm(outgoing)
         key = ("out:" + target, text) if settings is self.config.get("openai_out") else (text, target)
+        kind = "out" if key[0].startswith("out:") else "plain"
         if key not in self._cache:
+            known = self._db_get(kind, target, text)
+            if known:
+                self._cache[key] = known[0]
+                return known[0]
             if self.uses_llm():
                 try:
                     style = self.config.get("style") or DEFAULT_STYLE
@@ -559,6 +578,8 @@ class Translator:
                 result = google(text, target)
             if not result:                               # çevrilecek bir şey yok: mesaj yazıldığı gibi gider
                 result = text
+            else:
+                self._db_put(kind, target, text, result)
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result
@@ -570,6 +591,10 @@ class Translator:
         sorulmaz: metin olduğu gibi döner."""
         key = ("detect:" + target, text)
         if key not in self._cache:
+            known = self._db_get("detect", target, text)
+            if known:
+                self._cache[key] = known
+                return known
             guess, source = "", ""
             if self.offline():
                 settings = dict(self._chat_llm())
@@ -579,6 +604,7 @@ class Translator:
                 if len(self._cache) > 500:
                     self._cache.clear()
                 self._cache[key] = (result, source)
+                self._db_put("detect", target, text, result, source)
                 return self._cache[key]
             try:
                 guess, source = google_detect(text, target)
@@ -595,6 +621,7 @@ class Translator:
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = (result, source)
+            self._db_put("detect", target, text, result, source)
         return self._cache[key]
 
     def correct(self, text: str, language: str) -> str:
