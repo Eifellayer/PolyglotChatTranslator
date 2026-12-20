@@ -830,6 +830,7 @@ DE["Translations are sent right away again."] = "Übersetzungen werden wieder so
 DE["On (gold): your translated message is not sent by itself. It waits in the chat box, you read it and press Enter."] = "An (gold): Deine übersetzte Nachricht wird nicht von selbst gesendet. Sie wartet im Chatfeld, du liest sie und drückst Enter."
 DE["Off (grey): it is sent right away."] = "Aus (grau): Sie wird sofort gesendet."
 DE["RP mode"] = "RP-Modus"
+DE["The same message came back several times: it was sent as typed. Please do a /reload."] = "Dieselbe Nachricht kam mehrmals zurück: Sie wurde so gesendet, wie getippt. Bitte einmal /reload machen."
 DE["Japanese in the chat: the chat font was switched to one that can show it. Off again: /pct font"] = "Japanisch im Chat: Die Chatschrift wurde auf eine umgestellt, die es anzeigen kann. Wieder aus: /pct font"
 DE["This game client already shows Japanese; the chat font stays as it is."] = "Diese Spielversion zeigt Japanisch schon an; die Chatschrift bleibt, wie sie ist."
 DE["Chat font for Japanese"] = "Chatschrift für Japanisch"

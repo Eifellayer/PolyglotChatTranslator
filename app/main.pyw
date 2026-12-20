@@ -470,6 +470,24 @@ MARKER_GAP = 12                                      # köprü penceresi oyunun 
 CF_UNICODETEXT, GMEM_MOVEABLE, ERROR_ALREADY_EXISTS = 13, 0x0002, 183
 
 
+def rp_profile_part(parts: dict, text: str):
+    """Fork: the addon sends the Total RP 3 character as "part/total\ntext" frames. Returns the whole
+    profile once every part is there (a frame without the header is a whole profile), else None."""
+    head, _, body = text.partition("\n")
+    number, _, total = head.partition("/")
+    if not (number.isdigit() and total.isdigit() and 1 <= int(number) <= int(total) <= 8):
+        parts.clear()
+        return text.strip()
+    if int(number) == 1:
+        parts.clear()
+    parts[int(number)] = body
+    if len(parts) < int(total) or any(n not in parts for n in range(1, int(total) + 1)):
+        return None
+    whole = "".join(parts[n] for n in range(1, int(total) + 1)).strip()
+    parts.clear()
+    return whole
+
+
 def split_chat(text: str, limit: int) -> list[str]:
     """Fork: cuts text into pieces of at most limit UTF-8 bytes, at the end of a sentence where it can,
     else between words, else between characters. Game links ("|H...|h[...]|h") are never cut."""
@@ -567,7 +585,8 @@ class App:
         self._no_enter = False                            # the addon takes pasted answers without Enter
         self._chat_ready = threading.Event()              # the addon opened an empty chat box for an own message
         self._own_hold = 0.0                              # the addon waits for own messages until then (monotonic)
-        self.asks_first = False                           # the addon has the key that opens the chat box
+        # the addon has the key that opens the chat box; remembered, so a restarted program never types blind
+        self.asks_first = bool(self.config.get("addon_asks_first", False))
         self._push_ready = threading.Event()              # the addon's "ready" frame was seen
         self._push_halt = threading.Event()
         threading.Thread(target=self._push_loop, daemon=True, name="push").start()
@@ -1619,8 +1638,10 @@ class App:
         elif frame.kind == bridge.KIND_LANGS:
             self._apply_game_languages(frame.text)
         elif frame.kind == bridge.KIND_RP_PROFILE:       # fork: the character from Total RP 3
-            self.translator.rp_profile = frame.text.strip()
-            trace.info("RP profile from Total RP 3: %d characters", len(self.translator.rp_profile))
+            whole = rp_profile_part(self.__dict__.setdefault("_rp_parts", {}), frame.text)
+            if whole is not None:
+                self.translator.rp_profile = whole
+                trace.info("RP profile from Total RP 3: %d characters", len(whole))
         elif frame.kind == bridge.KIND_PART:
             whole = self._collect_part(frame.text)
             if whole is not None:
@@ -1743,6 +1764,12 @@ class App:
         düzeltilip kaydedilir, ayar penceresindeki dil kutuları bu oturumda kilitlenir."""
         my, game, wait, per, most, asks = (text.split("\n") + ["", "", "", "", "", ""])[:6]
         self.asks_first = asks == "1"                    # fork: see _open_chat
+        if bool(self.config.get("addon_asks_first", False)) != self.asks_first:   # remembered for the next start
+            self.config["addon_asks_first"] = self.asks_first
+            try:
+                save_config(self.config)
+            except OSError:
+                trace.exception("config not saved")
         self.own_wait = float(wait) if wait.isdigit() else 0.0      # fork: see OWN_MARGIN
         # A longer message gets more time: one second per `per` bytes, at most `most` (see _own_limit).
         self.own_per = float(per) if per.isdigit() and int(per) > 0 else 0.0

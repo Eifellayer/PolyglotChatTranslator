@@ -5060,16 +5060,27 @@ def test_fork_rp_character_comes_from_total_rp_3():
         advance(g, 0.5)
     kinds = [f.kind for f in seen]
     assert bridge.KIND_RP_PROFILE in kinds and kinds.index(bridge.KIND_RP_PROFILE) == 0, kinds
-    profile = seen[0].text
+    main = _bridge_main()
+    parts, profile = {}, None
+    for f in seen:
+        if f.kind == bridge.KIND_RP_PROFILE:
+            assert f.text.split("\n", 1)[0].endswith("/" + str(kinds.count(bridge.KIND_RP_PROFILE))), f.text
+            profile = main.rp_profile_part(parts, f.text) or profile
+    assert profile and profile.startswith("Eitel und hochnäsig."), profile
     for part in ("Mia Mitzinski", "race Hochelfe", "class Magierin", "Motto: Nur das Beste",
                  "currently: rümpft die Nase", "Eitel und hochnäsig."):
         assert part in profile, profile
     assert "|c" not in profile and "{" not in profile
     assert any(f.text.startswith("rp:de") for f in seen[1:]), kinds
+    # a long description goes out in several frames and arrives whole, the description first
+    parts = {}
+    texts = [main.rp_profile_part(parts, piece) for piece in
+             ("1/3\nab", "2/3\ncd", "3/3\nef ")]
+    assert texts == [None, None, "abcdef"] and main.rp_profile_part({}, " ganz ") == "ganz"
+    assert main.rp_profile_part({}, "2/3\nnur ein Teil") is None
     lua.execute("TRP3_API = nil")
     assert lua.eval("PolyglotChatTranslator and true") and g.TRP3_API is None
 
-    main = _bridge_main()
     tr = main.translator
     assert bridge.KIND_RP_PROFILE in bridge.KINDS
     from types import SimpleNamespace
@@ -5107,6 +5118,43 @@ def test_fork_rp_mode_speaks_the_translation_language():
     assert box.text == "" and frame and frame.text.startswith("rp:en"), (box.text, frame and frame.text)
     main = _bridge_main()
     assert "always in English" in main.translator.roleplay_prompt("en")
+
+
+def test_fork_own_message_loop_stops():
+    """A program started after the last /reload typed the RP line blind; the addon took it for a new
+    message and sent it again, about 25 times. Now the languages frame (with "opens the chat box itself")
+    goes along with own messages, the program remembers it, and a fourth message within 6 s goes as typed."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true, rpMode = true")
+    g.PolyglotChatTranslator.F.sendSeen = True              # this addon opens the chat box itself
+    sent = []
+    for i in range(5):
+        lua.execute("NOW = NOW + 1")
+        box = g.NewEditBox("SAY")
+        box.text = "eine Nachricht, die immer wieder zurückkommt " + "abcde"[i]
+        g.PreSend(box)
+        sent.append(box.text)
+    assert sent[:4] == ["", "", "", ""] and sent[4] != "", sent
+    frames = []
+    for _ in range(60):
+        frame = bridge.decode(screen(g))
+        if frame and (not frames or frames[-1].seq != frame.seq):
+            frames.append(frame)
+        advance(g, 0.5)
+    assert bridge.KIND_LANGS in [f.kind for f in frames[:3]], [f.kind for f in frames]
+    main = _bridge_main()
+    from types import SimpleNamespace
+    saved = main.save_config
+    stored = []
+    main.save_config = lambda config: stored.append(dict(config))
+    try:
+        fake = SimpleNamespace(config={"my_language": "de", "game_language": "en"})
+        try:
+            main.App._apply_game_languages(fake, "de\nen\n25\n4\n60\n1")
+        except Exception:
+            pass                                          # the rest needs the whole program
+        assert fake.asks_first is True and stored and stored[0]["addon_asks_first"] is True
+    finally:
+        main.save_config = saved
 
 
 def _types_ns(**kw):

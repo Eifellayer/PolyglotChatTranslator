@@ -15,6 +15,7 @@ _G.PolyglotChatTranslator = TF
 local DB                                         -- kayıtlı ayarlar (ADDON_LOADED ile gelir)
 local F = {}                                     -- fork: state and helpers of the added features (one local:
                                                  -- a Lua file may have at most 200)
+TF.F = F                                         -- reachable for the tests
 
 -- Arayüz yazıları kaynakta Türkçedir; dil İngilizce seçiliyse Locale.lua'daki karşılığı gösterilir.
 -- Almanca (de) tabloda olmayan yazı İngilizce gösterilir. Bu çatalda eklenen yazıların kaynağı İngilizcedir.
@@ -712,6 +713,7 @@ end
 -- again: kare kaçırılmasın diye RETRY_AT sonra bir kez daha (o anki dillerle) gösterilir.
 local function SendLanguages(again)
     if not (DB and DB.languagesSet) then return end
+    F.languagesAt = GetTime()
     SendToApp(KIND_LANGS, LanguagesPayload(), OUT_HOLD)
     if not again then return end
     local at = GetTime()
@@ -1671,6 +1673,7 @@ local SLASH = {
 }
 
 local passUntil         -- bu ana kadar gönderilen ilk mesaj beklenen çeviridir: dokunulmaz
+function F.OwnPending() return passUntil ~= nil end
 local passSource        -- köprüye çevirmesi için gönderilen mesaj (gelen çeviriyle belleğe yazılır)
 local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
 local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
@@ -1774,6 +1777,10 @@ local function SendAuto(text, label, body, again, target)
     F.passReview = F.ReviewWanted(target) and (body:match("^([^\n]*)\n") or "") or nil
     if target then kind, head = F.KIND_OUTGOING_TO, target .. "\n" end
     SendToApp(kind, head .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
+    -- Fork: a program started after the last /reload does not know yet that this addon opens the chat box
+    -- itself; it would type the line blind and the addon would take it for a new message (a loop). Shown
+    -- right after the message, so it is there before the translation is.
+    if GetTime() - (F.languagesAt or -1000) > 60 then SendLanguages() end
     -- Fork: this fork's program may translate with a local model, which takes longer than an online
     -- service; it types the message up to F.OWN_WAIT seconds later. The original program gives up after 5.
     local wait = DB.pushProgram and DB.languagesSet and F.OwnWait(body) or TYPE_WAIT
@@ -1855,8 +1862,11 @@ function F.RpCharacter()
 end
 
 -- Fork: the character as Total RP 3 describes it (name, title, age, race, class, notes, personality),
--- short enough for one frame. "" when Total RP 3 is not there or the profile is empty.
-F.RP_PROFILE_BYTES = 360
+-- The description (how they talk, what they are like) comes first, then name, race, class and notes.
+-- Sent in up to F.RP_PROFILE_PARTS frames. "" when Total RP 3 is not there or the profile is empty.
+F.RP_PROFILE_PART = 340
+F.RP_PROFILE_PARTS = 4
+F.RP_PROFILE_BYTES = F.RP_PROFILE_PART * F.RP_PROFILE_PARTS
 function F.RpProfile()
     local api = rawget(_G, "TRP3_API")
     if type(api) ~= "table" or type(api.profile) ~= "table" or type(api.profile.getPlayerCurrentProfile) ~= "function" then
@@ -1872,6 +1882,11 @@ function F.RpProfile()
     end
     local c = type(player.characteristics) == "table" and player.characteristics or {}
     local parts = {}
+    local about = type(player.about) == "table" and player.about or {}
+    local long = ""
+    if type(about.T3) == "table" and type(about.T3.PS) == "table" then long = text(about.T3.PS.TX) end
+    if long == "" and type(about.T1) == "table" then long = text(about.T1.TX) end
+    if long ~= "" then parts[#parts + 1] = Utf8Cut(long, 900) end
     local name = text((text(c.TI) .. " " .. text(c.FN) .. " " .. text(c.LN)))
     if name ~= "" then parts[#parts + 1] = name .. (text(c.FT) ~= "" and (", " .. text(c.FT)) or "") end
     for _, field in ipairs({ { "AG", "age" }, { "RA", "race" }, { "CL", "class" } }) do
@@ -1886,15 +1901,6 @@ function F.RpProfile()
             end
         end
     end
-    local about = type(player.about) == "table" and player.about or {}
-    local long = ""
-    if type(about.T3) == "table" and type(about.T3.PS) == "table" then long = text(about.T3.PS.TX) end
-    if long == "" and type(about.T1) == "table" then
-        long = text(about.T1.TX)
-        local at = long:lower():find("personality", 1, true) or long:lower():find("charakter", 1, true)
-        if at then long = long:sub(at) end
-    end
-    if long ~= "" then parts[#parts + 1] = long end
     return Utf8Cut(table.concat(parts, "; "), F.RP_PROFILE_BYTES)
 end
 
@@ -1904,10 +1910,42 @@ function F.SendRpProfile()
     local now = GetTime()
     if profile == "" or (profile == F.rpProfileSent and now - (F.rpProfileAt or 0) < 120) then return end
     F.rpProfileSent, F.rpProfileAt = profile, now
-    SendToApp(F.KIND_RP_PROFILE, profile)
+    -- "part/total\ntext" per frame; the program joins them (1.0.36 read one frame as the whole profile)
+    local pieces, rest = {}, profile
+    while rest ~= "" and #pieces < F.RP_PROFILE_PARTS do
+        local piece = Utf8Cut(rest, F.RP_PROFILE_PART)
+        if piece == "" then break end
+        pieces[#pieces + 1] = piece
+        rest = rest:sub(#piece + 1)
+    end
+    for i, piece in ipairs(pieces) do
+        SendToApp(F.KIND_RP_PROFILE, i .. "/" .. #pieces .. "\n" .. piece)
+    end
 end
 
 -- language: set when the message is also translated (RP mode only); the RP text is then written in it.
+-- Fork: more than three own messages within 6 seconds, each while the one before is still waiting for
+-- the program, in a game where the program opens the chat box itself: that is a line coming back again
+-- and again, not a person typing. The rest goes out as typed, with one notice.
+F.LOOP_COUNT, F.LOOP_SECONDS = 3, 6
+function F.LoopGuard()
+    if not (F.sendSeen and F.OwnPending()) then F.ownSentAt = {} return false end
+    local now, recent = GetTime(), {}
+    for _, at in ipairs(F.ownSentAt or {}) do
+        if now - at < F.LOOP_SECONDS then recent[#recent + 1] = at end
+    end
+    F.ownSentAt = recent
+    if #recent >= F.LOOP_COUNT then
+        if not F.loopNoted or now - F.loopNoted > 30 then
+            F.loopNoted = now
+            Print(T("The same message came back several times: it was sent as typed. Please do a /reload."))
+        end
+        return true
+    end
+    recent[#recent + 1] = now
+    return false
+end
+
 function F.Spellcheck(box, text, chatType, language)
     local rp = DB.rpMode and F.RP_KINDS[chatType]
     if language and not rp then return false end
@@ -1925,7 +1963,7 @@ function F.Spellcheck(box, text, chatType, language)
     if (IsShiftKeyDown and IsShiftKeyDown()) or CharCount(text) < 4 then return false end
     if InCombatLockdown and InCombatLockdown() then return false end
     local prefix = ChannelPrefix(box, chatType)
-    if not prefix then return false end
+    if not prefix or F.LoopGuard() then return false end
     local label = (LABELS[chatType] or chatType) .. " (" .. (rp and "RP" or T("spelling")) .. ")"
     box:SetText("")
     passSource = text
@@ -2057,6 +2095,7 @@ local function OnPreSendText(_, box)
         return
     end
     if target and not (DB.autosend and prefix) then return end   -- clipboard mode has no per-player language
+    if DB.autosend and prefix and F.LoopGuard() then return end
     box:SetText("")
     passSource = text
     if DB.autosend and prefix then

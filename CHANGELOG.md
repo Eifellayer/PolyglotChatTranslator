@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.38 – Keine Schleife nach Programm-Update, ganzer RP-Charakter
+
+- Fehler behoben: Nach einem Programm-Update (Neustart ohne /reload im Spiel) wusste das Programm nicht, dass das Addon das Chatfeld selbst öffnet, und tippte die Zeile blind ins Spiel. Das Addon hielt sie für eine neue eigene Nachricht und schickte sie erneut los, immer wieder. Jetzt merkt sich das Programm diese Angabe dauerhaft, das Addon schickt sie bei eigenen Nachrichten erneut mit, und kommt dieselbe Lage mehrmals in wenigen Sekunden vor, geht die Nachricht so raus, wie getippt (mit Hinweis).
+- Total RP 3: Die Beschreibung der Figur (Reiter „Über“) kommt jetzt zuerst und vollständig an, bis etwa 1.300 Zeichen in mehreren Teilen. Bisher wurde nach 360 Zeichen abgeschnitten, sodass gerade die Beschreibung von Sprechweise und Eigenheiten fehlte.
+
 ## 1.0.37 – RP-Modus spricht die Übersetzungssprache
 
 - RP-Modus und Übersetzung zusammen: Ist ein Sprachknopf wie EN gewählt, schreibt die Figur ihre Zeile gleich in dieser Sprache. Bisher wurde mit eingeschalteter Übersetzung nur übersetzt (ohne Rolle) und ohne Übersetzung nur in der eigenen Sprache umformuliert.

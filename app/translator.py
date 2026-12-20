@@ -218,7 +218,7 @@ def roleplay_prompt(language: str, character: str = RP_DEFAULT, custom: str = ""
     manner = {code: text for code, _label, text in RP_CHARACTERS}.get(character, "")
     if manner:
         parts.append("in manner " + manner)
-    own = " ".join((custom or "").split())[:420].rstrip(".")
+    own = " ".join((custom or "").split())[:1400].rstrip(".")
     if own:
         parts.append("as the player describes them: " + own)
     extra = (" The player's character is " + "; ".join(parts) + ". Let that show in the choice of words, the "
