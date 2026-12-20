@@ -221,6 +221,10 @@ def roleplay_prompt(language: str, character: str = RP_DEFAULT, custom: str = ""
         parts.append("as the player describes them: " + own)
     extra = (" The player's character is " + "; ".join(parts) + ". Let that show in the choice of words, the "
              "tone and the grammatical gender where the language has one, but keep the meaning.") if parts else ""
+    if own:                                              # fork: the player's own words win over the style rules
+        extra += (" Where the player's description asks for an accent, broken grammar, a dialect or words and "
+                  "curses of another language, that wins over the rules about correct spelling and one language "
+                  "above: write it that way, still easy to read.")
     return ROLEPLAY_PROMPT.format(language=LANGUAGE_NAMES.get(language, language), character=extra)
 
 

@@ -4606,6 +4606,7 @@ def test_fork_rp_character_comes_from_the_game_and_the_settings():
     assert "a female orc warrior" in prompt and "gruff" in prompt and "Schmiedin" in prompt, prompt
     assert "grammatical gender" in prompt
     assert "character is" not in tr.roleplay_prompt("de"), "neutral and nothing known: as before"
+    assert "accent" in prompt and "accent" not in tr.roleplay_prompt("de", "grim")
     assert "an undead Forsaken" in tr.roleplay_prompt("de", game="Scourge::")
     # the program reads the language and the character from the frame (an older program reads only the language)
     from types import SimpleNamespace

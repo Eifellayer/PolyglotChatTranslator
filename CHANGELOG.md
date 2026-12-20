@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.34 – RP: Akzent und fremde Flüche erlaubt
+
+- RP-Modus: Verlangt die eigene Beschreibung der Figur (Einstellungen, „Rolle oder Hintergrund“) einen Akzent, gebrochene Grammatik, Mundart oder Wörter und Flüche einer anderen Sprache, hat das jetzt Vorrang vor den Regeln „richtige Rechtschreibung“ und „nur eine Sprache“. Ohne eigene Beschreibung bleibt alles wie bisher.
+
 ## 1.0.33 – Übersetzungs-Datenbank und eigene Korrekturen
 
 - Programm: Übersetzungen werden in einer Datenbank auf dem eigenen Rechner gespeichert (translations.db im Datenordner). Eine Zeile, die schon einmal übersetzt wurde, kommt beim nächsten Mal sofort, ohne die KI zu fragen, auch nach einem Neustart. Groß- und Kleinschreibung, doppelte Leerzeichen und Punkte oder Ausrufezeichen am Ende zählen dabei nicht.
