@@ -5038,6 +5038,57 @@ def test_fork_local_ai_prefers_a_dedicated_card_and_can_use_cuda():
         la.GPU_GB, la.GPU_KIND, la.DEVICE = saved
 
 
+def test_fork_rp_character_comes_from_total_rp_3():
+    """With Total RP 3 installed, the addon sends the character from its profile (name, race, class,
+    notes, personality) before an RP message; the program uses it when no own description is typed in.
+    RP lines may be dressed up a little (longer, an exclamation), but stay within one chat line."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true, rpMode = true")
+    core = g.PolyglotChatTranslator
+    lua.execute("""TRP3_API = { profile = { getPlayerCurrentProfile = function() return { player = {
+        characteristics = { FN = "Mia", LN = "Mitzinski", RA = "Hochelfe", CL = "Magierin", AG = "300",
+            MI = { { NA = "Motto", VA = "|cffff0000Nur das Beste|r" } } },
+        character = { CU = "rümpft die Nase" },
+        about = { T3 = { PS = { TX = "{h1}Eitel{/h1} und hochnäsig." } } } } } end } }""")
+    box = g.NewEditBox("SAY")
+    box.text = "hallo zusammen"
+    g.PreSend(box)
+    seen = []
+    for _ in range(40):
+        frame = bridge.decode(screen(g))
+        if frame and (not seen or seen[-1].seq != frame.seq):
+            seen.append(frame)
+        advance(g, 0.5)
+    kinds = [f.kind for f in seen]
+    assert bridge.KIND_RP_PROFILE in kinds and kinds.index(bridge.KIND_RP_PROFILE) == 0, kinds
+    profile = seen[0].text
+    for part in ("Mia Mitzinski", "race Hochelfe", "class Magierin", "Motto: Nur das Beste",
+                 "currently: rümpft die Nase", "Eitel und hochnäsig."):
+        assert part in profile, profile
+    assert "|c" not in profile and "{" not in profile
+    assert any(f.text.startswith("rp:de") for f in seen[1:]), kinds
+    lua.execute("TRP3_API = nil")
+    assert lua.eval("PolyglotChatTranslator and true") and g.TRP3_API is None
+
+    main = _bridge_main()
+    tr = main.translator
+    assert bridge.KIND_RP_PROFILE in bridge.KINDS
+    from types import SimpleNamespace
+    fake = SimpleNamespace(translator=SimpleNamespace(rp_profile=""), config={"my_language": "de", "game_language": "en"})
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_RP_PROFILE, 1, " Mia Mitzinski; race Hochelfe "))
+    assert fake.translator.rp_profile == "Mia Mitzinski; race Hochelfe"
+    prompts = []
+    t = tr.Translator.__new__(tr.Translator)
+    t.config, t._cache, t.rp_profile = {"rp_character": "haughty", "rp_custom": ""}, {}, profile
+    t.uses_llm = lambda: True
+    t._own = lambda text, language, prompt="": prompts.append(prompt) or "Seid gegrüßt, ihr Gewöhnlichen."
+    t.roleplay("hallo zusammen", "de", "Human:MAGE:f")
+    assert "Hochelfe" in prompts[0] and "a female" in prompts[0] and "human" not in prompts[0].lower(), prompts
+    t.config["rp_custom"] = "ein mürrischer Zwerg"            # typed in: wins over Total RP 3
+    t.roleplay("hallo zusammen", "de", "Human:MAGE:f")
+    assert "Zwerg" in prompts[1] and "Hochelfe" not in prompts[1]
+    assert "add a little colour" in tr.ROLEPLAY_PROMPT and "230 characters" in tr.ROLEPLAY_PROMPT
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

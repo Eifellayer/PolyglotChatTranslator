@@ -32,7 +32,8 @@ KIND_PREFETCH = 11       # fork: "label\ntext": translate an incoming line ahead
 KIND_READY = 12          # fork: the addon's receiver box has the keyboard: paste now (push);
                          # with the text "chat": the chat box is open and empty, type the own message now
 KIND_HOLD = 13           # fork: "seconds": the player is typing, keep the own message that much longer
-KINDS = tuple(range(1, 14))   # eski köprü 9, 10 ve 11'i tanımaz: kareyi okumadan atlar
+KIND_RP_PROFILE = 14     # fork: "text": the RP character as Total RP 3 describes it
+KINDS = tuple(range(1, 15))   # eski köprü 9, 10 ve 11'i tanımaz: kareyi okumadan atlar
 
 POLL_SECONDS = 0.04
 MISSES_TO_RESET = 3

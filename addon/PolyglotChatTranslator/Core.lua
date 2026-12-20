@@ -66,6 +66,7 @@ F.KIND_PREFETCH = 11               -- "label\ntext": fork, translate an incoming
 F.KIND_READY = 12                  -- "": the receiver box has the keyboard, the program may paste now (push)
                                    -- "chat": the chat box is open and empty, the program may type an own message
 F.KIND_HOLD = 13                   -- "seconds": the player is typing, the program keeps an own message that long
+F.KIND_RP_PROFILE = 14             -- "text": who the RP character is, from Total RP 3 (older programs skip it)
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
                                  -- (fısıltıda oyuncunun dili; oyun dilinden farklıysa kullanılır)
 local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
@@ -1853,6 +1854,59 @@ function F.RpCharacter()
     return ":" .. tostring(race or "") .. ":" .. tostring(class or "") .. ":" .. (sex == 2 and "m" or sex == 3 and "f" or "")
 end
 
+-- Fork: the character as Total RP 3 describes it (name, title, age, race, class, notes, personality),
+-- short enough for one frame. "" when Total RP 3 is not there or the profile is empty.
+F.RP_PROFILE_BYTES = 360
+function F.RpProfile()
+    local api = rawget(_G, "TRP3_API")
+    if type(api) ~= "table" or type(api.profile) ~= "table" or type(api.profile.getPlayerCurrentProfile) ~= "function" then
+        return ""
+    end
+    local ok, profile = pcall(api.profile.getPlayerCurrentProfile)
+    local player = ok and type(profile) == "table" and type(profile.player) == "table" and profile.player
+    if not player then return "" end
+    local function text(v)
+        if type(v) ~= "string" then return "" end
+        v = v:gsub("{[^}]*}", " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s+", " ")
+        return (v:gsub("^ ", ""):gsub(" $", ""))
+    end
+    local c = type(player.characteristics) == "table" and player.characteristics or {}
+    local parts = {}
+    local name = text((text(c.TI) .. " " .. text(c.FN) .. " " .. text(c.LN)))
+    if name ~= "" then parts[#parts + 1] = name .. (text(c.FT) ~= "" and (", " .. text(c.FT)) or "") end
+    for _, field in ipairs({ { "AG", "age" }, { "RA", "race" }, { "CL", "class" } }) do
+        if text(c[field[1]]) ~= "" then parts[#parts + 1] = field[2] .. " " .. text(c[field[1]]) end
+    end
+    local character = type(player.character) == "table" and player.character or {}
+    if text(character.CU) ~= "" then parts[#parts + 1] = "currently: " .. text(character.CU) end
+    if type(c.MI) == "table" then
+        for _, info in ipairs(c.MI) do
+            if type(info) == "table" and text(info.VA) ~= "" then
+                parts[#parts + 1] = (text(info.NA) ~= "" and (text(info.NA) .. ": ") or "") .. text(info.VA)
+            end
+        end
+    end
+    local about = type(player.about) == "table" and player.about or {}
+    local long = ""
+    if type(about.T3) == "table" and type(about.T3.PS) == "table" then long = text(about.T3.PS.TX) end
+    if long == "" and type(about.T1) == "table" then
+        long = text(about.T1.TX)
+        local at = long:lower():find("personality", 1, true) or long:lower():find("charakter", 1, true)
+        if at then long = long:sub(at) end
+    end
+    if long ~= "" then parts[#parts + 1] = long end
+    return Utf8Cut(table.concat(parts, "; "), F.RP_PROFILE_BYTES)
+end
+
+-- Sent before an RP message when it changed or was last sent a while ago (the program may have restarted).
+function F.SendRpProfile()
+    local profile = F.RpProfile()
+    local now = GetTime()
+    if profile == "" or (profile == F.rpProfileSent and now - (F.rpProfileAt or 0) < 120) then return end
+    F.rpProfileSent, F.rpProfileAt = profile, now
+    SendToApp(F.KIND_RP_PROFILE, profile)
+end
+
 function F.Spellcheck(box, text, chatType)
     local rp = DB.rpMode and F.RP_KINDS[chatType]
     if not ((DB.spellcheck or rp) and TRANSLATABLE[chatType]) then return false end
@@ -1873,6 +1927,7 @@ function F.Spellcheck(box, text, chatType)
     local label = (LABELS[chatType] or chatType) .. " (" .. (rp and "RP" or T("spelling")) .. ")"
     box:SetText("")
     passSource = text
+    if rp then F.SendRpProfile() end
     SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true,
         (rp and "rp:" or "fix:") .. (DB.offlineMy or "de") .. (rp and F.RpCharacter() or ""))
     return true

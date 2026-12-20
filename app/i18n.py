@@ -310,6 +310,7 @@ DE.update({
     'High ({} threads): faster translations, the game may stutter': 'Hoch ({} Threads): schnellere Übersetzungen, das Spiel kann ruckeln',
     'Own messages:': 'Eigene Nachrichten:',
     'Compare models': 'Modelle vergleichen',
+    'Leave it empty if you use Total RP 3: then your character is taken from there.': 'Leer lassen, wenn du Total RP 3 nutzt: Dann wird dein Charakter von dort übernommen.',
     'Any graphics card (Vulkan)': 'Jede Grafikkarte (Vulkan)',
     'NVIDIA card: CUDA, usually faster (one download of about {} MB)': 'NVIDIA-Karte: CUDA, meist schneller (einmal ca. {} MB laden)',
     'Runs with:': 'Läuft mit:',

@@ -1617,6 +1617,9 @@ class App:
             self._type_ready_line(frame.text.strip())
         elif frame.kind == bridge.KIND_LANGS:
             self._apply_game_languages(frame.text)
+        elif frame.kind == bridge.KIND_RP_PROFILE:       # fork: the character from Total RP 3
+            self.translator.rp_profile = frame.text.strip()
+            trace.info("RP profile from Total RP 3: %d characters", len(self.translator.rp_profile))
         elif frame.kind == bridge.KIND_PART:
             whole = self._collect_part(frame.text)
             if whole is not None:

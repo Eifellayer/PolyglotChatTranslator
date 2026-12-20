@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.36 – RP: Charakter aus Total RP 3, ausgeschmückte Nachrichten
+
+- Ist Total RP 3 installiert, schickt das Addon vor einer RP-Nachricht den Charakter aus dem aktiven Profil an das Programm (Name, Titel, Alter, Volk, Klasse, „Derzeit“, Zusatzinfos, Persönlichkeit). Bleibt im Programm das Feld „Rolle oder Hintergrund“ leer, schreibt die KI im Stil dieser Figur. Ein eigener Text im Feld hat weiter Vorrang.
+- RP-Nachrichten dürfen ausgeschmückt werden: ein Ausruf, ein Grummeln, eine kurze Bemerkung, höchstens etwa doppelt so lang und nie über 230 Zeichen. Gesagtes bleibt vollständig erhalten.
+- Die eigene Rollenbeschreibung darf länger sein (420 statt 300 Zeichen).
+- Ältere Programme überspringen die neue Nachricht des Addons.
+
 ## 1.0.35 – Lokale KI: richtige Grafikkarte, NVIDIA mit CUDA
 
 - Hat ein Rechner zwei Grafikeinheiten (zum Beispiel Intel im Prozessor und eine NVIDIA- oder AMD-Karte), läuft das Modell jetzt nur auf der eigenen Grafikkarte. Bisher konnte llama.cpp es auf beide verteilen, und die eingebaute Grafik bremste alles. Das Protokoll (app.log) nennt die gefundenen Karten und die gewählte.

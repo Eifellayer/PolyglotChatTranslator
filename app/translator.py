@@ -173,9 +173,10 @@ CORRECT_PROMPT = (
 ROLEPLAY_PROMPT = (
     "You help a player on a World of Warcraft roleplay (RP) server. Rewrite the chat message the way their "
     "character would say it in {language}: in character, fitting a medieval fantasy world, slightly "
-    "old-fashioned but natural and easy to read, with correct spelling and grammar. Say the same thing and "
-    "nothing more: one or two sentences, no additions, no explanations, no brackets or parentheses, no "
-    "other language. Modern slang and game jargon are put in words of that world (for example, being away "
+    "old-fashioned but natural and easy to read, with correct spelling and grammar. Keep everything the "
+    "player says; in character you may add a little colour, such as an exclamation, a grumble or a short "
+    "aside, so that it sounds alive, but at most about twice as long and never over 230 characters. No "
+    "explanations, no brackets or parentheses, no other language. Modern slang and game jargon are put in words of that world (for example, being away "
     "from the keyboard becomes stepping aside for a moment). Names stay as they are. Reply with the "
     "rewritten message only.{character}"
 )
@@ -216,7 +217,7 @@ def roleplay_prompt(language: str, character: str = RP_DEFAULT, custom: str = ""
     manner = {code: text for code, _label, text in RP_CHARACTERS}.get(character, "")
     if manner:
         parts.append("in manner " + manner)
-    own = " ".join((custom or "").split())[:300].rstrip(".")
+    own = " ".join((custom or "").split())[:420].rstrip(".")
     if own:
         parts.append("as the player describes them: " + own)
     extra = (" The player's character is " + "; ".join(parts) + ". Let that show in the choice of words, the "
@@ -428,6 +429,7 @@ class Translator:
         self.last_fallback = ""                          # yapay zekâ servisi yerine Google kullanıldıysa nedeni
         self._cache: dict[tuple[str, str], str] = {}
         self.db = None                                   # fork: tmemory.TranslationDB, set by main.pyw
+        self.rp_profile = ""                             # fork: the RP character from Total RP 3 (the addon sends it)
         self.out_failed = ""                             # fork: why the second model did not answer
         # Fork: own messages go first. While one is being translated, no new incoming line is started:
         # a slow local model was kept busy by the chat, and even a "yes" of the player timed out behind it.
@@ -654,6 +656,9 @@ class Translator:
         if not self.uses_llm():
             return text
         character, custom = self.config.get("rp_character") or RP_DEFAULT, self.config.get("rp_custom") or ""
+        if not custom.strip() and getattr(self, "rp_profile", ""):       # fork: nothing typed in: Total RP 3's character
+            custom = self.rp_profile
+            game = "::" + (game.split(":") + ["", "", ""])[2]   # its race and class win over the game's
         key = ("rp:" + language + ":" + character + ":" + game + ":" + custom, text)
         if key not in self._cache:
             try:

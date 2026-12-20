@@ -431,7 +431,9 @@ def open_settings(app) -> None:
     row(22, tr("RP character (/pct rp in the game)"), rp_box)
     row(23, tr("Role or background (optional)"), ttk.Entry(body, textvariable=rp_custom, width=37, style="TF.TEntry"))
     ttk.Label(body, text=tr("For example: an old blacksmith who loves his axe. Race, class and gender come from "
-                            "the game by themselves."), wraplength=470, style="TF.Hint.TLabel").grid(
+                            "the game by themselves.") + " " +
+              tr("Leave it empty if you use Total RP 3: then your character is taken from there."),
+              wraplength=470, style="TF.Hint.TLabel").grid(
         row=24, column=0, columnspan=2, sticky="w")
 
     # ---- fork: translation database ----
