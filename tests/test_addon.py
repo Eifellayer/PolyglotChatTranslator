@@ -5157,6 +5157,21 @@ def test_fork_own_message_loop_stops():
         main.save_config = saved
 
 
+def test_fork_rp_button_on_the_chat_bar():
+    """A small "RP" switch after the "Check" button turns RP mode on and off (like /pct rp)."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true")
+    db = g.PolyglotChatTranslatorDB
+    g.PolyglotChatTranslator.SetSetting("rpMode", False)
+    button = g.PolyglotChatTranslatorChatBar.rp
+    assert button and button.label.text == "RP"
+    button.scripts.OnClick(button, "LeftButton")
+    assert db.rpMode is True
+    button.scripts.OnClick(button, "LeftButton")
+    assert db.rpMode is False
+    slash(g, "rp")
+    assert db.rpMode is True, "the button and /pct rp switch the same setting"
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

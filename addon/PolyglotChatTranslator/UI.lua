@@ -1429,7 +1429,7 @@ local chatBar
 -- Düğmeler, sohbet sekmelerinin satırında küçük altın madalyon simgelerdir (Icons/*.tga, çizimi
 -- docs/logo/make_icons.py). Açık/seçili olan renkli, kapalı olan gri ve soluktur; ne oldukları
 -- üzerine gelince yazar. label metni görünmez ama durumu tutar ("Çevir: açık").
-local BAR_ICON = 22
+local BAR_ICON = 18                     -- fork: smaller (was 22)
 local ICON_DIR = "Interface\\AddOns\\PolyglotChatTranslator\\Icons\\"
 local BAR_ICONS = { translate = ICON_DIR .. "translate", app = ICON_DIR .. "desktop", quick = ICON_DIR .. "quick" }
 
@@ -1542,8 +1542,8 @@ function RightmostChatTab()
 end
 
 -- Simgeleri yan yana dizer; kilit en sağdadır. Simgeler sekme yazısının hizasında durur.
-local BAR_GAP, BAR_BASE = 4, 4
-local LANG_W = 28
+local BAR_GAP, BAR_BASE = 3, 3
+local LANG_W = 22
 
 -- Fork: chooses the language to write in (reply button or the list of all languages) and says what follows.
 function TF.ui.ChooseWrite(code)
@@ -1599,7 +1599,7 @@ end
 
 -- Fork: "read first, then send" switch after the language buttons. Gold with a line = on: a translated
 -- message waits in the chat box until the player sends it.
-local REVIEW_W = 46
+local REVIEW_W = 38
 local reviewButton
 local function ReviewButton()
     local button = reviewButton
@@ -1631,6 +1631,43 @@ local function ReviewButton()
                  T("Off (grey): it is sent right away.") }
     end)
     reviewButton = button
+    return button
+end
+
+-- Fork: "RP" switch next to it: own messages are rewritten in the voice of the character (/pct rp).
+local RP_W = 22
+local rpButton
+local function RpButton()
+    local button = rpButton
+    if button then return button end
+    button = CreateFrame("Button", nil, chatBar)
+    button:SetSize(RP_W, BAR_ICON)
+    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    button.label = Label(button, "RP", FONT_SMALL, GREY, "OUTLINE")
+    button.label:SetPoint("CENTER", 0, 0)
+    button.mark = button:CreateTexture(nil, "OVERLAY")
+    button.mark:SetColorTexture(1, 0.82, 0, 0.9)
+    button.mark:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 3, 1)
+    button.mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, -1)
+    button:RegisterForClicks("LeftButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
+    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button:SetScript("OnClick", TF.Safe(function()
+        local on = not (TF.GetSetting("rpMode") == true)
+        TF.SetSetting("rpMode", on)
+        TF.Print(on and T("RP mode on: your messages are written in the voice of your character.")
+            or T("RP mode off: your messages go out as you type them."))
+    end))
+    button:HookScript("OnEnter", function() ShowLock(true) end)
+    button:HookScript("OnLeave", function() ShowLock(false) end)
+    AddTip(button, function()
+        return { T("RP mode"),
+                 T("On (gold): your messages in say, yell, emote, whisper, party and raid are written the way your character talks, in the language of the button you chose."),
+                 T("Off (grey): they go out as you type them. Start a message with (( for out of character.") }
+    end)
+    rpButton = button
+    chatBar.rp = button
     return button
 end
 
@@ -1689,6 +1726,12 @@ local function RefreshLanguageButtons()
     review.label:SetTextColor(color[1], color[2], color[3])
     review.mark:SetShown(on)
     review:SetShown(#codes > 0)
+    local rp = RpButton()
+    local rpOn = TF.GetSetting("rpMode") == true
+    local rpColor = rpOn and GOLD or GREY
+    rp.label:SetTextColor(rpColor[1], rpColor[2], rpColor[3])
+    rp.mark:SetShown(rpOn)
+    rp:SetShown(#codes > 0)
 end
 local function FitTabs()
     local x = 4
@@ -1710,6 +1753,12 @@ local function FitTabs()
         review:ClearAllPoints()
         review:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 4, BAR_BASE)
         x = x + REVIEW_W + 6
+    end
+    local rp = rpButton
+    if rp and rp:IsShown() then
+        rp:ClearAllPoints()
+        rp:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
+        x = x + RP_W + 4
     end
     local hide = HideButton()
     hide:ClearAllPoints()

@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.39 – RP-Knopf, kleinere Chatleiste
+
+- Neuer kleiner Knopf „RP“ an der Chatleiste (hinter „Prüfen“): schaltet den RP-Modus an und aus, wie `/pct rp`. Gold mit Strich = an.
+- Die Chatleiste ist insgesamt kleiner: Symbole 18 statt 22 Pixel, schmalere Sprachknöpfe und „Prüfen“-Knopf, weniger Abstand.
+
 ## 1.0.38 – Keine Schleife nach Programm-Update, ganzer RP-Charakter
 
 - Fehler behoben: Nach einem Programm-Update (Neustart ohne /reload im Spiel) wusste das Programm nicht, dass das Addon das Chatfeld selbst öffnet, und tippte die Zeile blind ins Spiel. Das Addon hielt sie für eine neue eigene Nachricht und schickte sie erneut los, immer wieder. Jetzt merkt sich das Programm diese Angabe dauerhaft, das Addon schickt sie bei eigenen Nachrichten erneut mit, und kommt dieselbe Lage mehrmals in wenigen Sekunden vor, geht die Nachricht so raus, wie getippt (mit Hinweis).
