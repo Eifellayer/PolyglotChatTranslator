@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.41 – RP-Modus auch für kurze Grüße
+
+- Im RP-Modus gingen Nachrichten unter vier Buchstaben, etwa „Hi“, so raus, wie getippt (die Grenze stammt aus der Rechtschreibprüfung). Im RP-Modus reichen jetzt zwei Buchstaben; die Rechtschreibprüfung lässt kurze Zeilen weiter in Ruhe.
+
 ## 1.0.40 – Lokale KI merkt eine zu langsame Grafikkarte selbst
 
 - Braucht das Spiel den Speicher der Grafikkarte selbst, lagert Windows die KI in den normalen Arbeitsspeicher aus. Dann liest die Karte eine Zeile nur noch mit wenigen Wörtern pro Sekunde, viel langsamer als der Prozessor, und Übersetzungen laufen in den Zeitüberlauf. Das Programm erkennt das jetzt selbst (zwei von drei Anfragen zu langsam), nimmt erst die Hälfte des Grafikspeichers und danach nur noch den Prozessor. Die KI startet dafür kurz im Hintergrund neu. Eine neue Wahl in den Einstellungen wird wieder ganz ausprobiert.

@@ -5201,6 +5201,21 @@ def test_fork_slow_graphics_card_is_given_up_by_itself():
         la._speeds[:] = []
 
 
+def test_fork_rp_mode_takes_short_greetings_too():
+    """A plain "Hi" in RP mode went out as typed (the spelling check skips lines under four letters)."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true, rpMode = true")
+    box = g.NewEditBox("SAY")
+    box.text = "Hi"
+    g.PreSend(box)
+    frame = bridge.decode(screen(g))
+    assert box.text == "" and frame and frame.text.startswith("rp:de") and frame.text.endswith("\nHi"), frame
+    lua2, g2 = _fork_boot(", bridgeFork = true, autosend = true, spellcheck = true")
+    box = g2.NewEditBox("SAY")
+    box.text = "ok"
+    g2.PreSend(box)
+    assert box.text == "ok", "the spelling check still leaves short lines alone"
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

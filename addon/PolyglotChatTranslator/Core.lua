@@ -1960,7 +1960,7 @@ function F.Spellcheck(box, text, chatType, language)
     -- /reload or a program update it has not been heard from yet; RP and the check go to it anyway (if it
     -- is really gone, the message comes back into the chat box with a notice, like a translation).
     if not (DB.bridgeFork and DB.autosend) or UseOffline() or OnlyLinks(text) then return false end
-    if (IsShiftKeyDown and IsShiftKeyDown()) or CharCount(text) < 4 then return false end
+    if (IsShiftKeyDown and IsShiftKeyDown()) or CharCount(text) < (rp and 2 or 4) then return false end   -- RP: "hi" too
     if InCombatLockdown and InCombatLockdown() then return false end
     local prefix = ChannelPrefix(box, chatType)
     if not prefix or F.LoopGuard() then return false end
