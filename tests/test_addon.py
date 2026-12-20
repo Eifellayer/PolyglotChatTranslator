@@ -5083,10 +5083,30 @@ def test_fork_rp_character_comes_from_total_rp_3():
     t._own = lambda text, language, prompt="": prompts.append(prompt) or "Seid gegrüßt, ihr Gewöhnlichen."
     t.roleplay("hallo zusammen", "de", "Human:MAGE:f")
     assert "Hochelfe" in prompts[0] and "a female" in prompts[0] and "human" not in prompts[0].lower(), prompts
-    t.config["rp_custom"] = "ein mürrischer Zwerg"            # typed in: wins over Total RP 3
+    t.config["rp_custom"] = "ein mürrischer Zwerg"            # switch on (default): Total RP 3 still wins
+    t.roleplay("hallo zusammen", "de", "Human:MAGE:f")
+    assert len(prompts) == 1, "same character as before: answered from the cache"
+    t.config["rp_from_trp3"] = False                          # switched off: the own text counts
     t.roleplay("hallo zusammen", "de", "Human:MAGE:f")
     assert "Zwerg" in prompts[1] and "Hochelfe" not in prompts[1]
+    t.rp_profile, t.config["rp_from_trp3"] = "", True          # no Total RP 3: the own text counts
+    t.roleplay("hallo zusammen", "de", "Dwarf:WARRIOR:m")
+    assert "Zwerg" in prompts[2]
+    assert "rp_from_trp3" in main.SETTINGS_KEYS and main.DEFAULT_CONFIG["rp_from_trp3"] is True
     assert "add a little colour" in tr.ROLEPLAY_PROMPT and "230 characters" in tr.ROLEPLAY_PROMPT
+
+
+def test_fork_rp_mode_speaks_the_translation_language():
+    """RP mode and translation on together (language button EN): the character's line is written in
+    English, not rewritten in the player's own language and not translated without the role."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true, rpMode = true, auto = true, shiftEnterTranslates = true")
+    box = g.NewEditBox("SAY")
+    box.text = "warum ist es hier nur so sandig und warm"
+    g.PreSend(box)
+    frame = bridge.decode(screen(g))
+    assert box.text == "" and frame and frame.text.startswith("rp:en"), (box.text, frame and frame.text)
+    main = _bridge_main()
+    assert "always in English" in main.translator.roleplay_prompt("en")
 
 
 def _types_ns(**kw):

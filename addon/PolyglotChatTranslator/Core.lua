@@ -1907,15 +1907,17 @@ function F.SendRpProfile()
     SendToApp(F.KIND_RP_PROFILE, profile)
 end
 
-function F.Spellcheck(box, text, chatType)
+-- language: set when the message is also translated (RP mode only); the RP text is then written in it.
+function F.Spellcheck(box, text, chatType, language)
     local rp = DB.rpMode and F.RP_KINDS[chatType]
+    if language and not rp then return false end
     if not ((DB.spellcheck or rp) and TRANSLATABLE[chatType]) then return false end
     if text:sub(1, 1) == "!" then                     -- "!": sent as typed, without the check
         box:SetText(text:sub(2))
         return true
     end
     if rp and text:match("^%s*%(%(") then rp = false end   -- out of character: spelling check only
-    if not (rp or DB.spellcheck) then return false end
+    if not (rp or DB.spellcheck) or (language and not rp) then return false end
     -- Fork: the fork's program answered before (DB.bridgeFork) and is not known to be down. After a
     -- /reload or a program update it has not been heard from yet; RP and the check go to it anyway (if it
     -- is really gone, the message comes back into the chat box with a notice, like a translation).
@@ -1929,7 +1931,7 @@ function F.Spellcheck(box, text, chatType)
     passSource = text
     if rp then F.SendRpProfile() end
     SendAuto(text, label, Utf8Cut(prefix, 60) .. "\n" .. Clean(text), true,
-        (rp and "rp:" or "fix:") .. (DB.offlineMy or "de") .. (rp and F.RpCharacter() or ""))
+        (rp and "rp:" or "fix:") .. (language or DB.offlineMy or "de") .. (rp and F.RpCharacter() or ""))
     return true
 end
 
@@ -2034,6 +2036,10 @@ local function OnPreSendText(_, box)
         return
     end
     if OnlyLinks(text) then return end                -- yalnızca eşya/görev bağlantısı: çevrilecek metin yok
+    -- Fork: RP mode and translation together: the character speaks in the language it is translated into.
+    if DB.rpMode and F.RP_KINDS[chatType] and F.Spellcheck(box, text, chatType, target or DB.offlineGame or "en") then
+        return
+    end
 
     local prefix = ChannelPrefix(box, chatType)
     local label = LABELS[chatType] or chatType

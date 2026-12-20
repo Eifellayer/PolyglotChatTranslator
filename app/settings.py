@@ -429,12 +429,26 @@ def open_settings(app) -> None:
     rp_box = ttk.Combobox(body, textvariable=rp_character, values=list(rp_labels.values()), state="readonly",
                           width=34, style="TF.TCombobox")
     row(22, tr("RP character (/pct rp in the game)"), rp_box)
-    row(23, tr("Role or background (optional)"), ttk.Entry(body, textvariable=rp_custom, width=37, style="TF.TEntry"))
-    ttk.Label(body, text=tr("For example: an old blacksmith who loves his axe. Race, class and gender come from "
-                            "the game by themselves.") + " " +
-              tr("Leave it empty if you use Total RP 3: then your character is taken from there."),
-              wraplength=470, style="TF.Hint.TLabel").grid(
-        row=24, column=0, columnspan=2, sticky="w")
+    rp_trp3 = tk.BooleanVar(value=bool(config.get("rp_from_trp3", True)))
+    role_frame = ttk.Frame(body, style="TF.TFrame")
+    ttk.Checkbutton(role_frame, text=tr("Take my character from Total RP 3 (automatic)"), variable=rp_trp3,
+                    style="TF.TCheckbutton").pack(anchor="w")
+    rp_entry = ttk.Entry(role_frame, textvariable=rp_custom, width=37, style="TF.TEntry")
+    rp_entry.pack(anchor="w", fill="x", pady=(4, 0))
+    row(23, tr("Role or background"), role_frame)
+    rp_hint = ttk.Label(body, wraplength=470, style="TF.Hint.TLabel")
+    rp_hint.grid(row=24, column=0, columnspan=2, sticky="w")
+
+    def rp_source(*_args) -> None:
+        # With Total RP 3 the profile is the role; the own text is only used when no profile arrives.
+        if rp_trp3.get():
+            rp_hint.configure(text=tr("Your active Total RP 3 profile is the role (name, race, class, personality). "
+                                      "The text field is only used if Total RP 3 is not installed."))
+        else:
+            rp_hint.configure(text=tr("For example: an old blacksmith who loves his axe. Race, class and gender "
+                                      "come from the game by themselves."))
+    rp_trp3.trace_add("write", rp_source)
+    rp_source()
 
     # ---- fork: translation database ----
     remember = tk.BooleanVar(value=bool(config.get("translation_db", True)))
@@ -525,7 +539,8 @@ def open_settings(app) -> None:
         config["local_out_exclusive"] = bool(out_exclusive.get())
         config["translation_db"] = bool(remember.get())
         config["rp_character"] = rp_of.get(rp_character.get(), translator.RP_DEFAULT)
-        config["rp_custom"] = rp_custom.get().strip()[:300]
+        config["rp_custom"] = rp_custom.get().strip()[:420]
+        config["rp_from_trp3"] = bool(rp_trp3.get())
         config["out_service"] = online
         config["out_api_key"] = out_key.get().strip()
         if online:

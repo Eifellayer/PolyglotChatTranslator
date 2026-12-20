@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.37 – RP-Modus spricht die Übersetzungssprache
+
+- RP-Modus und Übersetzung zusammen: Ist ein Sprachknopf wie EN gewählt, schreibt die Figur ihre Zeile gleich in dieser Sprache. Bisher wurde mit eingeschalteter Übersetzung nur übersetzt (ohne Rolle) und ohne Übersetzung nur in der eigenen Sprache umformuliert.
+- Einstellungen: neuer Schalter „Charakter aus Total RP 3 übernehmen (automatisch)“, standardmäßig an. Dann ist das aktive Total-RP-3-Profil die Rolle, das Textfeld gilt nur ohne Total RP 3. Ausgeschaltet zählt der eigene Text.
+
 ## 1.0.36 – RP: Charakter aus Total RP 3, ausgeschmückte Nachrichten
 
 - Ist Total RP 3 installiert, schickt das Addon vor einer RP-Nachricht den Charakter aus dem aktiven Profil an das Programm (Name, Titel, Alter, Volk, Klasse, „Derzeit“, Zusatzinfos, Persönlichkeit). Bleibt im Programm das Feld „Rolle oder Hintergrund“ leer, schreibt die KI im Stil dieser Figur. Ein eigener Text im Feld hat weiter Vorrang.

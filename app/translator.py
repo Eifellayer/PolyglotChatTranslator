@@ -178,7 +178,8 @@ ROLEPLAY_PROMPT = (
     "aside, so that it sounds alive, but at most about twice as long and never over 230 characters. No "
     "explanations, no brackets or parentheses, no other language. Modern slang and game jargon are put in words of that world (for example, being away "
     "from the keyboard becomes stepping aside for a moment). Names stay as they are. Reply with the "
-    "rewritten message only.{character}"
+    "rewritten message only. If the message is written in another language, it is translated: the answer is "
+    "always in {language}.{character}"
 )
 # Fork: who the player's character is in RP mode (chosen in the settings window).
 # (code, label in the settings window, description added to the instruction)
@@ -656,8 +657,9 @@ class Translator:
         if not self.uses_llm():
             return text
         character, custom = self.config.get("rp_character") or RP_DEFAULT, self.config.get("rp_custom") or ""
-        if not custom.strip() and getattr(self, "rp_profile", ""):       # fork: nothing typed in: Total RP 3's character
-            custom = self.rp_profile
+        profile = getattr(self, "rp_profile", "")
+        if profile and (self.config.get("rp_from_trp3", True) or not custom.strip()):   # fork: Total RP 3's character
+            custom = profile
             game = "::" + (game.split(":") + ["", "", ""])[2]   # its race and class win over the game's
         key = ("rp:" + language + ":" + character + ":" + game + ":" + custom, text)
         if key not in self._cache:

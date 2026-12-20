@@ -86,7 +86,8 @@ DEFAULT_CONFIG = {
     "out_service": "",                               # fork: online service for own messages ("" = local)
     "out_api_key": "",                               # fork: its key (only in config.json on this computer)
     "rp_character": "neutral",                       # fork: the character's manner in RP mode
-    "rp_custom": "",                                 # fork: the player's own description ("custom")
+    "rp_custom": "",
+    "rp_from_trp3": True,                            # fork: the role comes from Total RP 3 when it sends one                                 # fork: the player's own description ("custom")
     "local_out_exclusive": False,                    # fork: while the second model is loaded it translates all, the chat model is unloaded
     "local_out_on_demand": True,                     # fork: load the second model only while own messages are written
     "local_pending": False,                          # fork: local AI chosen at the first start, still downloading
@@ -113,7 +114,7 @@ DEFAULT_CONFIG = {
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
                  "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive", "out_service",
-                 "out_api_key", "rp_character", "rp_custom", "translation_db", "local_gpu_kind")
+                 "out_api_key", "rp_character", "rp_custom", "rp_from_trp3", "translation_db", "local_gpu_kind")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
