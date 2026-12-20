@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.35 – Lokale KI: richtige Grafikkarte, NVIDIA mit CUDA
+
+- Hat ein Rechner zwei Grafikeinheiten (zum Beispiel Intel im Prozessor und eine NVIDIA- oder AMD-Karte), läuft das Modell jetzt nur auf der eigenen Grafikkarte. Bisher konnte llama.cpp es auf beide verteilen, und die eingebaute Grafik bremste alles. Das Protokoll (app.log) nennt die gefundenen Karten und die gewählte.
+- Einstellungen, lokale KI: Neue Auswahl „Läuft mit“. „Jede Grafikkarte (Vulkan)“ wie bisher, oder „NVIDIA-Karte: CUDA“, die eigene Technik von NVIDIA, auf NVIDIA-Karten meist schneller. CUDA lädt einmalig etwa 770 MB nach.
+- Die Modelldateien bleiben dieselben; welches Modell auf dem eigenen Rechner am schnellsten ist, zeigt „Modelle vergleichen“.
+
 ## 1.0.34 – RP: Akzent und fremde Flüche erlaubt
 
 - RP-Modus: Verlangt die eigene Beschreibung der Figur (Einstellungen, „Rolle oder Hintergrund“) einen Akzent, gebrochene Grammatik, Mundart oder Wörter und Flüche einer anderen Sprache, hat das jetzt Vorrang vor den Regeln „richtige Rechtschreibung“ und „nur eine Sprache“. Ohne eigene Beschreibung bleibt alles wie bisher.

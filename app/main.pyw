@@ -99,7 +99,8 @@ DEFAULT_CONFIG = {
     "font_size": 11,
     "game_window_title": "World of Warcraft",
     "window_auto_send": True,
-    "translation_db": True,                          # fork: known lines come from translations.db
+    "translation_db": True,
+    "local_gpu_kind": "auto",                        # fork: auto (Vulkan) or nvidia (CUDA)                          # fork: known lines come from translations.db
     "window_channel": "",                            # pencereden yazılan mesajın kanalı ("" oyundaki kanal)
     "recent_whispers": [],                           # kanal menüsündeki son fısıltı alıcıları
     "style": "everyday",                             # yapay zekâ çevirisinin tarzı: everyday · plain · polite
@@ -112,7 +113,7 @@ DEFAULT_CONFIG = {
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
                  "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive", "out_service",
-                 "out_api_key", "rp_character", "rp_custom", "translation_db")
+                 "out_api_key", "rp_character", "rp_custom", "translation_db", "local_gpu_kind")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -1284,6 +1285,8 @@ class App:
         processor load). "One at a time" is set first: the second model's name carries its graphics memory."""
         level = self.config.get("local_cpu")
         localai.CPU_LEVEL = level if level in localai.CPU_LEVELS else "medium"
+        kind = self.config.get("local_gpu_kind")
+        localai.GPU_KIND = kind if kind in localai.GPU_KINDS else "auto"
         localai.OUT_EXCLUSIVE = bool(self.config.get("local_out_on_demand", True)
                                      and self.config.get("local_out_exclusive"))
         localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),

@@ -5008,6 +5008,36 @@ def test_fork_translation_database_answers_repeated_lines():
         tl.google_detect, tl.google = saved
 
 
+def test_fork_local_ai_prefers_a_dedicated_card_and_can_use_cuda():
+    """With two graphics units the dedicated card is used alone (not split with the integrated one);
+    the NVIDIA choice fetches the CUDA build and its runtime libraries."""
+    import types
+    main = _bridge_main()
+    la = main.localai
+    out = ("Available devices:\n  Vulkan0: Intel(R) UHD Graphics 770 (16000 MiB, 15000 MiB free)\n"
+           "  Vulkan1: NVIDIA GeForce RTX 3070 (8192 MiB, 7458 MiB free)\n")
+    found = la.devices(out)
+    assert found[1] == ("Vulkan1", "NVIDIA GeForce RTX 3070", 7458)
+    assert la.best_device(found)[0] == "Vulkan1"
+    saved = la.GPU_GB, la.GPU_KIND, la.DEVICE
+    try:
+        la.DEVICE = ""
+        free = la.free_gpu_mb(runner=lambda *a, **k: types.SimpleNamespace(stdout=out, stderr=""))
+        assert free == 7458 and la.DEVICE == "Vulkan1"
+        cmd = la._command(None, "m.gguf", 1, "x", "all", "64")
+        assert cmd[cmd.index("--device") + 1] == "Vulkan1"
+        assert "--device" not in la._command(None, "m.gguf", 1, "x", "0", "64")
+        la.GPU_GB, la.GPU_KIND = la.GPU_AUTO, "nvidia"
+        assert la.build() == "cuda" and "cuda-12.4" in la.llama_zip() and la.llama_dir().endswith("llama-cuda")
+        assert la._cpu_mark().endswith("-cuda")
+        la.GPU_KIND = "auto"
+        assert la.build() == "gpu" and la.llama_dir().endswith("llama-vulkan")
+        la.GPU_GB = 0
+        assert la.build() == "cpu"
+    finally:
+        la.GPU_GB, la.GPU_KIND, la.DEVICE = saved
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

@@ -30,7 +30,13 @@ log = logging.getLogger(__name__)
 LLAMA_TAG = "b12939"
 # Two builds of llama.cpp: processor only, and Vulkan for any graphics card (NVIDIA, AMD, Intel) without
 # further downloads. The Vulkan build is only fetched when graphics memory is given to the AI.
-LLAMA_BUILDS = {"cpu": "cpu-x64", "gpu": "vulkan-x64"}
+LLAMA_BUILDS = {"cpu": "cpu-x64", "gpu": "vulkan-x64", "cuda": "cuda-12.4-x64"}
+# Fork: NVIDIA's own runtime (CUDA) is usually faster on NVIDIA cards than Vulkan, but needs its
+# libraries next to the program: one extra download, only fetched when it is chosen.
+CUDART_ZIP = "cudart-llama-bin-win-cuda-12.4-x64.zip"
+CUDA_MB = 770                                        # both archives together
+GPU_KINDS = ("auto", "nvidia")                       # auto: Vulkan, works on every card
+GPU_KIND = "auto"
 # The models to choose from, all 4-bit (Q4_K_M). "ram_gb" is the memory in use while it runs (on the
 # processor: RAM; with a graphics card the offloaded part sits in graphics memory instead).
 # "large" and "small" keep their keys from earlier versions (saved settings, files already downloaded).
@@ -100,7 +106,8 @@ def threads(level: str | None = None) -> int:
 
 def _cpu_mark() -> str:
     """Part of the served name, so that a server started with another setting is restarted."""
-    return "" if CPU_LEVEL == "medium" else "-cpu" + CPU_LEVEL
+    mark = "" if CPU_LEVEL == "medium" else "-cpu" + CPU_LEVEL
+    return mark + ("-cuda" if GPU_KIND == "nvidia" else "")  # fork: another runtime is another server
 
 
 def select(key: str | None, gpu_gb=0, out_key: str | None = None) -> str:
@@ -165,8 +172,11 @@ def _min_bytes(out: bool = False) -> int:
 
 def missing_mb(root: str | None = None) -> int:
     """Megabytes still to download for the chosen model or models."""
-    return sum(MODELS[_key(out)]["download_mb"] for out in ((False, True) if OUT_KEY else (False,))
-               if not installed(root, out))
+    models = sum(MODELS[_key(out)]["download_mb"] for out in ((False, True) if OUT_KEY else (False,))
+                 if not installed(root, out))
+    if build() == "cuda" and not os.path.isfile(server_path(root)):
+        models += CUDA_MB
+    return models
 
 
 def ram_gb() -> int:
@@ -194,11 +204,13 @@ def base_dir() -> str:
 
 
 def build() -> str:
-    return "gpu" if GPU_GB else "cpu"
+    if not GPU_GB:
+        return "cpu"
+    return "cuda" if GPU_KIND == "nvidia" else "gpu"
 
 
 def llama_dir(root: str | None = None) -> str:
-    return os.path.join(root or base_dir(), "llama" if build() == "cpu" else "llama-vulkan")
+    return os.path.join(root or base_dir(), {"cpu": "llama", "gpu": "llama-vulkan", "cuda": "llama-cuda"}[build()])
 
 
 def llama_zip() -> str:
@@ -331,6 +343,24 @@ def model_layers(path: str) -> int:
 GPU_RESERVE_MB = 512                                 # left free for the game and the driver
 
 
+DEVICE = ""                                           # fork: the graphics card llama.cpp is told to use
+# Names of dedicated cards; an integrated graphics unit shares the system memory and is much slower.
+DEDICATED = re.compile(r"nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|arc a|arc b", re.I)
+
+
+def devices(output: str) -> list[tuple[str, str, int]]:
+    """(device, name, free MiB) from llama-server --list-devices, e.g. "  Vulkan0: NVIDIA ... (8192 MiB, 7458 MiB free)"."""
+    return [(dev, name.strip(), int(free)) for dev, name, free in
+            re.findall(r"^\s*([A-Za-z]+\d+): (.+?) \(\d+ MiB, (\d+) MiB free\)", output, re.M)]
+
+
+def best_device(found: list[tuple[str, str, int]]) -> tuple[str, str, int] | None:
+    """The card to use: a dedicated one before an integrated one, then the one with most free memory."""
+    if not found:
+        return None
+    return max(found, key=lambda d: (bool(DEDICATED.search(d[1])), d[2]))
+
+
 def free_gpu_mb(root: str | None = None, runner=subprocess.run) -> int | None:
     """Free graphics memory in MiB as llama.cpp sees it (the largest free amount of its devices), or None
     if it cannot be read. The game holds part of the graphics memory; without this check a model that
@@ -341,10 +371,15 @@ def free_gpu_mb(root: str | None = None, runner=subprocess.run) -> int | None:
                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
+    global DEVICE
     output = (result.stdout or "") + (result.stderr or "")
-    found = [int(free) for free in re.findall(r"\(\d+ MiB, (\d+) MiB free\)", output)]
-    if found:
-        return max(found)
+    found = devices(output)
+    best = best_device(found)
+    if best:
+        if len(found) > 1:
+            DEVICE = best[0]                             # never split a model over two cards
+        log.warning("graphics cards: %s; using %s", "; ".join(f"{d} {n} ({f} MiB free)" for d, n, f in found), best[1])
+        return best[2]
     return 0 if "Available devices" in output else None   # it ran and found no graphics card
 
 
@@ -402,6 +437,20 @@ def install(progress=None, root: str | None = None, opener=urllib.request.urlope
         if found != folder:                           # move the contents of a subfolder up
             for name in os.listdir(found):
                 shutil.move(os.path.join(found, name), os.path.join(folder, name))
+        if build() == "cuda":                           # fork: NVIDIA's libraries go next to the program
+            runtime = os.path.join(root, CUDART_ZIP)
+            _download(f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/{CUDART_ZIP}", runtime,
+                      progress and (lambda d, t: progress("llama", d, t)), opener)
+            try:
+                with zipfile.ZipFile(runtime) as z:
+                    for member in z.namelist():
+                        if member.lower().endswith(".dll"):
+                            with z.open(member) as src, open(os.path.join(folder, os.path.basename(member)), "wb") as dst:
+                                shutil.copyfileobj(src, dst)
+            except zipfile.BadZipFile as exc:
+                os.remove(runtime)
+                raise LocalAIError("The CUDA archive is damaged") from exc
+            os.remove(runtime)
         shutil.copyfile(os.path.join(folder, "llama-server.exe"), server_path(root))
         os.remove(archive)
     for out in ((False, True) if OUT_KEY else (False,)):
@@ -466,7 +515,8 @@ def command(root: str | None = None, out: bool = False) -> list[str]:
 
 
 def _command(root, path: str, port: int, alias: str, layers: str, batch: str) -> list[str]:
-    return [server_path(root), "-m", path, "--host", HOST, "--port", str(port),
+    device = ["--device", DEVICE] if DEVICE and layers != "0" else []
+    return [server_path(root), "-m", path, "--host", HOST, "--port", str(port)] + device + [
             "-c", str(CONTEXT), "-t", str(threads()), "-ngl", layers, "-fit", "off",
             "--alias", alias, "--no-webui",
             # Two slots: the language question and the translation each keep their long instruction cached,

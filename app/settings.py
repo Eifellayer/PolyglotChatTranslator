@@ -156,12 +156,25 @@ def open_settings(app) -> None:
     gpu_of = {label: gb for gb, label in gpu_labels.items()}
     local_gpu = tk.StringVar(value=gpu_labels.get(localai.GPU_GB, gpu_labels[0]))
     gpu_frame = ttk.Frame(body, style="TF.TFrame")
-    ttk.Label(gpu_frame, text=tr("Graphics card:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
-    gpu_box = ttk.Combobox(gpu_frame, textvariable=local_gpu, values=list(gpu_labels.values()), state="readonly",
+    gpu_top = ttk.Frame(gpu_frame, style="TF.TFrame")
+    gpu_top.pack(side="top", anchor="w")
+    ttk.Label(gpu_top, text=tr("Graphics card:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
+    gpu_box = ttk.Combobox(gpu_top, textvariable=local_gpu, values=list(gpu_labels.values()), state="readonly",
                            width=34, style="TF.TCombobox")
     gpu_box.pack(side="left")
-    ttk.Label(gpu_frame, text=tr("Faster with a graphics card; what does not fit stays on the processor."),
+    ttk.Label(gpu_top, text=tr("Faster with a graphics card; what does not fit stays on the processor."),
               wraplength=260, style="TF.Hint.TLabel").pack(side="left", padx=8)
+    # Fork: which runtime drives the card. Vulkan works on every card; NVIDIA's CUDA is usually faster there.
+    kind_labels = {"auto": tr("Any graphics card (Vulkan)"),
+                   "nvidia": tr("NVIDIA card: CUDA, usually faster (one download of about {} MB)").format(localai.CUDA_MB)}
+    kind_of = {label: kind for kind, label in kind_labels.items()}
+    local_kind = tk.StringVar(value=kind_labels.get(config.get("local_gpu_kind"), kind_labels["auto"]))
+    kind_line = ttk.Frame(gpu_frame, style="TF.TFrame")
+    kind_line.pack(side="top", anchor="w", pady=(4, 0))
+    ttk.Label(kind_line, text=tr("Runs with:"), style="TF.TLabel").pack(side="left", padx=(0, 10))
+    kind_box = ttk.Combobox(kind_line, textvariable=local_kind, values=list(kind_labels.values()), state="readonly",
+                            width=56, style="TF.TCombobox")
+    kind_box.pack(side="left")
     # Fork: how much of the processor the local AI may use (everyone's computer is different)
     cpu_labels = {"low": tr("Low ({} threads): the game stays smooth, translations take longer"),
                   "medium": tr("Medium ({} threads)"),
@@ -214,6 +227,7 @@ def open_settings(app) -> None:
 
     def select_local() -> None:
         localai.CPU_LEVEL = cpu_of[local_cpu.get()]
+        localai.GPU_KIND = kind_of[local_kind.get()]
         localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()], out_of.get(local_out.get(), ""))
 
     def out_rows() -> None:
@@ -236,6 +250,7 @@ def open_settings(app) -> None:
     size_box.bind("<<ComboboxSelected>>", size_changed)
     out_box.bind("<<ComboboxSelected>>", size_changed)
     gpu_box.bind("<<ComboboxSelected>>", size_changed)
+    kind_box.bind("<<ComboboxSelected>>", size_changed)
 
     def local_refresh() -> None:
         if localai.setup_running():
@@ -494,6 +509,7 @@ def open_settings(app) -> None:
         config["offline"] = bool(offline.get()) and preset["id"] != "google"
         config["local_model"] = size_of[local_size.get()]
         config["local_gpu_gb"] = gpu_of[local_gpu.get()]
+        config["local_gpu_kind"] = kind_of[local_kind.get()]
         config["local_cpu"] = cpu_of[local_cpu.get()]
         if preset["id"] == "google":
             config["provider"] = "google"
