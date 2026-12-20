@@ -341,6 +341,12 @@ def model_layers(path: str) -> int:
 
 
 GPU_RESERVE_MB = 512                                 # left free for the game and the driver
+# Fork: share of the chosen graphics memory that is really used. When the game needs the card's memory,
+# Windows moves the model into normal memory and the card reads a line at a few words a second, far
+# slower than the processor. Seen twice in three requests, the share is halved, then the card is left.
+GPU_SCALE = 1.0
+SLOW_PROMPT = 25.0                                   # words (tokens) a second the card reads at least
+_speeds: list[bool] = []
 
 
 DEVICE = ""                                           # fork: the graphics card llama.cpp is told to use
@@ -388,7 +394,7 @@ def gpu_layers(root: str | None = None, out: bool = False, free_mb=None, path: s
     About 15 % of it, at least 0.4 GB, is left for the context and working buffers. A second model for
     own messages stays on the processor: the graphics memory belongs to the one that reads the chat.
     Only with "one at a time" it gets that memory, because the chat model is unloaded then."""
-    if not GPU_GB or (_second(out) and not _out_on_gpu()):
+    if not GPU_GB or GPU_SCALE <= 0 or (_second(out) and not _out_on_gpu()):
         return "0"
     path = path or model_path(root, out)
     try:
@@ -402,6 +408,7 @@ def gpu_layers(root: str | None = None, out: bool = False, free_mb=None, path: s
         free = 0
     if free is not None:                                 # fork: never more than is free right now
         chosen = min(chosen, max(0, free - GPU_RESERVE_MB) * (1 << 20))
+    chosen = int(chosen * GPU_SCALE)
     usable = max(0.0, chosen - max(0.4 * (1 << 30), 0.15 * chosen))
     if usable >= size and layers:
         result = "all"
@@ -410,6 +417,29 @@ def gpu_layers(root: str | None = None, out: bool = False, free_mb=None, path: s
     log.warning("graphics memory: chosen %s, free %s MiB, %s of %s layers on the graphics card",
                 "automatic" if GPU_GB == GPU_AUTO else "%s GB" % GPU_GB, "unknown" if free is None else free, result, layers or "?")
     return result
+
+
+def note_speed(prompt_n, prompt_ms, out: bool = False, restart=None) -> bool:
+    """Fork: called after each answer of the chat model with llama.cpp's timings. Returns True when the
+    graphics card was found too slow and the model is being restarted with less of it (in the background)."""
+    global GPU_SCALE
+    try:
+        n, ms = int(prompt_n or 0), float(prompt_ms or 0)
+    except (TypeError, ValueError):
+        return False
+    if out or not GPU_GB or GPU_SCALE <= 0 or n < 30 or ms <= 0:
+        return False
+    _speeds.append(n * 1000.0 / ms < SLOW_PROMPT)
+    del _speeds[:-3]
+    if _speeds.count(True) < 2:
+        return False
+    _speeds.clear()
+    GPU_SCALE = 0.5 if GPU_SCALE >= 1.0 else 0.0
+    log.warning("graphics card too slow next to the game (%.1f tokens/s): now %d %% of the graphics memory",
+                n * 1000.0 / ms, GPU_SCALE * 100)
+    threading.Thread(target=restart or (lambda: (stop(), start(second=False))), daemon=True,
+                     name="gpu-backoff").start()
+    return True
 
 
 def install(progress=None, root: str | None = None, opener=urllib.request.urlopen) -> None:

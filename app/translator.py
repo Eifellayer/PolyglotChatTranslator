@@ -418,6 +418,9 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
             "ki: %s Anweisung neu (%d ms), %s Antwort (%d ms, %.1f Token/s)", timings.get("prompt_n"),
             timings.get("prompt_ms") or 0, timings.get("predicted_n"), timings.get("predicted_ms") or 0,
             timings.get("predicted_per_second") or 0)
+        port = urllib.parse.urlparse(base_url).port
+        if port == localai.PORT and localai.note_speed(timings.get("prompt_n"), timings.get("prompt_ms")):
+            logging.getLogger("bridge-trace").info("ki: Grafikkarte zu langsam neben dem Spiel, weniger Grafikspeicher")
     try:
         return result["choices"][0]["message"]["content"].strip()
     except (KeyError, IndexError, TypeError, AttributeError) as exc:

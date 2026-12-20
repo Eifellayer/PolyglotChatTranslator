@@ -1307,6 +1307,7 @@ class App:
         localai.CPU_LEVEL = level if level in localai.CPU_LEVELS else "medium"
         kind = self.config.get("local_gpu_kind")
         localai.GPU_KIND = kind if kind in localai.GPU_KINDS else "auto"
+        localai.GPU_SCALE, localai._speeds[:] = 1.0, []   # a new choice is tried in full again
         localai.OUT_EXCLUSIVE = bool(self.config.get("local_out_on_demand", True)
                                      and self.config.get("local_out_exclusive"))
         localai.select(self.config.get("local_model"), self.config.get("local_gpu_gb"),

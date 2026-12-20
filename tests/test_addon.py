@@ -5172,6 +5172,35 @@ def test_fork_rp_button_on_the_chat_bar():
     assert db.rpMode is True, "the button and /pct rp switch the same setting"
 
 
+def test_fork_slow_graphics_card_is_given_up_by_itself():
+    """Next to the game a model on the graphics card read a line at 3 tokens a second (Windows had moved
+    it into normal memory). Two slow answers out of three: half the graphics memory, then none, each with
+    a restart in the background. A new choice in the settings tries it in full again."""
+    main = _bridge_main()
+    la = main.localai
+    saved = (la.GPU_GB, la.GPU_SCALE)
+    restarts = []
+    try:
+        la.GPU_GB, la.GPU_SCALE, la._speeds[:] = la.GPU_AUTO, 1.0, []
+        assert not la.note_speed(81, 400, restart=lambda: restarts.append(1)), "fast: nothing happens"
+        assert not la.note_speed(10, 30000, restart=lambda: restarts.append(1)), "too short to judge"
+        assert not la.note_speed(81, 30066, restart=lambda: restarts.append(1))
+        assert la.note_speed(84, 9000, restart=lambda: restarts.append(1)) and la.GPU_SCALE == 0.5
+        assert not la.note_speed(84, 9000, out=True, restart=lambda: restarts.append(1)), "second model: no"
+        la.note_speed(84, 9000, restart=lambda: restarts.append(1))
+        assert la.note_speed(84, 9000, restart=lambda: restarts.append(1)) and la.GPU_SCALE == 0.0
+        assert la.gpu_layers(free_mb=7000, path=__file__) == "0", "the processor only now"
+        assert not la.note_speed(84, 9000, restart=lambda: restarts.append(1)), "nothing left to give up"
+        import time as _time
+        _time.sleep(0.2)
+        assert len(restarts) == 2, restarts
+        la.GPU_GB = 0
+        assert not la.note_speed(84, 9000, restart=lambda: restarts.append(1)), "processor only: no check"
+    finally:
+        la.GPU_GB, la.GPU_SCALE = saved
+        la._speeds[:] = []
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)
