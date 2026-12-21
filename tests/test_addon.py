@@ -5254,6 +5254,12 @@ def test_fork_own_message_that_comes_back_unchanged():
         la._speeds[:] = []
 
 
+def test_fork_translation_prompt_keeps_every_word():
+    prompt = _bridge_main().translator.system_prompt("en")
+    assert "never leave" in prompt and "yes, no" in prompt
+    assert "'Yes, for the Horde!'" in prompt
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

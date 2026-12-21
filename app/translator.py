@@ -85,7 +85,10 @@ WOW_SLANG = (
 
 LLM_PROMPT = (
     "You translate World of Warcraft chat messages into {target}. Translate the meaning, not word "
-    "by word, and never change what is said or asked. The message can be in any language. Keep player "
+    "by word, and never change what is said or asked. Translate every part of the message: never leave "
+    "out yes, no, greetings, names, exclamations or other short words, and never shorten a message to a "
+    "familiar phrase or battle cry (German 'Ja für die Horde' becomes 'Yes, for the Horde!', not 'For "
+    "the Horde!'). The message can be in any language. Keep player "
     "names as they are. Text that already stands in [square brackets] is a game link: copy it "
     "unchanged, brackets included. Never put square brackets around anything yourself. A capitalised "
     "word is not automatically a name (German capitalises every noun): translate ordinary words. "
