@@ -419,24 +419,36 @@ def gpu_layers(root: str | None = None, out: bool = False, free_mb=None, path: s
     return result
 
 
-def note_speed(prompt_n, prompt_ms, out: bool = False, restart=None) -> bool:
-    """Fork: called after each answer of the chat model with llama.cpp's timings. Returns True when the
-    graphics card was found too slow and the model is being restarted with less of it (in the background)."""
+SLOW_ANSWER = 8.0                                     # words (tokens) a second it writes at least
+
+
+def note_speed(prompt_n, prompt_ms, out: bool = False, restart=None, predicted_n=0, predicted_ms=0,
+               timed_out: bool = False) -> bool:
+    """Fork: called after each answer of the chat model with llama.cpp's timings (or timed_out when no
+    answer came in time). Slow is: reading under SLOW_PROMPT or writing under SLOW_ANSWER tokens a second.
+    Returns True when the graphics card was found too slow and the model is being restarted with less of
+    it (in the background)."""
     global GPU_SCALE
     try:
         n, ms = int(prompt_n or 0), float(prompt_ms or 0)
+        pn, pms = int(predicted_n or 0), float(predicted_ms or 0)
     except (TypeError, ValueError):
         return False
-    if out or not GPU_GB or GPU_SCALE <= 0 or n < 30 or ms <= 0:
+    if out or not GPU_GB or GPU_SCALE <= 0:
         return False
-    _speeds.append(n * 1000.0 / ms < SLOW_PROMPT)
+    slow_read = n >= 30 and ms > 0 and n * 1000.0 / ms < SLOW_PROMPT
+    slow_write = pn >= 4 and pms > 0 and pn * 1000.0 / pms < SLOW_ANSWER
+    if not (timed_out or slow_read or slow_write or (n >= 30 and ms > 0) or (pn >= 4 and pms > 0)):
+        return False                                     # too short to judge
+    _speeds.append(bool(timed_out or slow_read or slow_write))
     del _speeds[:-3]
     if _speeds.count(True) < 2:
         return False
     _speeds.clear()
     GPU_SCALE = 0.5 if GPU_SCALE >= 1.0 else 0.0
-    log.warning("graphics card too slow next to the game (%.1f tokens/s): now %d %% of the graphics memory",
-                n * 1000.0 / ms, GPU_SCALE * 100)
+    log.warning("graphics card too slow next to the game (%s): now %d %% of the graphics memory",
+                "no answer in time" if timed_out else "reads %.1f, writes %.1f tokens/s" % (
+                    n * 1000.0 / ms if ms > 0 else 0, pn * 1000.0 / pms if pms > 0 else 0), GPU_SCALE * 100)
     threading.Thread(target=restart or (lambda: (stop(), start(second=False))), daemon=True,
                      name="gpu-backoff").start()
     return True

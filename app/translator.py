@@ -239,6 +239,14 @@ def tidy_roleplay(original: str, rewritten: str) -> str:
     return re.sub(r"\s{2,}", " ", text).strip().strip('"').strip()
 
 
+def unchanged(original: str, result: str) -> bool:
+    """Fork: a sentence of three or more words that came back word for word (letters and digits only)."""
+    def words(text):
+        return re.findall(r"\w+", (text or "").lower())
+    a = words(original)
+    return len(a) >= 3 and a == words(result)
+
+
 def plausible_roleplay(original: str, rewritten: str) -> bool:
     """An RP rewrite may be longer than the message, but not an essay, and chat allows 255 characters."""
     a, b = len(original.strip()), len(rewritten.strip())
@@ -411,7 +419,12 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
             timeout = max(timeout, LOCAL_TIMEOUT)        # fork: local models on the CPU are slower
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
-    result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers, timeout)
+    try:
+        result = _post(base_url + "/chat/completions", json.dumps(body).encode("utf-8"), headers, timeout)
+    except TranslationError as exc:                      # fork: no answer in time is a slow card, too
+        if "timed out" in str(exc) and urllib.parse.urlparse(base_url).port == localai.PORT:
+            localai.note_speed(0, 0, timed_out=True)
+        raise
     timings = result.get("timings") if isinstance(result, dict) else None
     if isinstance(timings, dict):                        # fork: llama.cpp says where the time went
         logging.getLogger("bridge-trace").info(
@@ -419,7 +432,9 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
             timings.get("prompt_ms") or 0, timings.get("predicted_n"), timings.get("predicted_ms") or 0,
             timings.get("predicted_per_second") or 0)
         port = urllib.parse.urlparse(base_url).port
-        if port == localai.PORT and localai.note_speed(timings.get("prompt_n"), timings.get("prompt_ms")):
+        if port == localai.PORT and localai.note_speed(timings.get("prompt_n"), timings.get("prompt_ms"),
+                                                       predicted_n=timings.get("predicted_n"),
+                                                       predicted_ms=timings.get("predicted_ms")):
             logging.getLogger("bridge-trace").info("ki: Grafikkarte zu langsam neben dem Spiel, weniger Grafikspeicher")
     try:
         return result["choices"][0]["message"]["content"].strip()
@@ -584,11 +599,20 @@ class Translator:
                 if not result:                           # yapay zekâ anlamsız sözcüğe boş yanıt verebilir
                     self.last_fallback = tr("Boş çeviri döndü")
                     result = self._google(text, target)
+                elif outgoing and unchanged(text, result):
+                    # Fork: an own sentence came back as typed (seen: German went out with English chosen).
+                    # Google is asked instead; what stays unchanged is not remembered.
+                    logging.getLogger("bridge-trace").info("eigene Nachricht kam unverändert zurück, Google")
+                    self.last_fallback = tr("The translation came back unchanged")
+                    try:
+                        result = self._google(text, target) or result
+                    except TranslationError:             # local only: nothing else to ask
+                        pass
             else:
                 result = google(text, target)
             if not result:                               # çevrilecek bir şey yok: mesaj yazıldığı gibi gider
                 result = text
-            else:
+            elif not unchanged(text, result):
                 self._db_put(kind, target, text, result)
             if len(self._cache) > 500:
                 self._cache.clear()

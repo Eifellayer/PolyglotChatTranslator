@@ -5216,6 +5216,43 @@ def test_fork_rp_mode_takes_short_greetings_too():
     assert box.text == "ok", "the spelling check still leaves short lines alone"
 
 
+def test_fork_own_message_that_comes_back_unchanged():
+    """An own German message went out in German with English chosen. A sentence that comes back word for
+    word is asked of Google instead and never kept in the translation database. A model that writes very
+    slowly, or does not answer in time, counts as a slow graphics card too."""
+    main = _bridge_main()
+    tr = main.translator
+    assert tr.unchanged("ich bin gleich wieder da", "Ich bin gleich wieder da!")
+    assert not tr.unchanged("ich bin gleich wieder da", "I'll be right back")
+    assert not tr.unchanged("Hallo", "Hallo"), "names and greetings may stay"
+    t = tr.Translator.__new__(tr.Translator)
+    import threading
+    t._own_idle = threading.Event(); t._own_idle.set()
+    t.config, t._cache, t.db, t.last_fallback = {"provider": "openai", "openai": {"base_url": "http://x/v1"}}, {}, None, ""
+    t._llm = lambda outgoing: t.config["openai"]
+    t.uses_llm = lambda: True
+    t._own = lambda text, target, style="": text            # the service answers with the message itself
+    t._google = lambda text, target, timeout=0: "I'll be right back"
+    puts = []
+    t._db_put = lambda *a: puts.append(a)
+    t._db_get = lambda *a: None
+    assert t.translate("ich bin gleich wieder da", "en", outgoing=True) == "I'll be right back"
+    def offline(text, target, timeout=0):
+        raise tr.TranslationError("local only")
+    t._cache, t._google = {}, offline
+    assert t.translate("ich bin gleich wieder da", "en", outgoing=True) == "ich bin gleich wieder da"
+    assert puts == [("plain", "en", "ich bin gleich wieder da", "I'll be right back")], puts
+    la = main.localai
+    saved = (la.GPU_GB, la.GPU_SCALE)
+    try:
+        la.GPU_GB, la.GPU_SCALE, la._speeds[:] = la.GPU_AUTO, 1.0, []
+        assert not la.note_speed(104, 339, predicted_n=5, predicted_ms=647, restart=lambda: None)  # 7.7/s
+        assert la.note_speed(0, 0, timed_out=True, restart=lambda: None) and la.GPU_SCALE == 0.5
+    finally:
+        la.GPU_GB, la.GPU_SCALE = saved
+        la._speeds[:] = []
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)
