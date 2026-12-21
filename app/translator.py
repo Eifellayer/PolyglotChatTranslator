@@ -184,6 +184,8 @@ ROLEPLAY_PROMPT = (
     "rewritten message only. If the message is written in another language, it is translated: the answer is "
     "always in {language}.{character}"
 )
+RP_AGAIN = (" The last answer repeated the message almost word for word. Rewrite it clearly in the voice of the "
+            "character this time.")
 # Fork: who the player's character is in RP mode (chosen in the settings window).
 # (code, label in the settings window, description added to the instruction)
 RP_CHARACTERS = [
@@ -693,13 +695,27 @@ class Translator:
             game = "::" + (game.split(":") + ["", "", ""])[2]   # its race and class win over the game's
         key = ("rp:" + language + ":" + character + ":" + game + ":" + custom, text)
         if key not in self._cache:
-            try:
-                result = self._own(text, language, prompt=roleplay_prompt(language, character, custom, game))
-                result = tidy_roleplay(text, result)
-            except TranslationError:
+            log = logging.getLogger("bridge-trace")
+            prompt = roleplay_prompt(language, character, custom, game)
+            result, reason = "", ""
+            for attempt in range(2):                     # fork: a rewrite that says it word for word is asked again
+                try:
+                    result = tidy_roleplay(text, self._own(text, language, prompt=prompt))
+                except TranslationError as exc:
+                    result, reason = "", str(exc)
+                    break
+                if not unchanged(text, result):
+                    break
+                reason = "came back unchanged"
+                prompt += RP_AGAIN
+            if result and not plausible_roleplay(text, result):
+                reason, result = "answer too long (%d characters)" % len(result), ""
+            elif result and unchanged(text, result):
                 result = ""
-            if not plausible_roleplay(text, result):
-                result = text
+            if not result:
+                log.info("RP: wie getippt (%s)", reason or "empty answer")
+                return text                              # not cached: the next try asks again
+            log.info("RP: umgeschrieben (%d -> %d Zeichen)", len(text), len(result))
             if len(self._cache) > 500:
                 self._cache.clear()
             self._cache[key] = result

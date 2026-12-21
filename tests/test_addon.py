@@ -5300,6 +5300,25 @@ def test_fork_translate_only_with_language_and_rp():
         assert calls == [expected], (config, calls)
 
 
+def test_fork_rp_rewrite_that_comes_back_unchanged_is_asked_again():
+    """An RP message went out as typed. A rewrite that repeats the message is asked once more, a failure
+    is not kept, and the log says why."""
+    main = _bridge_main()
+    tr = main.translator
+    t = tr.Translator.__new__(tr.Translator)
+    t.config, t._cache, t.rp_profile = {"rp_character": "grim"}, {}, ""
+    t.uses_llm = lambda: True
+    answers, prompts = ["Immer diese Obdachlosen vor der Stadt.", "Kurwa, schon wieder dieses Gesindel vor dem Tor!"], []
+    t._own = lambda text, language, prompt="": (prompts.append(prompt), answers.pop(0))[1]
+    assert t.roleplay("immer diese obdachlosen vor der Stadt", "de") == "Kurwa, schon wieder dieses Gesindel vor dem Tor!"
+    assert len(prompts) == 2 and prompts[1].endswith(tr.RP_AGAIN)
+    def fails(text, language, prompt=""):
+        raise tr.TranslationError("Claude declined the message")
+    t._own = fails
+    assert t.roleplay("noch was anderes", "de") == "noch was anderes"
+    assert not any(key[1] == "noch was anderes" for key in t._cache), "a failure is asked again next time"
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)
