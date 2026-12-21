@@ -5224,6 +5224,7 @@ def test_fork_own_message_that_comes_back_unchanged():
     tr = main.translator
     assert tr.unchanged("ich bin gleich wieder da", "Ich bin gleich wieder da!")
     assert not tr.unchanged("ich bin gleich wieder da", "I'll be right back")
+    assert tr.unchanged("eigentlich ich", "Eigentlich ich."), "the message from the game"
     assert not tr.unchanged("Hallo", "Hallo"), "names and greetings may stay"
     t = tr.Translator.__new__(tr.Translator)
     import threading

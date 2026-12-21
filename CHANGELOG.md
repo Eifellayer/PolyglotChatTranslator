@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.43 – Auch kurze eigene Nachrichten werden nachgefragt
+
+- Die Nachfrage bei Google für unverändert zurückgekommene eigene Nachrichten greift schon ab zwei Wörtern (vorher drei). Anlass: „eigentlich ich“ ging trotz Englisch auf Deutsch raus.
+
 ## 1.0.42 – Unveränderte eigene Nachricht, langsame Grafikkarte besser erkannt
 
 - Kommt eine eigene Nachricht (ab drei Wörtern) Wort für Wort unverändert vom KI-Dienst zurück, obwohl eine andere Sprache gewählt ist, wird stattdessen Google gefragt. Unveränderte Ergebnisse landen nicht in der Übersetzungs-Datenbank. Anlass: Eine deutsche Nachricht ging trotz Englisch auf Deutsch raus.

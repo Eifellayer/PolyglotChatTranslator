@@ -240,11 +240,11 @@ def tidy_roleplay(original: str, rewritten: str) -> str:
 
 
 def unchanged(original: str, result: str) -> bool:
-    """Fork: a sentence of three or more words that came back word for word (letters and digits only)."""
+    """Fork: a message of two or more words that came back word for word (letters and digits only)."""
     def words(text):
         return re.findall(r"\w+", (text or "").lower())
     a = words(original)
-    return len(a) >= 3 and a == words(result)
+    return len(a) >= 2 and a == words(result)
 
 
 def plausible_roleplay(original: str, rewritten: str) -> bool:
