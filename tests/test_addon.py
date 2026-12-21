@@ -5322,6 +5322,7 @@ def test_fork_rp_rewrite_that_comes_back_unchanged_is_asked_again():
 def test_fork_rp_prompt_has_no_hiccups():
     prompt = _bridge_main().translator.roleplay_prompt("de", "grim", "Mia is always drunk", "")
     assert "hiccups" in prompt and "subtle" in prompt and "not a caricature" in prompt
+    assert "Never add insults" in prompt and "never mean" in prompt
 
 
 def _types_ns(**kw):
