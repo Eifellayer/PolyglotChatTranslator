@@ -5260,6 +5260,46 @@ def test_fork_translation_prompt_keeps_every_word():
     assert "'Yes, for the Horde!'" in prompt
 
 
+def test_fork_translate_only_with_language_and_rp():
+    """"Translate only" can write into a chosen language and in character (RP), e.g. German into German RP."""
+    main = _bridge_main()
+    assert main.channel_label(main.ONLY_TRANSLATE) == "Nur übersetzen ▾" or "▾" in main.channel_label(main.ONLY_TRANSLATE)
+    label = main.channel_label(main.ONLY_TRANSLATE, {"translate_only_target": "de", "translate_only_rp": True})
+    assert "DE" in label and "RP" in label and "…" not in label
+    calls = []
+
+    class Tr:
+        last_fallback = ""
+        def roleplay(self, text, language, game=""):
+            calls.append(("rp", language)); return "Bei Kurwa, ja!"
+        def translate(self, text, target, outgoing=False):
+            calls.append(("tr", target)); return "Hallo"
+        def translate_either(self, text, mine, other):
+            calls.append(("either", mine, other)); return "Hello"
+
+    main.set_clipboard = lambda text: True
+    app = main.App.__new__(main.App)
+    app.translator = Tr()
+    app._asking_name = False
+    written = []
+    app._write = written.append
+    app.events = type("Q", (), {"put": lambda self, item: item[1]()})()
+    app._submit = lambda work: work()
+    class Entry:
+        def __init__(self): self.value = "ja klar"
+        def get(self): return self.value
+        def delete(self, *_a): self.value = ""
+    for config, expected in (({}, ("either", "de", "en")),
+                             ({"translate_only_target": "fr"}, ("tr", "fr")),
+                             ({"translate_only_rp": True}, ("rp", "de")),
+                             ({"translate_only_rp": True, "translate_only_target": "en"}, ("rp", "en"))):
+        app.config = dict(main.DEFAULT_CONFIG, my_language="de", game_language="en", **config)
+        app.entry = Entry()
+        calls.clear()
+        app._entry_translate_only(None)
+        assert calls == [expected], (config, calls)
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

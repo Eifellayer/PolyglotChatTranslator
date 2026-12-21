@@ -102,6 +102,8 @@ DEFAULT_CONFIG = {
     "window_auto_send": True,
     "translation_db": True,
     "local_gpu_kind": "auto",                        # fork: auto (Vulkan) or nvidia (CUDA)                          # fork: known lines come from translations.db
+    "translate_only_target": "",                     # fork: "translate only": "" = my <-> game language
+    "translate_only_rp": False,                      # fork: "translate only" writes in character (RP)
     "window_channel": "",                            # pencereden yazılan mesajın kanalı ("" oyundaki kanal)
     "recent_whispers": [],                           # kanal menüsündeki son fısıltı alıcıları
     "style": "everyday",                             # yapay zekâ çevirisinin tarzı: everyday · plain · polite
@@ -304,11 +306,17 @@ def recipient_from_text(text: str) -> str:
     return " ".join(words)
 
 
-def channel_label(prefix: str) -> str:
+def channel_label(prefix: str, config: dict | None = None) -> str:
     """Kanal düğmesinin yazısı: 'Grup ▾', 'Fısıltı: Dark Mage ▾'."""
     name = whisper_name(prefix)
     if prefix == ONLY_TRANSLATE:
         label = tr("Translate only")
+        config = config or {}
+        target = config.get("translate_only_target") or ""
+        if target:
+            label += " → " + target.upper()
+        if config.get("translate_only_rp"):
+            label += " · RP"
     elif name:
         label = tr("Fısıltı: ") + name
     else:
@@ -1549,11 +1557,17 @@ class App:
             return "break"
         self.entry.delete(0, "end")
         my, other = self.config["my_language"], self.config["game_language"]
+        target, rp = self.config.get("translate_only_target") or "", bool(self.config.get("translate_only_rp"))
 
         def work():
             result = error = None
             try:
-                result = self.translator.translate_either(text, my, other)
+                if rp:                                   # fork: in character, in the chosen language
+                    result = self.translator.roleplay(text, target or my)
+                elif target:
+                    result = self.translator.translate(text, target)
+                else:
+                    result = self.translator.translate_either(text, my, other)
             except TranslationError as exc:
                 error = str(exc)
             self.translator.last_fallback = ""
@@ -2105,7 +2119,7 @@ class App:
         if self._asking_name:
             text, color = tr("Kime?"), GOLD
         else:
-            text = channel_label(saved_channel(self.config))
+            text = channel_label(saved_channel(self.config), self.config)
             color = GOLD if self.config.get("window_auto_send") or saved_channel(self.config) == ONLY_TRANSLATE else DIM
         self.channel_button.configure(text=text, fg=color)
 
@@ -2115,6 +2129,7 @@ class App:
         self.channel_var.set(saved_channel(self.config))
         menu.add_radiobutton(label=tr("Translate only (nothing goes into the game)"), value=ONLY_TRANSLATE,
                              variable=self.channel_var, command=lambda: self._set_channel(ONLY_TRANSLATE))
+        self._add_translate_only_options(menu)
         menu.add_separator()
         for prefix, label in CHANNELS:
             menu.add_radiobutton(label=tr(label) + (f"   {prefix}" if prefix else ""), value=prefix,
@@ -2126,6 +2141,28 @@ class App:
             menu.add_radiobutton(label=tr("Fısıltı: ") + name, value=prefix, variable=self.channel_var,
                                  command=lambda p=prefix: self._set_channel(p))
         menu.tk_popup(event.x_root, event.y_root)
+
+    def _add_translate_only_options(self, menu):
+        """Fork: language and RP mode for "translate only", right below it in the channel menu."""
+        languages = tk.Menu(menu, tearoff=0)
+        self.only_target_var = tk.StringVar(value=self.config.get("translate_only_target") or "")
+        languages.add_radiobutton(label=tr("Automatic (my language ↔ game language)"), value="",
+                                  variable=self.only_target_var, command=lambda: self._set_translate_only(target=""))
+        for code, turkish, english in translator.LANGUAGES:
+            languages.add_radiobutton(label=i18n.language_name(code, turkish, english), value=code,
+                                      variable=self.only_target_var,
+                                      command=lambda c=code: self._set_translate_only(target=c))
+        menu.add_cascade(label="      " + tr("Translate into"), menu=languages)
+        self.only_rp_var = tk.BooleanVar(value=bool(self.config.get("translate_only_rp")))
+        menu.add_checkbutton(label="      " + tr("RP mode (in character)"), variable=self.only_rp_var,
+                             command=lambda: self._set_translate_only(rp=self.only_rp_var.get()))
+
+    def _set_translate_only(self, target=None, rp=None):
+        if target is not None:
+            self.config["translate_only_target"] = target
+        if rp is not None:
+            self.config["translate_only_rp"] = bool(rp)
+        self._set_channel(ONLY_TRANSLATE)               # choosing an option also switches to translate only
 
     def _set_channel(self, prefix: str):
         self.config["window_channel"] = prefix
@@ -2166,6 +2203,8 @@ class App:
         if fresh is None:
             return
         fresh["window_channel"] = saved_channel(self.config)
+        for key in ("translate_only_target", "translate_only_rp"):
+            fresh[key] = self.config.get(key, DEFAULT_CONFIG[key])
         fresh["recent_whispers"] = remember_recipient(self.config.get("recent_whispers"), "")
         try:
             save_config(fresh)

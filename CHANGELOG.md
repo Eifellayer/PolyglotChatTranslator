@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.45 – „Nur übersetzen“ mit Sprache und RP
+
+- Im Kanal-Menü des Programmfensters stehen unter „Nur übersetzen“ jetzt „Übersetzen in“ (Automatisch oder eine feste Sprache) und „RP-Modus (in der Rolle)“. So lässt sich zum Beispiel ein deutscher Text auf Deutsch in der Rolle umschreiben. Der Kanal-Knopf zeigt die Wahl an.
+
 ## 1.0.44 – Kein Wort geht verloren
 
 - Die KI-Anweisung verlangt jetzt ausdrücklich, jeden Teil der Nachricht zu übersetzen: Ja, Nein, Grüße und kurze Ausrufe fallen nicht mehr weg, und eine Nachricht wird nicht zu einem bekannten Spruch verkürzt (aus „Ja für die Horde“ wurde nur „For the Horde!“).
