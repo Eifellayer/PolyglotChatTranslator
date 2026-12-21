@@ -93,7 +93,8 @@ LLM_PROMPT = (
     "unchanged, brackets included. Never put square brackets around anything yourself. A capitalised "
     "word is not automatically a name (German capitalises every noun): translate ordinary words. "
     + WOW_SLANG +
-    "Reply with the translation only, no quotes or notes. {style}"
+    "Reply with the translation only, no quotes or notes, and never comment on or correct your own "
+    "answer. {style}"
 )
 # Konuşma tarzı (ayar penceresinde seçilir; yalnızca yapay zekâ servislerinde geçerli; Google tek tarzda çevirir).
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesine eklenen tarif)
@@ -254,6 +255,11 @@ def unchanged(original: str, result: str) -> bool:
         return re.findall(r"\w+", (text or "").lower())
     a = words(original)
     return len(a) >= 2 and a == words(result)
+
+
+def rambling(original: str, result: str) -> bool:
+    """Fork: a translation far longer than the message, as when a model explains or corrects itself."""
+    return len((result or "").strip()) > 2 * len(original.strip()) + 30
 
 
 def plausible_roleplay(original: str, rewritten: str) -> bool:
@@ -616,6 +622,16 @@ class Translator:
                     try:
                         result = self._google(text, target) or result
                     except TranslationError:             # local only: nothing else to ask
+                        pass
+                elif outgoing and rambling(text, result):
+                    # Fork: the model commented on or corrected its own answer ("that's wrong, translating
+                    # properly ..."), and all of it would have gone into the game.
+                    logging.getLogger("bridge-trace").info("eigene Nachricht: Antwort zu lang (%d -> %d), Google",
+                                                           len(text), len(result))
+                    self.last_fallback = tr("The translation came back much too long")
+                    try:
+                        result = self._google(text, target) or result
+                    except TranslationError:
                         pass
             else:
                 result = google(text, target)

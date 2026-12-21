@@ -5325,6 +5325,16 @@ def test_fork_rp_prompt_has_no_hiccups():
     assert "Never add insults" in prompt and "never mean" in prompt
 
 
+def test_fork_own_translation_that_rambles_goes_to_google():
+    """Seen in the game: 'ok hier sind keine' went out as a translation plus the model correcting itself."""
+    tr = _bridge_main().translator
+    bad = "ok, hier eine kontrolle, that's wrong. Translating properly ok, there are none here"
+    assert tr.rambling("ok hier sind keine", bad)
+    assert not tr.rambling("ok hier sind keine", "ok, there are none here")
+    assert not tr.rambling("gz", "congrats!")
+    assert "never comment on or correct your own" in tr.system_prompt("en")
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

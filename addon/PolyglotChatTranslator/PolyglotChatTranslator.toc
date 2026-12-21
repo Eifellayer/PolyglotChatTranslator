@@ -3,7 +3,7 @@
 ## Notes: Translates the chat into your language, with an optional local AI (works together with the desktop program). Command: /pct
 ## Notes-deDE: Übersetzt den Chat in deine Sprache, auf Wunsch mit lokaler KI (arbeitet mit dem Windows-Programm zusammen). Befehl: /pct
 ## Notes-trTR: Sohbet çevirisi (masaüstü uygulamasıyla birlikte çalışır). Komut: /pct
-## Version: 1.0.48
+## Version: 1.0.49
 ## Author: Eifellayer (based on TranslateForever by PlusWorks Studio)
 ## X-Website: https://github.com/Eifellayer/PolyglotChatTranslator
 ## X-License: MIT

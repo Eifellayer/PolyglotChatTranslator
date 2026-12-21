@@ -311,6 +311,7 @@ DE.update({
     'Own messages:': 'Eigene Nachrichten:',
     'Compare models': 'Modelle vergleichen',
     'The translation came back unchanged': 'Die Übersetzung kam unverändert zurück',
+    'The translation came back much too long': 'Die Übersetzung kam viel zu lang zurück',
     'Take my character from Total RP 3 (automatic)': 'Charakter aus Total RP 3 übernehmen (automatisch)',
     'Role or background': 'Rolle oder Hintergrund',
     'Your active Total RP 3 profile is the role (name, race, class, personality). The text field is only used if Total RP 3 is not installed.': 'Dein aktives Total-RP-3-Profil ist die Rolle (Name, Volk, Klasse, Persönlichkeit). Das Textfeld gilt nur, wenn Total RP 3 nicht installiert ist.',
