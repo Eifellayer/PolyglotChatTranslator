@@ -5335,6 +5335,29 @@ def test_fork_own_translation_that_rambles_goes_to_google():
     assert "never comment on or correct your own" in tr.system_prompt("en")
 
 
+def test_fork_whispers_from_wim_are_translated_too():
+    """WIM sends whispers from its own windows, past the chat box: they went out untranslated and without RP."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true, rpMode = true")
+    lua.execute("SENT = {}; WIM = { SendSplitMessage = function(p, h, msg, channel, extra, to) "
+                "table.insert(SENT, channel .. '|' .. tostring(to) .. '|' .. msg) end }")
+    tf = g.PolyglotChatTranslator
+    tf.F.HookWIM()
+    g.WIM.SendSplitMessage("ALERT", "WIM", "na wie gehts dir", "WHISPER", None, "Thrall")
+    frame = bridge.decode(screen(g))
+    assert len(list(g.SENT.values())) == 0, "taken over: the program types it"
+    assert frame and frame.text.startswith("rp:de") and frame.text.endswith("\nna wie gehts dir"), frame
+    assert "/w Thrall" in frame.text
+    g.WIM.SendSplitMessage("ALERT", "WIM", "hi", "PARTY", None, None)
+    assert list(g.SENT.values()) == ["PARTY|nil|hi"], "other kinds are left to WIM"
+    tf.F.HookWIM()
+    lua2, g2 = _fork_boot(", bridgeFork = true, autosend = true")
+    lua2.execute("SENT = {}; WIM = { SendSplitMessage = function(p, h, msg, channel, extra, to) "
+                 "table.insert(SENT, channel .. '|' .. tostring(to) .. '|' .. msg) end }")
+    g2.PolyglotChatTranslator.F.HookWIM()
+    g2.WIM.SendSplitMessage("ALERT", "WIM", "!so wie getippt", "WHISPER", None, "Thrall")
+    assert list(g2.SENT.values()) == ["WHISPER|Thrall|so wie getippt"], list(g2.SENT.values())
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

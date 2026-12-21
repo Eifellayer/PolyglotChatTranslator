@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.50 – Flüstern aus WIM
+
+- Flüsternachrichten aus den Fenstern des Addons WIM gingen bisher am Übersetzer vorbei. Jetzt werden sie wie im normalen Chat übersetzt, im RP-Modus umgeschrieben oder auf Rechtschreibung geprüft; „!“ am Anfang schickt sie wie getippt.
+
 ## 1.0.49 – Keine Selbstkorrektur im Chat
 
 - Schrieb die KI bei einer eigenen Nachricht ihre Übersetzung samt Korrektur zurück („that's wrong. Translating properly …“), ging alles in den Chat. Jetzt fragt das Programm bei einer viel zu langen Antwort Google, und die Anweisung verbietet Kommentare zur eigenen Antwort.

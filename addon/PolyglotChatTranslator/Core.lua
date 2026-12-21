@@ -2124,6 +2124,35 @@ local function SetupOutgoing()
     end
     EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", Safe(OnPreSendText), TF)
     EventRegistry:RegisterCallback("ChatFrame.OnEditBoxFocusLost", Safe(OnFocusLost), TF)
+    F.HookWIM()
+end
+
+-- Fork: WIM sends whispers from its own windows, past the chat box and so past OnPreSendText. Its send
+-- function is wrapped: the whisper goes through the same path as one typed in the chat box (translation,
+-- RP, spelling); emptied there, it is not sent, and the program types it into the chat box as "/w name".
+function F.WimBox(text, to)
+    local box = { text = text }
+    function box:GetText() return self.text end
+    function box:SetText(value) self.text = value or "" end
+    function box:GetChatType() return "WHISPER" end
+    function box:GetAttribute(key) if key == "tellTarget" then return to end end
+    return box
+end
+
+function F.HookWIM()
+    local wim = _G.WIM
+    if F.wimHooked or type(wim) ~= "table" or type(wim.SendSplitMessage) ~= "function" then return end
+    F.wimHooked = true
+    local original = wim.SendSplitMessage
+    wim.SendSplitMessage = function(priority, header, msg, channel, extra, to, ...)
+        if channel == "WHISPER" and type(msg) == "string" and type(to) == "string" and to ~= "" then
+            local box = F.WimBox(msg, to)
+            local ok = pcall(OnPreSendText, nil, box)
+            if ok then msg = box.text end
+            if not msg:find("%S") then return end         -- taken over: the translation follows
+        end
+        return original(priority, header, msg, channel, extra, to, ...)
+    end
 end
 
 --------------------------------------------------------------------------------------------
