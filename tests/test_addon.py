@@ -5319,6 +5319,11 @@ def test_fork_rp_rewrite_that_comes_back_unchanged_is_asked_again():
     assert not any(key[1] == "noch was anderes" for key in t._cache), "a failure is asked again next time"
 
 
+def test_fork_rp_prompt_has_no_hiccups():
+    prompt = _bridge_main().translator.roleplay_prompt("de", "grim", "Mia is always drunk", "")
+    assert "hiccups" in prompt and "subtle" in prompt and "not a caricature" in prompt
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

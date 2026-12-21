@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.47 – RP dezenter
+
+- Der RP-Modus schreibt die Figur dezenter: ein Hauch ihrer Art statt einer Karikatur, und keine Geräusche wie „hicks“, kein Lallen und keine *Aktionen*, auch wenn die Figur trinkt.
+
 ## 1.0.46 – RP-Modus zuverlässiger
 
 - Kommt eine RP-Nachricht fast wortgleich zurück, fragt das Programm die KI ein zweites Mal mit dem Hinweis, wirklich in der Rolle zu schreiben.
