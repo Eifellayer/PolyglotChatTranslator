@@ -1503,9 +1503,36 @@ function F.PushArrived(lineID, what, result)
     ShowResult(m, result, m.frame, F.FromNote(source or m.guess))
 end
 
+-- Announcements other addons write into the chat, often in two languages at once. They start with the
+-- addon's name: not translated on their own and no hint at the sender's language. The link stays.
+-- To add one, put the start of its messages here in lower case, as its own code writes it. Not every
+-- "[...]" counts: "[LFM]" or an item name at the start is a normal message.
+F.ADDON_TAGS = {
+    "[healer alerts]", "[healer protection]", "[brimful]",                     -- healers
+    "<dbm>", "[bigwigs]", "[littlewigs]",                                      -- boss fights
+    "details!", "skada:", "recount -",                                         -- damage meters
+    "questie:", "questie :", "gargul :",                                       -- quests, loot
+    "[worldbuffs]", "[novaworldbuffs]", "[nit]",
+}
+
+function F.AddonLine(text)
+    local start = text:gsub("^%s+", "")
+    local count = 1
+    while count > 0 do start, count = start:gsub("^{[^}]*}%s*", "") end        -- raid markers: "{rt1} Questie: "
+    start = start:lower()
+    for _, tag in ipairs(F.ADDON_TAGS) do
+        if start:sub(1, #tag) == tag then return true end
+    end
+    return false
+end
+
 -- Called once for each new chat line (MessageFilter). m: the remembered line.
 function TF.AutoIncoming(lineID, m, chatFrame)
     if not (DB and m and F.Detect) or m.foreign then return end
+    if F.AddonLine(m.text) then
+        F.Log("line from %s: message of an addon, left alone (%s)", tostring(m.author), Utf8Cut(m.text, 40))
+        return
+    end
     local lang, sure, words = F.Detect.Language(m.text)
     -- A single word shared with my language is no proof ("im running" has the German "im"): the line
     -- counts as unknown, is not tagged as my language, and the program decides.

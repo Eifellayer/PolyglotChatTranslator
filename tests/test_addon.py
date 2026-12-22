@@ -5427,6 +5427,36 @@ def test_fork_incoming_lines_pause_in_combat_and_own_messages_do_not():
         assert [t.split("|")[0] for t in seen] == ["11", "12"], (push, seen)
 
 
+def test_fork_messages_of_other_addons_are_not_translated():
+    lua, g = _fork_boot(", autoIn = true, autoInEnglish = true")
+    _alive(g)
+    drain(g)
+    tf = g.PolyglotChatTranslator
+    for i, text in enumerate(("[Healer Alerts] Fast kein Mana mehr! / I am almost out of mana!",
+                              "[Healer Alerts] I cannot heal you, you are out of my line of sight",
+                              "[Healer Protection] I am almost out of mana, please wait for me",
+                              "{star} [Brimful] I have aggro, please help me with this one",
+                              "<DBM> I am busy fighting against the boss right now",
+                              "[BigWigs] I am busy fighting against the boss right now",
+                              "{rt1} Questie : I have accepted the quest for the wolves",
+                              "{rt3} Gargul : You can now roll for the next item",
+                              "Details!: Damage done for the last fight of the group",
+                              "Skada: Damage for the last fight of the group:",
+                              "Recount - Damage done for the last fight of the group",
+                              "[WorldBuffs] The buff will drop in one minute")):
+        g.Filter("CHAT_MSG_PARTY", text, "Lena", 40 + i, "Player-1-OTHER")
+        assert bridge.decode(screen(g)) is None, text
+    assert tf.PlayerLanguage("Lena") is None, "says nothing about what the player writes"
+    for i, text in enumerate(("I am almost out of mana, please wait for me",
+                              "[LFM] we need one more healer for the dungeon",
+                              "[Thunderfury] is what you should have taken from him",
+                              "the details of this quest are in the book")):
+        g.Filter("CHAT_MSG_PARTY", text, "Lena", 80 + i, "Player-1-OTHER")
+        frame = bridge.decode(screen(g))
+        assert frame.kind == bridge.KIND_PREFETCH and text in frame.text, "typed lines are translated as before"
+        drain(g)
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.54 – Meldungen anderer Addons bleiben unangetastet
+
+- Chat-Meldungen, die ein anderes Addon schreibt, werden nicht mehr automatisch übersetzt. Erkannt werden sie am Kennzeichen am Anfang: Healer Alerts, Healer Protection, Brimful, DBM, BigWigs, LittleWigs, Details!, Skada, Recount, Questie, Gargul, Nova World Buffs und Nova Instance Tracker. Solche Meldungen zählen auch nicht mehr als Hinweis darauf, welche Sprache ein Spieler schreibt. Der Link zum Übersetzen bleibt.
+
 ## 1.0.53 – Eingehende Übersetzungen pausieren im Kampf
 
 - Eingehende Zeilen werden im Kampf nicht mehr übersetzt, sondern gesammelt und direkt danach nachgeholt (die letzten 30). Eigene Nachrichten werden auch im Kampf übersetzt, mit und ohne RP.
