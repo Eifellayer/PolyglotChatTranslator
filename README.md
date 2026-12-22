@@ -54,7 +54,7 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 - In Schlachtfeldern, Bosskämpfen und Mythisch+ verbirgt das Spiel den Chat vor Addons. Dort geht keine Übersetzung.
 - Die eingebaute Spracherkennung ist eine Schätzung anhand häufiger Wörter und Schriftzeichen. Die genaue Sprache meldet das Windows-Programm mit der Übersetzung zurück.
 - Die Questpakete des Originals gehören nicht zu diesem Addon. Quests übersetzt das Windows-Programm.
-- **Die lokale KI rechnet auf deinem eigenen PC.** Kommen viele Chatzeilen auf einmal, kann das Spiel ruckeln und Übersetzungen kommen verspätet, je nach gewähltem Modell. Dann in den Einstellungen des Programms ein kleineres Modell wählen (zum Beispiel Gemma 4 E4B) oder einen Online-Dienst.
+- **Die lokale KI rechnet auf deinem eigenen PC.** Kommen viele Chatzeilen auf einmal, kann das Spiel ruckeln und Übersetzungen kommen verspätet, je nach gewähltem Modell. Dann in den Einstellungen des Programms ein kleineres Modell wählen (zum Beispiel Gemma 4 E4B) oder einen Online-Dienst. Speicher belegt sie nur, solange deine Figur in der Spielwelt ist. Ohne Spiel lädt sie erst, wenn du im Programm etwas übersetzt, und verschwindet nach fünf Minuten ohne Benutzung wieder.
 
 ## Hinweis zu den Regeln des Spiels
 

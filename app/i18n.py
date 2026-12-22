@@ -448,6 +448,7 @@ DE.update({
     'To use it: Settings > Translation service > Built-in local AI, then Save.': 'Zum Benutzen: Einstellungen > Übersetzungsdienst > Eingebaute lokale KI, dann Speichern.',
     'Runs on this computer with no internet, on the processor and normal RAM only, while the program runs. Slower than an online service: a chat line takes a few seconds.': 'Läuft auf diesem Rechner ohne Internet, nur auf Prozessor und normalem Arbeitsspeicher, solange das Programm läuft. Langsamer als ein Online-Dienst: eine Chatzeile braucht ein paar Sekunden.',
     'Loading the local AI… (takes a moment after the start)': 'Lokale KI wird geladen… (dauert nach dem Start einen Moment)',
+    'The local AI is loaded once your character is in the game world, or when you translate something here.': 'Die lokale KI wird geladen, sobald deine Figur in der Spielwelt ist oder wenn du hier etwas übersetzt.',
     '✔ Local AI ready.': '✔ Lokale KI bereit.',
     'The local AI could not be started: {}': 'Die lokale KI ließ sich nicht starten: {}',
     'The local AI is not set up yet: Settings > Translation service > Set up local AI.': 'Die lokale KI ist noch nicht eingerichtet: Einstellungen > Übersetzungsdienst > Lokale KI einrichten.',

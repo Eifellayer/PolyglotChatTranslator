@@ -480,6 +480,31 @@ MARKER_GAP = 12                                      # köprü penceresi oyunun 
 CF_UNICODETEXT, GMEM_MOVEABLE, ERROR_ALREADY_EXISTS = 13, 0x0002, 183
 
 
+def enter_world(app) -> None:
+    """Fork: called for every frame of the addon. Addons only run with a character in the game world, so the
+    first frame is the moment to load the local AI (the game's window is there much earlier)."""
+    hwnd = getattr(getattr(app, "reader", None), "hwnd", None)
+    if not hwnd or getattr(app, "game_world", None) == hwnd:
+        return
+    known, app.game_world = getattr(app, "game_world", None), hwnd
+    if known is None and app.config.get("service") == "builtin":
+        trace.info("in the game world: loading the local AI")
+        app._start_local_ai()
+
+
+def leave_world(app, missing: int = 0) -> int:
+    """Fork: called every few seconds. The game counts as closed when its window no longer exists twice in a
+    row; a minimized game still has one. Returns how often it was missing so far."""
+    hwnd = getattr(app, "game_world", None)
+    if not hwnd or bridge.user32.IsWindow(hwnd):
+        return 0
+    if missing < 1:
+        return missing + 1
+    app.game_world, localai.KEEP = None, False
+    trace.info("the game was closed")
+    return 0
+
+
 def remember_rp(app, key: str, value: str) -> None:
     """Fork: keeps what the addon said about the character, so RP works while the game is closed, too."""
     if app.config.get(key, "") == value:
@@ -766,7 +791,10 @@ class App:
                              "yalnızca çevirip panoya koyar, Esc vazgeçer."), "note")])
 
         self._write([self._provider_note()])
+        localai.ON_LOAD = lambda: self.events.put(("done", lambda: self._write(
+            [(tr("Loading the local AI… (takes a moment after the start)"), "note")])))
         self._start_local_ai()
+        threading.Thread(target=self._watch_local_ai, daemon=True, name="local-ai-idle").start()
         if imported_from:
             self._write([(tr("Eski kopyanın ayarları alındı: {}").format(imported_from), "note")])
         self._auto_shortcuts()
@@ -1348,6 +1376,7 @@ class App:
                 return
             self._use_local()
         if self.config.get("service") != "builtin" or self.config.get("provider") != "openai":
+            localai.KEEP = False
             localai.stop()
             return
         self._local_choice()
@@ -1358,14 +1387,6 @@ class App:
         # One at a time (only with loading on demand): the second model translates all while it is loaded
         localai.OUT_EXCLUSIVE = bool(localai.OUT_ON_DEMAND and self.config.get("local_out_exclusive"))
         self.translator.chat_moved = localai.chat_moved if localai.OUT_EXCLUSIVE else None
-        if localai.OUT_ON_DEMAND and not getattr(self, "_idle_watch", None):
-            def watch():
-                while True:
-                    time.sleep(30)
-                    if localai.unload_idle():
-                        trace.info("local AI: second model unloaded (no own message for a while)")
-            self._idle_watch = threading.Thread(target=watch, daemon=True, name="local-ai-idle")
-            self._idle_watch.start()
         chat_only = False
         if not localai.installed_all():
             # Fork: fetch what is missing in the background; the AI starts by itself afterwards
@@ -1376,6 +1397,13 @@ class App:
             if not localai.installed():
                 return
             chat_only = True                             # the chat model is there: it translates meanwhile
+        # Only a character in the game world keeps the AI loaded (enter_world starts it then). Until then
+        # it takes no memory; a text typed here loads it for a while (localai.need).
+        localai.KEEP = bool(getattr(self, "game_world", None))
+        if not localai.KEEP:
+            self._write([(tr("The local AI is loaded once your character is in the game world, or when you translate something here."), "note")])
+            threading.Thread(target=localai.rest, daemon=True, name="local-ai").start()
+            return
         self._write([(tr("Loading the local AI… (takes a moment after the start)"), "note")])
 
         def work():
@@ -1384,10 +1412,27 @@ class App:
                 message = (tr("✔ Local AI ready."), "note")
             except Exception as exc:  # noqa: BLE001
                 logging.warning("local AI: %s", exc)
+                if not localai.KEEP:                     # the game was closed while it was loading
+                    return
                 message = (tr("The local AI could not be started: {}").format(tr(str(exc))), "error")
             self.events.put(("done", lambda: self._write([message])))
 
         threading.Thread(target=work, daemon=True, name="local-ai").start()
+
+    def _watch_local_ai(self):
+        """Fork: unloads the local AI when the game is closed, or some minutes after the last text that
+        was translated without the game."""
+        missing = 0
+        while True:
+            time.sleep(5)
+            try:
+                missing = leave_world(self, missing)
+                gone = localai.tidy()
+                if gone:
+                    trace.info("local AI: %s", "second model unloaded (no own message for a while)" if gone == "second"
+                               else "unloaded (the game is closed or nothing was translated for a while)")
+            except Exception:  # noqa: BLE001 - the watch must go on
+                logging.exception("local AI watch")
 
     def open_translate(self):
         try:
@@ -1604,6 +1649,7 @@ class App:
         return "break"                                   # Enter'ın oyuna gönderme işi çalışmasın
 
     def _on_frame(self, frame: bridge.Frame):
+        enter_world(self)
         my, game = self.config["my_language"], self.config["game_language"]
         trace.info("kare tür=%d sıra=%d uzunluk=%d", frame.kind, frame.seq, len(frame.text))
         if frame.kind == bridge.KIND_READY and frame.text == "chat":   # fork: chat box open for an own message

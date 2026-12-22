@@ -30,7 +30,7 @@ MODES = (("local", "Local AI (on this computer)"), ("service", "Same service as 
 
 def run(app, text: str, target: str, mode: str = "local") -> tuple[str, str]:
     """Translates text into target; returns (translation, detected source code or '').
-    mode "local": the built-in local AI, started here if the chat uses another service."""
+    mode "local": the built-in local AI, loaded for this if it is not running (localai.need)."""
     if mode != "local":
         return app.translator.translate_detect(text, target)
     if not localai.installed():
@@ -38,8 +38,6 @@ def run(app, text: str, target: str, mode: str = "local") -> tuple[str, str]:
     if app.translator.offline() and app.config.get("service") == "builtin":
         settings = dict(app.translator._chat_llm(wait=False))
     else:
-        if not localai.running_model():
-            localai.start(wait=LOCAL_TIMEOUT, second=False)
         settings = localai.settings()
     return translator.openai_compatible(text, target, settings, timeout=LOCAL_TIMEOUT), ""
 

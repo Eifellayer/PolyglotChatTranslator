@@ -3823,7 +3823,7 @@ def test_fork_first_start_choices_and_local_ai_switch():
     written, saved, started = [], [], []
     app = SimpleNamespace(config=json.loads(json.dumps(main.DEFAULT_CONFIG)), _write=written.extend,
                           translator=SimpleNamespace(clear_cache=lambda: None, out_ready=None),
-                          events=SimpleNamespace(put=lambda item: item[1]()), _idle_watch=True)
+                          events=SimpleNamespace(put=lambda item: item[1]()), game_world=1)
     for name in ("choose_local", "choose_online", "_start_local_ai", "_local_choice", "_use_local", "local_setup", "_local_setup_done"):
         setattr(app, name, getattr(main.App, name).__get__(app))
     real = (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb)
@@ -4876,7 +4876,7 @@ def test_fork_translate_window_uses_the_local_ai_by_default():
     main = _bridge_main()
     qt = main.quicktranslate
     la, tl = qt.localai, qt.translator
-    saved = la.installed, la.running_model, la.start, tl.openai_compatible
+    saved = la.installed, tl.openai_compatible
     calls = []
     class Tr:
         def offline(self):
@@ -4894,16 +4894,14 @@ def test_fork_translate_window_uses_the_local_ai_by_default():
         except tl.TranslationError:
             pass
         la.installed = lambda root=None, out=False: True
-        la.running_model = lambda timeout=1.0, out=False: ""
-        la.start = lambda **kw: calls.append(("start", kw.get("second")))
         tl.openai_compatible = lambda text, target, settings, **kw: (calls.append(("local", settings["base_url"])), "rechts")[1]
         assert qt.run(app, "go right", "de") == ("rechts", "")
-        assert calls[0] == ("start", False) and calls[1][0] == "local" and str(la.PORT) in calls[1][1]
+        assert calls[0][0] == "local" and str(la.PORT) in calls[0][1]    # openai_compatible loads it (localai.need)
         assert qt.run(app, "hello", "de", "service") == ("Hallo", "en")
         assert calls[-1] == ("service", "hello", "de")
         assert [key for key, _ in qt.MODES] == ["local", "service"]
     finally:
-        la.installed, la.running_model, la.start, tl.openai_compatible = saved
+        la.installed, tl.openai_compatible = saved
     source = open(os.path.join(ROOT, "app", "main.pyw"), encoding="utf-8").read()
     assert "Translate text..." in source and "open_translate" in source
     i18n = open(os.path.join(ROOT, "app", "i18n.py"), encoding="utf-8").read()
@@ -5455,6 +5453,92 @@ def test_fork_messages_of_other_addons_are_not_translated():
         frame = bridge.decode(screen(g))
         assert frame.kind == bridge.KIND_PREFETCH and text in frame.text, "typed lines are translated as before"
         drain(g)
+
+
+def test_fork_local_ai_is_loaded_only_while_it_is_needed():
+    from types import SimpleNamespace
+    import time as _t
+    main = _bridge_main()
+    la, tl = main.localai, main.translator
+    calls, notes = [], []
+    healthy = {"on": False}
+    names = ("installed", "installed_all", "_healthy_port", "start", "stop", "rest", "KEEP", "ON_LOAD", "_used", "_out_loading",
+             "unload_idle")
+    real = {n: getattr(la, n) for n in names}
+    real_post, real_window = tl._post, main.bridge.user32
+    window = {"open": True}
+    processes = dict(la._processes)
+
+    def start(*a, **k):
+        calls.append(("start", k.get("second"), k.get("first", True)))
+        healthy["on"] = True
+        la._processes[la.PORT] = "process"
+
+    def stop():
+        calls.append("stop")
+        healthy["on"] = False
+        la._processes.clear()
+    la.installed = la.installed_all = lambda root=None, out=False: True
+    la._healthy_port = lambda port, timeout=1.0: healthy["on"]
+    la.start, la.stop, la.rest = start, stop, stop
+    la.unload_idle = lambda now=None: False
+    la.KEEP, la._used, la._out_loading = False, float("-inf"), False
+    la.ON_LOAD = lambda: notes.append("loading")
+    la._processes.clear()
+    tl._post = lambda *a, **k: {"choices": [{"message": {"content": "hallo"}}]}
+    main.bridge.user32 = SimpleNamespace(IsWindow=lambda hwnd: window["open"])
+
+    def settle():
+        for _ in range(100):
+            if not any(t.name == "local-ai" for t in main.threading.enumerate()):
+                return
+            _t.sleep(0.01)
+    config = {**json.loads(json.dumps(main.DEFAULT_CONFIG)), "service": "builtin", "provider": "openai", "openai": la.settings()}
+    app = SimpleNamespace(config=config, _write=lambda parts: notes.extend(t for t, _tag in parts), reader=SimpleNamespace(hwnd=77),
+                          translator=SimpleNamespace(), events=SimpleNamespace(put=lambda item: item[1]()))
+    for name in ("_start_local_ai", "_local_choice"):
+        setattr(app, name, getattr(main.App, name).__get__(app))
+    try:
+        app._start_local_ai()                            # the program starts, or only the game's window is there
+        settle()
+        assert not [c for c in calls if c != "stop"], "nothing is loaded yet"
+        # a text without the game loads the model, which leaves after five minutes without use
+        assert tl.openai_compatible("hi", "de", la.settings()) == "hallo"
+        assert calls[-1] == ("start", False, True) and notes[-1] == "loading"
+        count = len(calls)
+        tl.openai_compatible("hi", "de", la.settings())
+        assert len(calls) == count, "loaded once"
+        assert la.IDLE == 300 and la.tidy(_t.monotonic() + 290) == "" and la.tidy(_t.monotonic() + 301) == "all"
+        assert calls[-1] == "stop"
+        # the first frame of the addon: the character is in the game world
+        main.enter_world(app)
+        settle()
+        assert la.KEEP and calls[-1][0] == "start"
+        count = len(calls)
+        main.enter_world(app)
+        settle()
+        assert len(calls) == count, "only once"
+        assert la.tidy(_t.monotonic() + 9999) == "", "stays loaded while the game runs"
+        missing = main.leave_world(app, 0)
+        assert missing == 0 and la.KEEP, "minimized: the window still exists"
+        window["open"] = False
+        missing = main.leave_world(app, 0)
+        assert missing == 1 and la.KEEP
+        assert main.leave_world(app, missing) == 0 and not la.KEEP and app.game_world is None
+        la._used = float("-inf")
+        assert la.tidy() == "all" and calls[-1] == "stop", "game closed: the memory is free at once"
+        # another address is none of its business
+        count = len(calls)
+        tl.openai_compatible("hi", "de", {"base_url": "http://127.0.0.1:11434/v1", "model": "x"})
+        assert len(calls) == count
+    finally:
+        for n, value in real.items():
+            setattr(la, n, value)
+        tl._post, main.bridge.user32 = real_post, real_window
+        la._processes.clear()
+        la._processes.update(processes)
+    i18n = sys.modules.get("i18n") or __import__("i18n")
+    assert "The local AI is loaded once your character is in the game world, or when you translate something here." in i18n.DE
 
 
 def _types_ns(**kw):

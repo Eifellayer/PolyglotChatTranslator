@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.55 – Lokale KI belegt nur noch Speicher, wenn sie gebraucht wird
+
+- Die lokale KI wird erst geladen, wenn die Figur in der Spielwelt ist, nicht mehr beim Start des Programms, beim Start von WoW oder in der Charakterauswahl.
+- Ist WoW geschlossen, wird sie nach wenigen Sekunden entladen, auch wenn das Programm offen bleibt. Ein minimiertes Spiel zählt weiter als offen.
+- Wer ohne Spiel im Programm etwas übersetzt, lädt sie in diesem Moment. Nach fünf Minuten ohne Benutzung wird sie wieder entladen.
+
 ## 1.0.54 – Meldungen anderer Addons bleiben unangetastet
 
 - Chat-Meldungen, die ein anderes Addon schreibt, werden nicht mehr automatisch übersetzt. Erkannt werden sie am Kennzeichen am Anfang: Healer Alerts, Healer Protection, Brimful, DBM, BigWigs, LittleWigs, Details!, Skada, Recount, Questie, Gargul, Nova World Buffs und Nova Instance Tracker. Solche Meldungen zählen auch nicht mehr als Hinweis darauf, welche Sprache ein Spieler schreibt. Der Link zum Übersetzen bleibt.

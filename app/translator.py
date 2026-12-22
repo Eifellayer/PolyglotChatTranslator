@@ -443,6 +443,15 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
     if (urllib.parse.urlparse(base_url).hostname or "") in ("localhost", "127.0.0.1", "::1"):
         if not exact:
             timeout = max(timeout, LOCAL_TIMEOUT)        # fork: local models on the CPU are slower
+        # Fork: the built-in AI is loaded only when it is needed. In the game an own message has a time
+        # limit, and loading counts against it; anywhere else the text simply waits.
+        limited, began = exact and localai.KEEP, time.monotonic()
+        try:
+            localai.need(urllib.parse.urlparse(base_url).port, timeout if limited else localai.LOAD_WAIT)
+        except (localai.LocalAIError, OSError) as exc:
+            raise TranslationError(tr("The local AI could not be started: {}").format(tr(str(exc)))) from exc
+        if limited:
+            timeout = max(1.0, timeout - (time.monotonic() - began))
     if api_key:
         headers["Authorization"] = "Bearer " + api_key
     try:

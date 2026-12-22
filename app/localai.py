@@ -826,6 +826,55 @@ def unload_idle(now: float | None = None) -> bool:
     return True
 
 
+# Fork: the models only take memory while they are needed. KEEP is set by main.pyw while the player's
+# character is in the game world and the chat uses the local AI: then the chat model stays loaded. At any
+# other time a model is loaded by the first text that needs it (need) and leaves after IDLE seconds
+# without use (tidy).
+KEEP = False
+IDLE = 300.0
+LOAD_WAIT = 120.0
+ON_LOAD = None                                       # called when a text has to wait for a model to load
+_used = float("-inf")                                # time.monotonic() of the last text
+
+
+def used() -> None:
+    global _used
+    _used = time.monotonic()
+
+
+def need(port: int, wait: float = LOAD_WAIT) -> None:
+    """Called before every text for the built-in models: loads the one on this port if it is not loaded."""
+    out = port == OUT_PORT
+    if port not in (PORT, OUT_PORT) or (out and not OUT_KEY) or not installed(out=out):
+        return
+    used()
+    if _healthy_port(port):
+        return
+    if ON_LOAD is not None and port not in _processes:
+        ON_LOAD()
+    start(wait=wait, second=out, first=not out)
+    used()
+
+
+def tidy(now: float | None = None) -> str:
+    """Called every few seconds: unloads what is no longer needed. Says what was unloaded: "second"
+    (the model for own messages), "all" or ""."""
+    if KEEP:
+        return "second" if unload_idle(now) else ""
+    if not _processes or _out_loading or (now if now is not None else time.monotonic()) - _used < IDLE:
+        return ""
+    stop()
+    return "all"
+
+
+def rest() -> None:
+    """Stops the models, also one that an earlier run of the program left behind."""
+    with _lock:
+        _stop_locked()
+        if _healthy_port(PORT, 0.3) or _healthy_port(OUT_PORT, 0.3):
+            _kill_strays()
+
+
 def _end(process: subprocess.Popen) -> None:
     if process.poll() is None:
         process.terminate()
@@ -860,7 +909,9 @@ def start(wait: float = 120.0, root: str | None = None, second: bool | None = No
         # Another model answers on a port, or a second server is left that is no longer wanted: all of
         # ours are stopped (strays of an earlier run can only be ended together) and started again.
         wrong = any(_healthy_port(_port(out)) and _model_on(_port(out)) not in ("", _alias(out)) for out in wanted)
-        if _healthy_port(OUT_PORT, 0.3) and (not OUT_KEY or _model_on(OUT_PORT) not in ("", _alias(True))):
+        if os.name == "nt" and any(_port(out) not in _processes and _healthy_port(_port(out), 0.3) for out in wanted):
+            wrong = True                                 # left by an earlier run: it could never be unloaded
+        elif _healthy_port(OUT_PORT, 0.3) and (not OUT_KEY or _model_on(OUT_PORT) not in ("", _alias(True))):
             wrong = True
         elif not OUT_KEY and OUT_PORT in _processes:
             wrong = True
