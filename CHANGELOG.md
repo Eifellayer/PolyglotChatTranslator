@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.53 – Eingehende Übersetzungen pausieren im Kampf
+
+- Eingehende Zeilen werden im Kampf nicht mehr übersetzt, sondern gesammelt und direkt danach nachgeholt (die letzten 30). Eigene Nachrichten werden auch im Kampf übersetzt, mit und ohne RP.
+- Die Einstellung „Im Kampf: im Windows-Fenster zeigen“ gilt weiter für alle, die eingehende Zeilen auch im Kampf lesen wollen.
+
 ## 1.0.52 – RP auch im Kampf
 
 - Im Kampf ließ der RP-Modus Nachrichten ohne Hinweis wie getippt durch. Jetzt schreibt er sie auch dort um. Die Rechtschreibprüfung bleibt im Kampf weiter aus.

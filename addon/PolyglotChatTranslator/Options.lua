@@ -389,7 +389,7 @@ local function BuildAuto(page)
         { "autoInEnglish", T("... English ones too"), T("Off: English lines are left alone (click their [DE] link when you want one translated).") },
         { "autoInPublic", T("... also public channels, yells and emotes"), T("Trade, General, LookingForGroup and yells. These can be busy: every translation takes about a second and one runs at a time.") },
         { "showWindow", T("Show translations in a window of their own"), T("Instead of the chat, translations are collected in a movable window with time and channel, so a fast chat stays readable. Close it with the X; it opens again with the next translation. Also: /pct window.") },
-        { "autoInCombat", T("In combat: show in the desktop window"), T("During combat the game does not let the translation be written into the chat. On: it is shown in the desktop window instead. Off: the line keeps its [DE] link for later.") },
+        { "autoInCombat", T("In combat: show in the desktop window"), T("Incoming lines pause during combat and are translated right after it. On: they are shown in the desktop window during the fight instead. What you write is always translated.") },
     }, -92, 1)
     Note(page, T("The desktop program translates a line in the background and brings the result into the game by itself, also while you move. The game's keyboard is held for an instant for that. While you type it waits and tries again for up to a minute; otherwise the line keeps its link."), -236)
 

@@ -1312,7 +1312,8 @@ end
 -- session. One request runs at a time. Each answer comes back through the hidden receiver box, which
 -- holds the keyboard for a moment; so nothing is asked while you type, move or wait for your own
 -- translation (the line waits up to F.AUTO_KEEP seconds, after that its [DE] link is still there).
--- In combat the translation is shown in the desktop window instead.
+-- In combat incoming lines pause: they are kept (F.fightLines) and translated once the fight is over; with
+-- "in combat: show in the desktop window" they are shown there instead. Own messages go on as always.
 F.AUTO_KEEP, F.AUTO_MAX, F.AUTO_TICK = 90, 10, 1
 F.PUSH_KEEP = 60                                         -- a pushed answer is awaited this long, then the fetch flow is over
 F.PRE_WAIT, F.WAIT_AGAIN, F.AUTO_TRIES = 1.5, 2, 6          -- fork: seconds between translating ahead and fetching
@@ -1324,6 +1325,31 @@ F.AUTO_KINDS = {
 F.PUBLIC_KINDS = { YELL = true, CHANNEL = true, EMOTE = true }     -- only with "also public channels"
 F.autoQueue, F.autoBusy, F.autoTimer, F.autoSame = {}, false, false, {}
 F.autoSameCount = 0
+
+F.FIGHT_MAX, F.FIGHT_TICK = 30, 1                        -- lines kept in a fight; seconds between them afterwards
+F.fightLines, F.fightTimer = {}, false
+
+function F.InFight()
+    return InCombatLockdown and InCombatLockdown() and true or false
+end
+
+function F.HoldLine(lineID)
+    if #F.fightLines >= F.FIGHT_MAX then table.remove(F.fightLines, 1) end   -- the oldest keeps its link
+    F.fightLines[#F.fightLines + 1] = lineID
+end
+
+-- After the fight: one line after the other, so the program is not flooded. A new fight pauses the rest.
+function F.ReleaseLines()
+    if F.fightTimer or #F.fightLines == 0 then return end
+    F.fightTimer = true
+    C_Timer.After(F.FIGHT_TICK, Safe(function()
+        F.fightTimer = false
+        if F.InFight() then return end
+        local lineID = table.remove(F.fightLines, 1)
+        if lineID and store[lineID] and F.Active() and DB.autoIn then F.AutoSend(lineID, store[lineID]) end
+        F.ReleaseLines()
+    end))
+end
 
 function F.AutoLater()
     if F.autoTimer then return end
@@ -1401,9 +1427,13 @@ function F.PumpAuto()
                     F.AutoLater()
                     return
                 end
-            elseif InCombatLockdown and InCombatLockdown() then
+            elseif F.InFight() then
                 table.remove(F.autoQueue, 1)
-                if DB.autoInCombat then SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text) end
+                if DB.autoInCombat then
+                    SendToApp(KIND_INCOMING, m.label .. "\n" .. m.author .. "\n" .. m.text)
+                else
+                    F.HoldLine(entry.line)
+                end
             elseif TF.ChatPending() or F.Moving() or (entry.ready and GetTime() < entry.ready) then
                 local why = TF.ChatPending() and "typing" or F.Moving() and "moving" or "not ready yet"
                 if entry.why ~= why then
@@ -1499,7 +1529,15 @@ function TF.AutoIncoming(lineID, m, chatFrame)
     if words < 1 then return skip("no words") end
     if not lang and words < 2 and not foreignAuthor then return skip("too short, unknown") end
     if F.autoSame[m.text] then return skip("program said: my language") end
+    if F.InFight() and not DB.autoInCombat then
+        F.HoldLine(lineID)
+        return skip("in combat, translated afterwards")
+    end
     skip("queued" .. (TF.BridgeAlive() and "" or ", program not heard from yet"))
+    F.AutoSend(lineID, m)
+end
+
+function F.AutoSend(lineID, m)
     if #F.autoQueue >= F.AUTO_MAX then table.remove(F.autoQueue, 1) end
     local entry = { line = lineID, at = GetTime() }
     F.autoQueue[#F.autoQueue + 1] = entry
@@ -2870,6 +2908,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
             F.BindPush()
             if F.pushBound then SendLanguages() end      -- the program may ask before it types from now on
         end
+        F.ReleaseLines()                                 -- fork: incoming lines kept during the fight
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         C_Timer.After(3, function()

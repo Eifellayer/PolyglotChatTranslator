@@ -5394,6 +5394,39 @@ def test_fork_rp_mode_goes_on_in_combat():
     assert box.text == "ich kome gleich"
 
 
+def test_fork_incoming_lines_pause_in_combat_and_own_messages_do_not():
+    for push in (True, False):
+        lua, g = _fork_boot(", autoIn = true, bridgeFork = true, autosend = true, auto = true, "
+                            "shiftEnterTranslates = true" + (", pushProgram = true" if push else ""))
+        _alive(g)
+        drain(g)
+        event = lua.eval("function(name) for _, f in pairs(FRAMES) do if type(f) == 'table' and f.scripts "
+                         "and f.scripts.OnEvent then f.scripts.OnEvent(f, name) end end end")
+        lua.execute("COMBAT = true")
+        g.Filter("CHAT_MSG_PARTY", "я уже иду к вам", "Ivan", 11, "Player-1-OTHER")
+        g.Filter("CHAT_MSG_PARTY", "кто нибудь идет в мк", "Ivan", 12, "Player-1-OTHER")
+        assert bridge.decode(screen(g)) is None, "nothing is sent during the fight"
+        box = g.NewEditBox("PARTY")
+        box.text = "ich komme gleich zu euch"
+        g.PreSend(box)
+        frame = bridge.decode(screen(g))
+        assert box.text == "" and frame.kind == bridge.KIND_OUTGOING_AUTO, "own messages go on"
+        lua.execute("COMBAT = false")
+        event("PLAYER_REGEN_ENABLED")
+        seen = []
+        for step in range(80):
+            if step % 10 == 0:
+                lua.execute("NOW = NOW + 1; COMBAT = %s" % ("true" if step == 20 else "false"))   # a second short fight
+                g.RunTimers()
+                if step == 30:
+                    event("PLAYER_REGEN_ENABLED")
+            frame = bridge.decode(screen(g))
+            if frame and frame.kind == bridge.KIND_PREFETCH and frame.text not in seen:
+                seen.append(frame.text)
+            advance(g, 0.5)
+        assert [t.split("|")[0] for t in seen] == ["11", "12"], (push, seen)
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)
