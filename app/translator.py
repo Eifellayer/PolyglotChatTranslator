@@ -53,6 +53,8 @@ SERVICES = [
     # enough for every chat line; Opus for own messages where quality counts more.
     {"id": "claude-haiku", "label": "Anthropic Claude Haiku 5.5", "base_url": "https://api.anthropic.com",
      "model": "claude-haiku-5-5", "key_url": "https://platform.claude.com/settings/keys", "extra": {}},
+    {"id": "claude-opus-5-6", "label": "Anthropic Claude Opus 5.6", "base_url": "https://api.anthropic.com",
+     "model": "claude-opus-5-6", "key_url": "https://platform.claude.com/settings/keys", "extra": {}},
     {"id": "claude", "label": "Anthropic Claude Opus 5.5", "base_url": "https://api.anthropic.com", "model": "claude-opus-5-5",
      "key_url": "https://platform.claude.com/settings/keys", "extra": {}},
     {"id": "local", "label": "Bilgisayarımdaki model (Ollama)", "base_url": "http://localhost:11434/v1", "model": "",
@@ -347,7 +349,7 @@ def is_online(settings: dict | None) -> bool:
 
 
 # Fork: online services for the player's own messages while incoming text stays on the local AI.
-OUT_ONLINE = ("claude", "claude-haiku", "openai", "groq", "gemini", "xai")
+OUT_ONLINE = ("claude-opus-5-6", "claude", "claude-haiku", "openai", "groq", "gemini", "xai")
 
 
 def online_out_settings(service: str, api_key: str) -> dict | None:
@@ -374,8 +376,12 @@ def is_anthropic(settings: dict | None) -> bool:
     return (urllib.parse.urlparse((settings or {}).get("base_url") or "").hostname or "") == "api.anthropic.com"
 
 
+# Fork: models whose declined requests the API may hand to another model in the same call.
+FALLBACK_MODELS = ("claude-opus-5-6", "claude-opus-5-5")
+
+
 def anthropic_messages(text: str, system: str, settings: dict, timeout: float) -> str:
-    """Fork: one Claude request (a chat line or an own message). Low effort keeps a chat line fast; on Claude Opus 5.5
+    """Fork: one Claude request (a chat line or an own message). Low effort keeps a chat line fast; on Claude Opus
     a request that a safety classifier declines is answered by a fallback model in the same call. Any
     failure raises TranslationError, and the local model then translates."""
     try:
@@ -389,9 +395,14 @@ def anthropic_messages(text: str, system: str, settings: dict, timeout: float) -
     request = {"model": model, "max_tokens": 1024, "system": system,
                "messages": [{"role": "user", "content": text}], "output_config": {"effort": "low"}}
     try:
-        if model == "claude-opus-5-5":
-            response = client.beta.messages.create(**request, betas=["server-side-fallback-2026-07-01"],
-                                                   fallbacks="default")
+        if model in FALLBACK_MODELS:
+            try:
+                response = client.beta.messages.create(**request, betas=["server-side-fallback-2026-07-01"],
+                                                       fallbacks="default")
+            except anthropic.APIStatusError as exc:
+                if exc.status_code != 400:
+                    raise
+                response = client.messages.create(**request)   # the fallback itself was refused: ask without it
         else:
             response = client.messages.create(**request)
     except anthropic.AuthenticationError as exc:

@@ -330,6 +330,7 @@ DE.update({
     'Translate only': 'Nur übersetzen',
     'Translate only (nothing goes into the game)': 'Nur übersetzen (nichts geht ins Spiel)',
     'Translate into': 'Übersetzen in',
+    'Your character is not known yet: write one RP message in the game, then it is remembered.': 'Dein Charakter ist noch nicht bekannt: Schreib einmal im Spiel eine RP-Nachricht, dann merkt ihn sich das Programm.',
     'Automatic (my language ↔ game language)': 'Automatisch (meine Sprache ↔ Spielsprache)',
     'RP mode (in character)': 'RP-Modus (in der Rolle)',
     'Translate text...': 'Text übersetzen...',

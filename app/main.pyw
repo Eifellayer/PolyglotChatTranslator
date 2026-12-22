@@ -88,6 +88,8 @@ DEFAULT_CONFIG = {
     "rp_character": "neutral",                       # fork: the character's manner in RP mode
     "rp_custom": "",
     "rp_from_trp3": True,                            # fork: the role comes from Total RP 3 when it sends one                                 # fork: the player's own description ("custom")
+    "rp_last_profile": "",                           # fork: the last character the addon sent, for RP without the game
+    "rp_last_game": "",                              # fork: its race, class and sex in the game ("Orc:WARRIOR:m")
     "local_out_exclusive": False,                    # fork: while the second model is loaded it translates all, the chat model is unloaded
     "local_out_on_demand": True,                     # fork: load the second model only while own messages are written
     "local_pending": False,                          # fork: local AI chosen at the first start, still downloading
@@ -478,6 +480,18 @@ MARKER_GAP = 12                                      # köprü penceresi oyunun 
 CF_UNICODETEXT, GMEM_MOVEABLE, ERROR_ALREADY_EXISTS = 13, 0x0002, 183
 
 
+def remember_rp(app, key: str, value: str) -> None:
+    """Fork: keeps what the addon said about the character, so RP works while the game is closed, too."""
+    if app.config.get(key, "") == value:
+        return
+    app.config[key] = value
+    try:
+        save_config(app.config)
+        app._config_mtime = config_mtime()
+    except OSError:
+        trace.exception("config not saved")
+
+
 def rp_profile_part(parts: dict, text: str):
     """Fork: the addon sends the Total RP 3 character as "part/total\ntext" frames. Returns the whole
     profile once every part is there (a frame without the header is a whole profile), else None."""
@@ -595,6 +609,8 @@ class App:
         self._own_hold = 0.0                              # the addon waits for own messages until then (monotonic)
         # the addon has the key that opens the chat box; remembered, so a restarted program never types blind
         self.asks_first = bool(self.config.get("addon_asks_first", False))
+        self.translator.rp_profile = self.config.get("rp_last_profile") or ""   # known before the game starts
+        self.rp_game = self.config.get("rp_last_game") or ""
         self._push_ready = threading.Event()              # the addon's "ready" frame was seen
         self._push_halt = threading.Event()
         threading.Thread(target=self._push_loop, daemon=True, name="push").start()
@@ -1563,7 +1579,7 @@ class App:
             result = error = None
             try:
                 if rp:                                   # fork: in character, in the chosen language
-                    result = self.translator.roleplay(text, target or my)
+                    result = self.translator.roleplay(text, target or my, getattr(self, "rp_game", ""))
                 elif target:
                     result = self.translator.translate(text, target)
                 else:
@@ -1577,6 +1593,9 @@ class App:
                 parts.append((tr("Çeviri yapılamadı: ") + error, "error"))
             else:
                 parts.append((result, "incoming"))
+                if rp and not (self.config.get("rp_last_profile") or self.config.get("rp_custom")):
+                    parts.append((tr("Your character is not known yet: write one RP message in the game, "
+                                     "then it is remembered."), "note"))
                 parts.append((tr("✔ panoda (Ctrl+V ile yapıştırın)") if copied
                               else tr("Panoya kopyalanamadı; elle kopyalayın."), "note" if copied else "error"))
             self.events.put(("done", lambda: self._write(parts)))
@@ -1634,6 +1653,7 @@ class App:
             rp = to.startswith(RP_TARGET)                # fork: RP mode, rewritten in character
             if rp:                                       # fork: "rp:de:Orc:WARRIOR:m" (race, class, sex)
                 self.rp_game = ":".join(to.split(":")[2:5])
+                remember_rp(self, "rp_last_game", self.rp_game)
             if fix or rp:
                 to = translator.language_code(to.split(":")[1]) or my
             else:
@@ -1656,6 +1676,7 @@ class App:
             whole = rp_profile_part(self.__dict__.setdefault("_rp_parts", {}), frame.text)
             if whole is not None:
                 self.translator.rp_profile = whole
+                remember_rp(self, "rp_last_profile", whole)
                 trace.info("RP profile from Total RP 3: %d characters", len(whole))
         elif frame.kind == bridge.KIND_PART:
             whole = self._collect_part(frame.text)
@@ -2259,7 +2280,7 @@ def selftest_claude(path: str) -> None:
     """Fork: used by the build. The frozen program sends one Claude request to a closed local port, which
     proves that the SDK and everything it imports made it into the exe. Writes the outcome to path."""
     outcome = "ok"
-    for model in ("claude-haiku-5-5", "claude-opus-5-5"):     # plain and beta request
+    for model in ("claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5-6"):     # plain and beta request
         settings = {"base_url": "http://127.0.0.1:9", "model": model, "api_key": "test"}
         try:
             translator.anthropic_messages("Hallo", "Translate.", settings, 5)

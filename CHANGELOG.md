@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.51 – Claude Opus 5.6, RP ohne laufendes Spiel
+
+- Claude Opus 5.6 ist auswählbar, für eigene Nachrichten und als Servis für alles. Opus 5.5 und Haiku 5.5 bleiben in der Liste; der eingetragene Schlüssel gilt weiter.
+- Das Programm merkt sich den Charakter aus Total RP 3. „Nur übersetzen“ im RP-Modus schreibt damit auch in der Rolle, wenn das Spiel zu ist. Dafür muss nach dem Update einmal eine RP-Nachricht im Spiel geschrieben werden.
+
 ## 1.0.50 – Flüstern aus WIM
 
 - Flüsternachrichten aus den Fenstern des Addons WIM gingen bisher am Übersetzer vorbei. Jetzt werden sie wie im normalen Chat übersetzt, im RP-Modus umgeschrieben oder auf Rechtschreibung geprüft; „!“ am Anfang schickt sie wie getippt.

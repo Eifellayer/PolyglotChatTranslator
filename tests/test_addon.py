@@ -4704,6 +4704,19 @@ def test_fork_own_messages_can_go_to_claude():
         assert request["fallbacks"] == "default" and request["betas"] == ["server-side-fallback-2026-07-01"]
         assert request["system"] == "Translate." and "thinking" not in request and "temperature" not in request
         calls.clear()
+        newer = tr.online_out_settings("claude-opus-5-6", "sk-test")
+        assert tr.openai_compatible("Hallo", "en", newer, prompt="Translate.") == "Hello there"
+        assert calls[1]["model"] == "claude-opus-5-6" and calls[1]["fallbacks"] == "default"
+        calls.clear()
+        answer["value"] = fake.APIStatusError(400)       # refused with the fallback: asked once more without
+        try:
+            tr.openai_compatible("Hallo", "en", newer, prompt="Translate.")
+            raise AssertionError("no error")
+        except tr.TranslationError:
+            pass
+        assert "fallbacks" in calls[1] and "fallbacks" not in calls[2] and len(calls) == 3
+        answer["value"] = Response("end_turn", " Hello there ")
+        calls.clear()
         haiku = tr.online_out_settings("claude-haiku", "sk-test")
         tr.openai_compatible("Hallo", "en", haiku, prompt="Translate.")
         assert calls[1]["model"] == "claude-haiku-5-5" and "fallbacks" not in calls[1]
@@ -5084,9 +5097,15 @@ def test_fork_rp_character_comes_from_total_rp_3():
     tr = main.translator
     assert bridge.KIND_RP_PROFILE in bridge.KINDS
     from types import SimpleNamespace
+    saves = []
+    main.save_config = lambda config: saves.append(dict(config))
+    main.config_mtime = lambda: 1.0
     fake = SimpleNamespace(translator=SimpleNamespace(rp_profile=""), config={"my_language": "de", "game_language": "en"})
     main.App._on_frame(fake, bridge.Frame(bridge.KIND_RP_PROFILE, 1, " Mia Mitzinski; race Hochelfe "))
     assert fake.translator.rp_profile == "Mia Mitzinski; race Hochelfe"
+    assert saves[-1]["rp_last_profile"] == "Mia Mitzinski; race Hochelfe", "kept for RP while the game is closed"
+    main.App._on_frame(fake, bridge.Frame(bridge.KIND_RP_PROFILE, 2, " Mia Mitzinski; race Hochelfe "))
+    assert len(saves) == 1, "saved only when it changed"
     prompts = []
     t = tr.Translator.__new__(tr.Translator)
     t.config, t._cache, t.rp_profile = {"rp_character": "haughty", "rp_custom": ""}, {}, profile
