@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.52 – RP auch im Kampf
+
+- Im Kampf ließ der RP-Modus Nachrichten ohne Hinweis wie getippt durch. Jetzt schreibt er sie auch dort um. Die Rechtschreibprüfung bleibt im Kampf weiter aus.
+- Geht eine Nachricht ohne RP oder Prüfung raus, steht der Grund jetzt im Debug-Protokoll des Addons (`/pct debug`).
+
 ## 1.0.51 – Claude Opus 5.6, RP ohne laufendes Spiel
 
 - Claude Opus 5.6 ist auswählbar, für eigene Nachrichten und als Servis für alles. Opus 5.5 und Haiku 5.5 bleiben in der Liste; der eingetragene Schlüssel gilt weiter.

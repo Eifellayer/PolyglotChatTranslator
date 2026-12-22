@@ -5377,6 +5377,23 @@ def test_fork_whispers_from_wim_are_translated_too():
     assert list(g2.SENT.values()) == ["WHISPER|Thrall|so wie getippt"], list(g2.SENT.values())
 
 
+def test_fork_rp_mode_goes_on_in_combat():
+    """RP was skipped in a fight without a word, while a translation was sent. The spelling check still is."""
+    lua, g = _fork_boot(", bridgeFork = true, autosend = true, rpMode = true, debug = true")
+    lua.execute("COMBAT = true")
+    box = g.NewEditBox("SAY")
+    box.text = "Bleibt bitte zusammen, ich kann nicht jeden einzeln heilen."
+    g.PreSend(box)
+    frame = bridge.decode(screen(g))
+    assert box.text == "" and frame and frame.text.startswith("rp:de"), frame
+    lua2, g2 = _fork_boot(", bridgeFork = true, autosend = true, spellcheck = true")
+    lua2.execute("COMBAT = true")
+    box = g2.NewEditBox("SAY")
+    box.text = "ich kome gleich"
+    g2.PreSend(box)
+    assert box.text == "ich kome gleich"
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

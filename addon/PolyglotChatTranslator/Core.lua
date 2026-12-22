@@ -1959,11 +1959,18 @@ function F.Spellcheck(box, text, chatType, language)
     -- Fork: the fork's program answered before (DB.bridgeFork) and is not known to be down. After a
     -- /reload or a program update it has not been heard from yet; RP and the check go to it anyway (if it
     -- is really gone, the message comes back into the chat box with a notice, like a translation).
-    if not (DB.bridgeFork and DB.autosend) or UseOffline() or OnlyLinks(text) then return false end
-    if (IsShiftKeyDown and IsShiftKeyDown()) or CharCount(text) < (rp and 2 or 4) then return false end   -- RP: "hi" too
-    if InCombatLockdown and InCombatLockdown() then return false end
+    -- In a fight RP goes on (a translation is sent then, too); only the spelling check stays out of the way.
+    -- Every reason is logged: an RP message that went out as typed could not be explained afterwards.
     local prefix = ChannelPrefix(box, chatType)
-    if not prefix or F.LoopGuard() then return false end
+    local why = (not DB.bridgeFork and "program not known") or (not DB.autosend and "autosend off")
+        or (UseOffline() and "program not running") or (OnlyLinks(text) and "only links")
+        or (IsShiftKeyDown and IsShiftKeyDown() and "Shift held") or (CharCount(text) < (rp and 2 or 4) and "too short")
+        or (not rp and InCombatLockdown and InCombatLockdown() and "in combat")
+        or (not prefix and "unknown channel") or (F.LoopGuard() and "loop guard")
+    if why then
+        F.Log("%s: sent as typed (%s)", rp and "RP" or "spelling", why)
+        return false
+    end
     local label = (LABELS[chatType] or chatType) .. " (" .. (rp and "RP" or T("spelling")) .. ")"
     box:SetText("")
     passSource = text
