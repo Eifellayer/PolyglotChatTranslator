@@ -49,7 +49,7 @@ def measure(key: str, show_test: bool) -> None:
                                "openai": localai.settings(), "style": "everyday"})
     counts = collections.Counter()
     seconds = []
-    for part, lines in (("DEV", cases.DEV), ("TEST", cases.TEST)):
+    for part, lines in (("DEV", cases.DEV), ("MORE", cases.MORE), ("TEST", cases.TEST)):
         for case in lines:
             kind, source, target, text = case[:4]
             began = time.monotonic()
@@ -66,18 +66,19 @@ def measure(key: str, show_test: bool) -> None:
             counts[part, kind, "of"] += 1
             counts[part, "all"] += not wrong
             counts[part, "all", "of"] += 1
-            if part == "DEV" or show_test:
+            if part != "TEST" or show_test:
                 print(f"{'ok  ' if not wrong else 'FAIL'} {part} {kind} {source}[{detected}]>{target} {text}\n"
                       f"       {answer}" + (f"\n       {'; '.join(wrong)}" if wrong else ""), flush=True)
     title = localai.MODELS[key]["title"]
-    for part in ("DEV", "TEST"):
+    for part in ("DEV", "MORE", "TEST"):
         print(f"RESULT {title} {part}: " + ", ".join(
             f"{kind} {counts[part, kind]}/{counts[part, kind, 'of']}"
-            for kind in ("all", "in", "out", "fix", "rp", "language")), flush=True)
+            for kind in ("all", "in", "out", "fix", "rp", "language") if counts[part, kind, "of"]), flush=True)
     print(f"RESULT {title} median {sorted(seconds)[len(seconds) // 2]:.1f} s per line", flush=True)
 
 
 def main() -> int:
+    translator.LOCAL_TIMEOUT = 300                      # the wording is measured, not this machine's speed
     localai.CPU_LEVEL = "high"                           # nothing else runs on this machine
     keys = [k.strip() for k in (os.environ.get("MODELS") or "g4-e4b").split(",") if k.strip() in localai.MODELS]
     for key in keys:
