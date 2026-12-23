@@ -33,7 +33,8 @@ KIND_READY = 12          # fork: the addon's receiver box has the keyboard: past
                          # with the text "chat": the chat box is open and empty, type the own message now
 KIND_HOLD = 13           # fork: "seconds": the player is typing, keep the own message that much longer
 KIND_RP_PROFILE = 14     # fork: "text": the RP character as Total RP 3 describes it
-KINDS = tuple(range(1, 15))   # eski köprü 9, 10 ve 11'i tanımaz: kareyi okumadan atlar
+KIND_CANCEL = 15         # fork: "no" (one per line): the addon gave these requests up, nothing is pasted for them
+KINDS = tuple(range(1, 16))   # eski köprü 9, 10 ve 11'i tanımaz: kareyi okumadan atlar
 
 POLL_SECONDS = 0.04
 MISSES_TO_RESET = 3
@@ -407,9 +408,11 @@ def paste_into(window: int) -> bool:
     return sent or _fail("tuş gönderilemedi")
 
 
-def paste_and_enter(hwnd: int | None) -> bool:
+def paste_and_enter(hwnd: int | None, wanted=lambda: True) -> bool:
     """Oyun öndeyse odaktaki kutunun içeriğini panodakiyle değiştirip Enter'a basar.
     Başka bir pencereye asla tuş yollamaz.
+
+    wanted: fork, asked right before the keys; False (the addon gave up meanwhile) = no key is pressed.
 
     Ctrl+A, Ctrl+V ve Enter tek seferde sıraya konur: kullanıcı o sırada yürümek için W'ye
     basıyor olsa bile araya harf giremez, önceden girmiş olanlar da Ctrl+A ile silinir."""
@@ -419,6 +422,8 @@ def paste_and_enter(hwnd: int | None) -> bool:
         return _fail("Shift/Ctrl/Alt/Enter basılı")
     if user32.GetForegroundWindow() != hwnd:
         return _fail("oyun önde değil")
+    if not wanted():
+        return _fail("cancelled by the addon")
     sent = _send_keys(
         _key(VK_CONTROL), _key(VK_A), _key(VK_A, up=True), _key(VK_V), _key(VK_V, up=True), _key(VK_CONTROL, up=True),
         _key(VK_RETURN), _key(VK_RETURN, up=True),
@@ -463,7 +468,7 @@ def press_send_key(hwnd: int | None) -> bool:
     return sent or _fail("tuş gönderilemedi")
 
 
-def paste_replace(hwnd: int | None) -> bool:
+def paste_replace(hwnd: int | None, wanted=lambda: True) -> bool:
     """Fork: like paste_and_enter without the Enter, for an addon that takes the text as it is pasted.
     A stray Enter could otherwise open the chat box when the addon no longer waits."""
     if not hwnd or user32.GetForegroundWindow() != hwnd:
@@ -472,6 +477,8 @@ def paste_replace(hwnd: int | None) -> bool:
         return _fail("Shift/Ctrl/Alt/Enter basılı")
     if user32.GetForegroundWindow() != hwnd:
         return _fail("oyun önde değil")
+    if not wanted():
+        return _fail("cancelled by the addon")
     sent = _send_keys(_key(VK_CONTROL), _key(VK_A), _key(VK_A, up=True), _key(VK_V), _key(VK_V, up=True),
                       _key(VK_CONTROL, up=True))
     return sent or _fail("tuş gönderilemedi")

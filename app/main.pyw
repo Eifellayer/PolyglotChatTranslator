@@ -9,6 +9,7 @@ import logging
 import logging.handlers
 import os
 import queue
+import re
 import sys
 import threading
 import winreg
@@ -153,6 +154,7 @@ QUEST_TARGET = "quest"                               # eklentinin görev çeviri
 QUEST_RETURN_MAX_SECONDS = 14.0                      # eklenti görev çevirisini 15 sn bekler
 PART_KEEP_SECONDS = 30                               # tamamlanmayan parçalı istek bu kadar sonra unutulur
 RETRY_MARK = "↻ "                                # eklenti giden mesajın ya da isteğin karesini yinelerken etiketin başına koyar
+CANCEL_KEEP_SECONDS = 30                             # fork: a given up request is remembered this long
 RETRY_KEEP_SECONDS = 15                              # yinelenen kare, aynı mesaj bu süre içinde alındıysa atlanır
 LINE_BREAK = "<br>"                                  # görev çevirisinde satır sonu (alıcı kutusu tek satırlıdır)
 
@@ -629,6 +631,7 @@ class App:
         self._inflight: dict[tuple[str, str], threading.Event] = {}
         self._push_items: list[tuple[str, float]] = []    # fork: (text to paste, time it was ready)
         self._push_wake = threading.Event()
+        self._cancelled: dict[str, float] = {}           # fork: requests the addon gave up: number -> when
         self._no_enter = False                            # the addon takes pasted answers without Enter
         self._chat_ready = threading.Event()              # the addon opened an empty chat box for an own message
         self._own_hold = 0.0                              # the addon waits for own messages until then (monotonic)
@@ -1728,6 +1731,8 @@ class App:
             whole = self._collect_part(frame.text)
             if whole is not None:
                 self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole, frame.strip))
+        elif frame.kind == bridge.KIND_CANCEL:           # fork
+            self._cancel_requests(frame.text.split())
         elif frame.kind == bridge.KIND_REQUEST:
             request_id, target, meta, text = (frame.text.split("\n", 3) + ["", "", ""])[:4]
             # Eklenti yanıt alamayınca isteğin karesini bir kez daha gösterir (etiketin başında RETRY_MARK).
@@ -1754,7 +1759,7 @@ class App:
             if meta == "[ping]":                         # eklenti "çalışıyor musun" diye soruyor: çevirmeden yanıtla
                 request_id = with_source(request_id, FORK_MARK)   # fork: bu programın yeni kareleri tanıdığını bildirir
                 started = time.monotonic()
-                self._submit(lambda: self._return_to_game(request_id, "ok", started))
+                self._submit(lambda: self._return_to_game(request_id, "ok cancel", started))
                 return
             if target.startswith(TO_TARGET):             # fork: açıkça yazılan hedef dil ("to:da")
                 to = translator.language_code(target[len(TO_TARGET):]) or game
@@ -2092,23 +2097,44 @@ class App:
 
         self._submit(work)
 
+    def _cancel_requests(self, numbers: list[str]):
+        """Fork: the addon gave these requests up (a fight started, Esc, a text box was clicked): its box no
+        longer waits. The translation is still shown in this window, but no key is sent to the game."""
+        now = time.monotonic()
+        for old in [n for n, at in self._cancelled.items() if now - at > CANCEL_KEEP_SECONDS]:
+            del self._cancelled[old]
+        for number in numbers:
+            self._cancelled[number] = now
+            self._parts.pop(number, None)
+        trace.info("request cancelled by the addon: %s", " ".join(numbers))
+
+    def _is_cancelled(self, request_id: str, started: float) -> bool:
+        """Did the cancel come after the request started? (Numbers begin again after a /reload.)"""
+        at = self._cancelled.get(re.match(r"\d*", request_id).group())
+        return at is not None and at >= started
+
     def _return_to_game(self, request_id: str, answer: str, started: float,
                         max_seconds: float = RETURN_MAX_SECONDS) -> str:
         """Çeviriyi eklentinin alıcı kutusuna yapıştırır, sonra panoyu eski haline getirir.
-        Dönen: returned · overlay (oyuna yazılamadı, bu pencerede gösterilecek)."""
+        Dönen: returned · overlay (oyuna yazılamadı, bu pencerede gösterilecek) · cancelled (fork: the
+        addon gave up; the window does not open by itself)."""
         line = " ".join(answer.split())
         with self.delivery_lock:
+            if self._is_cancelled(request_id, started):
+                return "cancelled"
             previous = get_clipboard()
             if not set_clipboard(f"[[TF:{request_id}]]{line}"):
                 return "overlay"
             time.sleep(max(0.0, RETURN_MIN_SECONDS - (time.monotonic() - started)))
             on_time = time.monotonic() - started <= max_seconds
             paste = bridge.paste_replace if self._no_enter else bridge.paste_and_enter
-            returned = on_time and paste(self.reader.hwnd)
+            returned = on_time and paste(self.reader.hwnd, lambda: not self._is_cancelled(request_id, started))
             trace.info("oyuna geri yaz: %s", "tamam" if returned else
                        "olmadı (" + (bridge.last_failure if on_time else "çeviri geç geldi") + ")")
             time.sleep(0.15)                             # oyun panoyu okusun
             set_clipboard(previous if previous is not None else line)
+        if not returned and self._is_cancelled(request_id, started):
+            return "cancelled"
         return "returned" if returned else "overlay"
 
     def _show(self, text, result, error, meta, outgoing, delivery, target=""):

@@ -4,6 +4,7 @@ Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen 
 
 ## Noch nicht veröffentlicht
 
+- Beginnt ein Kampf, während das Addon nach einem Klick auf einen Sprachlink auf die Übersetzung wartet, gehört die Tastatur sofort wieder dem Spiel. Bisher konnten Tasten mehrere Sekunden lang nicht ankommen. Dasselbe gilt mit Esc und beim Klick in ein Textfeld. Die Übersetzung steht dann im Fenster des Programms (nach TranslateForever 1.8.0).
 - RP-Modus: Kurze Nachrichten gingen manchmal wie getippt raus, weil die ausgeschmückte Fassung als zu lang galt. Sie dürfen jetzt bis zu 200 Zeichen lang werden.
 
 ## 1.0.55 – Lokale KI belegt nur noch Speicher, wenn sie gebraucht wird

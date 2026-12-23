@@ -68,6 +68,7 @@ F.KIND_READY = 12                  -- "": the receiver box has the keyboard, the
                                    -- "chat": the chat box is open and empty, the program may type an own message
 F.KIND_HOLD = 13                   -- "seconds": the player is typing, the program keeps an own message that long
 F.KIND_RP_PROFILE = 14             -- "text": who the RP character is, from Total RP 3 (older programs skip it)
+F.KIND_CANCEL = 15                 -- "no" (one per line): these requests are given up, nothing may be pasted for them
 F.KIND_OUTGOING_TO = 10            -- "dil\netiket\nönek\nmetin": KIND_OUTGOING_AUTO gibi, ama hedef dil karede yazar
                                  -- (fısıltıda oyuncunun dili; oyun dilinden farklıysa kullanılır)
 local LANGS_FLAG = "L"           -- istek numarasının sonunda ("12L"): yanıtta iki dil de yazılsın, "[[TF:12L:tr>ru]]"
@@ -256,6 +257,7 @@ end
 
 local function ShowNext()
     local item = table.remove(queue, 1)
+    F.showing = item and item.owner
     if not item then
         bridge:Hide()
         return
@@ -272,10 +274,11 @@ bridge:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 -- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır.
-local function SendToApp(kind, payload, hold, urgent)
+-- owner: the number of the request the frame belongs to (its waiting frames are dropped when it is cancelled).
+local function SendToApp(kind, payload, hold, urgent, owner)
     F.Log("send kind=%d %s", kind, Utf8Cut(payload or "", 80))
     seq = seq % 255 + 1
-    local item = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD }
+    local item = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD, owner = owner }
     if urgent then                                  -- fork: shown at once, ahead of waiting frames
         table.insert(queue, 1, item)
         Layout()
@@ -306,7 +309,7 @@ local function SendLong(id, payload)
         i = i + #piece
     end
     for n, piece in ipairs(parts) do
-        SendToApp(KIND_PART, id .. "\n" .. n .. "\n" .. #parts .. "\n" .. piece)
+        SendToApp(KIND_PART, id .. "\n" .. n .. "\n" .. #parts .. "\n" .. piece, nil, nil, id)
     end
     return #parts
 end
@@ -932,15 +935,44 @@ local function HandleReturn(text)
     end
     if source == "push" then                             -- fork: this program delivers translations itself
         F.pushSeen = true
-        if DB then DB.pushProgram = true end
+        if DB then
+            DB.pushProgram = true
+            DB.programCancels = result == "ok cancel"    -- does it know F.KIND_CANCEL? (before: "ok")
+        end
     end
     BridgeUp()
     Resolve(tonumber(id), result, nil, source == "wait" and "wait" or TF.LanguageCode(source))   -- fork: "@wait"
     return true
 end
 
-local function CancelAll()
-    for id in pairs(pending) do Resolve(id, nil) end
+-- Gives up all waiting requests: the keyboard goes back to the game at once and the program is told not to
+-- paste. Without that it would still press Ctrl+A and Ctrl+V, in the game or in what the player is typing.
+-- (After TranslateForever 1.8.0.)
+local function CancelAll(why)
+    local ids, dropped = {}, {}
+    for id in pairs(pending) do ids[#ids + 1] = id; dropped[id] = true end
+    if #ids == 0 then return end
+    for i = #queue, 1, -1 do
+        if dropped[queue[i].owner or 0] then table.remove(queue, i) end
+    end
+    -- a frame of something else that is on the screen just now is not cut short
+    local free = not bridge:IsShown() or dropped[F.showing or 0]
+    SendToApp(F.KIND_CANCEL, table.concat(ids, "\n"), OUT_HOLD, free)
+    F.Log("cancelled: %s (%s)", table.concat(ids, " "), tostring(why))
+    for _, id in ipairs(ids) do Resolve(id, nil, why) end
+end
+
+-- Not asked for by the player: a fight starts or a text box is clicked. A program that is known not to
+-- understand it would still paste, so with that one the box goes on waiting.
+function F.CancelUnasked(why)
+    if DB and DB.programCancels ~= false then CancelAll(why) end
+end
+
+-- What to tell the player about a request that was given up; nil if there was another reason.
+function F.CancelNote(why)
+    if why == "escape" then return T("Translation cancelled.") end
+    local reason = (why == "combat" and T("savaştasınız")) or (why == "focus" and T("bir yazı kutusu açık"))
+    return reason and T("Çeviri masaüstü penceresinde (") .. reason .. ")." or nil
 end
 
 -- Fork: push. The desktop program delivers a finished translation on its own: it presses a key combination
@@ -1005,11 +1037,18 @@ receiver:SetScript("OnEnterPressed", Safe(function(self)
         return
     end
     if F.HandlePush(text) then return end
-    if not HandleReturn(text) then CancelAll() end      -- kullanıcı Enter'a bastı: beklemeyi bırak
+    if not HandleReturn(text) then CancelAll("escape") end      -- kullanıcı Enter'a bastı: beklemeyi bırak
 end))
 receiver:SetScript("OnEscapePressed", function()
     F.PushClose()
-    CancelAll()
+    CancelAll("escape")
+end)
+-- The player clicked a text box: the answer cannot reach the receiver box any more, and pasting it would
+-- replace what is being typed. Looked at one frame later: the focus may have come back.
+receiver:SetScript("OnEditFocusLost", function()
+    C_Timer.After(0, function()
+        if pendingCount > 0 and not receiver:HasFocus() then F.CancelUnasked("focus") end
+    end)
 end)
 receiver:SetScript("OnTextChanged", Safe(function(self, userInput)
     if not userInput then return end                    -- klavyeden yazılan tek harfler yutulur
@@ -1114,14 +1153,14 @@ function TF.Request(target, meta, text, callback)
         local wire = (target == "my" and "my:lang") or (target == "auto" and "my:auto") or target
         local rest = "\n" .. Utf8Cut(text, 255)
         meta = Utf8Cut(meta, 90)
-        SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD)
+        SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. meta .. rest, OUT_HOLD, nil, id)
         -- Köprü kareyi kaçırdıysa (o an ekranın sol üstünü bir şey örttüyse) bir kez daha gösterilir:
         -- tek kaçan kare köprüyü bir dakikalığına "kapalı" saydırmasın. Köprü çeviriyi yapıştırmaya
         -- başladıysa (alıcıda yazı var) ya da alıcı odağı kaybettiyse yinelenmez. İşaretli kareyi
         -- köprü, ilkini zaten aldıysa atlar.
         C_Timer.After(RETRY_AT, function()
             if pending[id] ~= callback or not receiver:HasFocus() or receiver:GetText() ~= "" then return end
-            SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD)
+            SendToApp(KIND_REQUEST, wid .. "\n" .. wire .. "\n" .. RETRY_MARK .. meta .. rest, OUT_HOLD, nil, id)
         end)
     end
     receiver:Show()
@@ -1659,7 +1698,8 @@ local function OnLinkClicked(link, chatFrame)
             if why == "nobridge" then        -- köprü hiç yok (bu söylendi): sözlükle çevrilir
                 ShowOffline(m, chatFrame)
             else
-                Print(T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
+                Print(F.CancelNote(why)
+                    or T("Çeviri oyuna ulaşmadı. Masaüstü köprüsü açık mı? (Çeviri orada görünüyor olabilir.)"))
             end
             return
         end
@@ -2859,6 +2899,7 @@ events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
 events:RegisterEvent("UI_SCALE_CHANGED")
 events:SetScript("OnEvent", Safe(function(self, event, arg1)
@@ -2930,6 +2971,9 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         -- Remembered from the last session: lines go out at once and the program delivers them, without
         -- waiting for a first answer (asking needs the keyboard, which is not free while the player moves).
         if DB and DB.pushProgram then F.pushSeen = true end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        F.PushClose()
+        F.CancelUnasked("combat")                        -- fork: the keys belong to the fight
     elseif event == "PLAYER_REGEN_ENABLED" then
         if not F.pushBound then                          -- fork: could not be bound during a fight
             F.BindPush()

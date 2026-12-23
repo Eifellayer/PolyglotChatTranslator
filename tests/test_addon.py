@@ -3275,7 +3275,7 @@ def test_fork_program_reports_the_language_and_takes_an_explicit_target():
     fake._submit = lambda work: work()
     fake._return_to_game = lambda request_id, answer, started: answers.append((request_id, answer))
     fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 5, "9L\nmy:lang\n[ping]\nping"))
-    assert answers == [("9L:de>en@push", "ok")], answers
+    assert answers == [("9L:de>en@push", "ok cancel")], answers
 
 
 def test_fork_german_interface_covers_every_english_text():
@@ -5548,6 +5548,94 @@ def test_fork_short_message_may_become_a_longer_rp_line():
     assert not tl.plausible_roleplay("x" * 20, "x" * 201), "still no essay"
     assert tl.plausible_roleplay("x" * 80, "x" * 255) and not tl.plausible_roleplay("x" * 80, "x" * 256)
     assert not tl.plausible_roleplay("hallo", "")
+
+
+def _cancelled(g):
+    """The numbers in the cancel frame that comes up next, [] without one."""
+    numbers = []
+    for _ in range(8):
+        frame = bridge.decode(screen(g))
+        if frame is None:
+            break
+        if frame.kind == bridge.KIND_CANCEL:
+            numbers += frame.text.split()
+        lua_bridge = g.PolyglotChatTranslatorBridge
+        lua_bridge.scripts.OnUpdate(lua_bridge, 10)
+    return numbers
+
+
+def _ask_by_link(extra=""):
+    lua, g = _fork_boot(extra)
+    g.Filter("CHAT_MSG_SAY", "the weather is weird today", "Bob", 1, "Player-1-OTHER")
+    g.Click(1)
+    assert g.ReceiverFocused()
+    return lua, g
+
+
+def test_fork_combat_gives_the_keyboard_back():
+    lua, g = _ask_by_link()
+    lua.execute('COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")')
+    assert not g.ReceiverFocused(), "the keys belong to the fight"
+    assert _cancelled(g), "the program is told not to paste"
+    note = [line for line in _shown(g) + lines(g.NOTES) if "Kampf" in line]
+    assert len(note) == 1, note
+    before = len(_shown(g) + lines(g.NOTES))
+    g.RunTimers()                                    # repeat and time limit do nothing any more
+    assert len(_shown(g) + lines(g.NOTES)) == before
+    lua.execute('FireEvent("PLAYER_REGEN_DISABLED")')
+    assert _cancelled(g) == [], "nothing waits, nothing to cancel"
+
+
+def test_fork_escape_cancels_the_request():
+    lua, g = _ask_by_link()
+    r = g.PolyglotChatTranslatorReceiver
+    r.scripts.OnEscapePressed(r)
+    assert not g.ReceiverFocused() and _cancelled(g)
+    assert [x for x in _shown(g) + lines(g.NOTES) if "Übersetzung abgebrochen." in x]
+
+
+def test_fork_old_program_is_not_left_typing_into_the_game():
+    """A program that does not know the cancel would paste anyway: with it the box goes on waiting."""
+    lua, g = _ask_by_link(", programCancels = false")
+    lua.execute('COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")')
+    assert g.ReceiverFocused() and _cancelled(g) == []
+    r = g.PolyglotChatTranslatorReceiver
+    r.scripts.OnEscapePressed(r)
+    assert not g.ReceiverFocused(), "Esc always lets go"
+
+
+def test_fork_program_presses_no_keys_for_a_cancelled_request():
+    import threading
+    import types
+    main, keys = _bridge_main(), []
+    saved = {name: getattr(main, name) for name in ("get_clipboard", "set_clipboard")}
+    paste, wait = main.bridge.paste_and_enter, main.time.sleep
+    main.get_clipboard = lambda: "old"
+    main.set_clipboard = lambda text: keys.append(text) or True
+    main.bridge.paste_and_enter = lambda hwnd, wanted=lambda: True: wanted() and (keys.append("PASTE") or True)
+    main.time.sleep = lambda seconds: None
+    try:
+        app = types.SimpleNamespace(config={"my_language": "de", "game_language": "en"}, _cancelled={}, _parts={"14": {}}, _no_enter=False, delivery_lock=threading.Lock(),
+                                    reader=types.SimpleNamespace(hwnd=1))
+        for name in ("_cancel_requests", "_is_cancelled", "_return_to_game"):
+            setattr(app, name, types.MethodType(getattr(main.App, name), app))
+        started = main.time.monotonic()
+        assert app._return_to_game("12L:de>en", "hallo", started) == "returned" and "PASTE" in keys
+        keys.clear()
+        main.App._on_frame(app, bridge.Frame(bridge.KIND_CANCEL, 2, "12\n14"))
+        assert app._return_to_game("12L:de>en@en", "hallo", started) == "cancelled"
+        assert keys == [] and app._parts == {}, "the clipboard is not touched either"
+        assert app._return_to_game("1L:de>en", "hallo", started) == "returned", "others are not affected"
+        app._cancelled["12"] -= 5                    # after a /reload the numbers begin again
+        assert app._return_to_game("12L:de>en", "hallo", main.time.monotonic()) == "returned"
+        keys.clear()
+        main.time.sleep = lambda seconds: app._cancel_requests(["12"])      # cancelled right before the keys
+        assert app._return_to_game("12L:de>en", "hallo", main.time.monotonic()) == "cancelled"
+        assert "PASTE" not in keys and keys[-1] == "old", "the clipboard is put back"
+    finally:
+        main.bridge.paste_and_enter, main.time.sleep = paste, wait
+        for name, value in saved.items():
+            setattr(main, name, value)
 
 
 def _types_ns(**kw):

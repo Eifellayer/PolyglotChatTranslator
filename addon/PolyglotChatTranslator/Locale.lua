@@ -816,6 +816,7 @@ DE["Right-click: show the buttons only while the mouse is over them or you are t
 DE["The chat buttons now show only while the mouse is over them or you are typing. Back to always: /pct fade, or right-click the x."] = "Die Chat-Knöpfe erscheinen jetzt nur, solange die Maus darüber ist oder du schreibst. Wieder immer zeigen: /pct fade oder Rechtsklick auf das x."
 DE["The chat buttons are always shown again."] = "Die Chat-Knöpfe werden wieder immer gezeigt."
 DE["The translator keeps working."] = "Der Übersetzer arbeitet weiter."
+DE["Translation cancelled."] = "Übersetzung abgebrochen."
 DE["Show them again: /pct show, or Alt+click the minimap button."] = "Wieder einblenden: /pct show oder Alt+Klick auf den Knopf an der Minikarte."
 DE["Alt+click: show / hide the chat buttons"] = "Alt+Klick: Chat-Knöpfe ein- / ausblenden"
 -- Read first, then send
