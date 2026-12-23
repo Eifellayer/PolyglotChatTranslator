@@ -8,6 +8,8 @@ Hervorgegangen aus [TranslateForever](https://github.com/aktalaybilisim/Translat
 
 ![Eigene Zeilen auf Deutsch getippt, auf Englisch gesendet, eine davon im RP-Modus](docs/screenshots/polyglot-programm.png)
 
+![Ankommende Zeilen auf Englisch, darunter die deutsche Übersetzung im Spielchat](docs/screenshots/polyglot-ankommend.png)
+
 Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Programm `PolyglotChatTranslator.exe`, das neben dem Spiel läuft. Addon und Programm gehören zusammen.
 
 ## Schnellstart
