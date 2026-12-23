@@ -3583,7 +3583,7 @@ def test_fork_local_ai_second_model_for_own_messages():
         config = {"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "fast"},
                   "openai_out": {"base_url": "http://127.0.0.1:8574/v1", "model": "careful"}}
         t = tr.Translator(config)
-        t.translate("hello there", "de")
+        t.translate("hej med jer", "de")
         t.translate("hallo zusammen", "en", outgoing=True)
         t.correct("hat jemant lust", "de")
         t.roleplay("bin gleich da", "de")
@@ -5697,6 +5697,38 @@ def test_fork_memory_goes_into_the_dictionary_over_several_frames():
     for _ in range(12):
         g.RunTimers()
     assert done == [11, 0], done
+
+
+
+def test_fork_answer_in_english_is_asked_again():
+    tr = _bridge_main().translator
+    for answer, target, wrong in (
+            ("sorry, i got kicked from the game", "de", True), ("we still need a healer", "ru", True),
+            ("Do you have a recipe for me?", "es", True), ("sorry, bin aus dem Spiel geflogen", "de", False),
+            ("need oder greed auf den Stab?", "de", False), ("нужен хил", "ru", False),
+            ("we zijn er, go", "nl", False), ("we still need a healer", "en", False)):
+        assert tr.wrong_language("текст тут", answer, target) is wrong, (answer, target)
+    asked, answers = [], []
+    original = tr.openai_compatible
+
+    def fake(text, target, settings, *a, prompt="", **kw):
+        asked.append(prompt)
+        return answers.pop(0)
+    tr.openai_compatible = fake
+    try:
+        t = tr.Translator({"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "m"}})
+        answers[:] = ["i got kicked from the game", "bin rausgeflogen"]
+        assert t.translate("меня выкинуло из игры", "de") == "bin rausgeflogen"
+        assert len(asked) == 2 and "German" in asked[1] and "Your last reply was in English" in asked[1]
+        answers[:] = ["watch out for the adds", "watch out for the adds"]
+        assert t.translate("pas på adds", "de") == "watch out for the adds", "asked once more, not forever"
+        assert not answers
+        # an own message whose time is nearly used up goes out with the first answer
+        t.own_budget = 0.001
+        t._own = lambda *a, **kw: __import__("time").sleep(0.01) or "we still need a healer"
+        assert t.translate("wir brauchen noch einen heiler", "ru", outgoing=True) == "we still need a healer"
+    finally:
+        tr.openai_compatible = original
 
 
 def _types_ns(**kw):
