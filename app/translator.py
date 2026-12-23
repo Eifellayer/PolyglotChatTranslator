@@ -78,11 +78,16 @@ WOW_SLANG = (
     "dungeons, raids, classes and specs (RFC, WC, SM, BRD, UBRS, MC, BWL, ZG, AQ, Naxx, Kara, "
     "resto, prot, ret, holy, lock, dudu). Everyday chat shorthand is not kept: write the usual "
     "shorthand or plain words of the target language for it. English: brb, afk, omw, np, ty, thx, "
-    "gz, grats, gg, wp, idk, imo, rdy, r?, sec, wb, bb. German: mom (one moment), kp (no problem), "
+    "gz, grats, gg, wp, idk, imo, rdy, r?, sec, wb, bb, gtg, nvm, mb (my bad, sorry), dc or dced (lost the "
+    "connection to the game). German: mom (one moment), kp (no problem), "
     "ka (no idea), vllt (maybe), wd (back again), bb (bye), ini (dungeon), reppen (repair gear), "
     "and German verbs made from game terms such as pullen, buffen, looten, wipen, porten, inviten. "
     "Read every line as said while playing: 'go right' or 'on the right' is a direction (German "
-    "'rechts'), not rights; 'pull' starts a fight, 'run' is a dungeon run, 'drop' is loot. "
+    "'rechts'), not rights; German 'rechts' becomes 'to the right'; 'pull' starts a fight, 'run' is a "
+    "dungeon run, 'drop' is loot, 'low' is low on health, 'finish him' is kill him. "
+    "Players type fast. Read a typing mistake as the word that was meant, also a wrong key next to the right "
+    "one: 'o had' is 'I had'. If a message does not say who did something, the writer means themselves: "
+    "'pulled by accident' is 'I pulled by accident', never 'he' or 'she'. "
 )
 
 LLM_PROMPT = (
@@ -96,7 +101,8 @@ LLM_PROMPT = (
     "word is not automatically a name (German capitalises every noun): translate ordinary words. "
     + WOW_SLANG +
     "Reply with the translation only, no quotes or notes, and never comment on or correct your own "
-    "answer. {style}"
+    "answer. {style} Whatever language the message or the examples above are in, write your reply in "
+    "{target}."
 )
 # Konuşma tarzı (ayar penceresinde seçilir; yalnızca yapay zekâ servislerinde geçerli; Google tek tarzda çevirir).
 # (kod, ayar penceresinde görünen ad, yapay zekâ yönergesine eklenen tarif)
@@ -257,6 +263,28 @@ def unchanged(original: str, result: str) -> bool:
         return re.findall(r"\w+", (text or "").lower())
     a = words(original)
     return len(a) >= 2 and a == words(result)
+
+
+AGAIN_IN_TARGET = ("That was English, but the reader only understands {target}. Write the translation of the "
+                   "message in {target}, and nothing else.")
+
+# Fork: words that give away an English answer. The strong ones hardly exist in other languages the program
+# knows; of the weak ones it takes several.
+ENGLISH_STRONG = frozenset("the you your i'm i'll don't can't isn't it's they this that there with what from".split())
+ENGLISH_WEAK = frozenset("i we he she and are my need still got get who how where at it not".split())
+
+
+def wrong_language(original: str, result: str, target: str) -> bool:
+    """Fork: the answer is English although another language was asked for (small local models do that,
+    mostly with messages that are not English themselves). A guess: it only leads to a second question."""
+    target = target.split("-")[0].lower()
+    if target == "en" or unchanged(original, result):
+        return False
+    if target == "ru":
+        return bool(re.search("[a-z]{2}", result.lower())) and not re.search("[\u0400-\u04ff]", result)
+    words = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", result.lower().replace("\u2019", "'"))
+    return (any(w in ENGLISH_STRONG for w in words)
+            or sum(w in ENGLISH_WEAK for w in words) >= max(2, len(words) / 3))
 
 
 def rambling(original: str, result: str) -> bool:
@@ -439,10 +467,13 @@ def anthropic_messages(text: str, system: str, settings: dict, timeout: float) -
 
 
 def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE,
-                      prompt: str = "", timeout: float = TIMEOUT, exact: bool = False) -> str:
-    """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
+                      prompt: str = "", timeout: float = TIMEOUT, exact: bool = False, objection: tuple = ()) -> str:
+    """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır).
+    Fork: objection (first answer, what is wrong with it) asks again within the same conversation; the
+    instructions stay the same, so a local model does not have to read them again."""
     if is_anthropic(settings):                           # fork: Claude goes through its own SDK
-        return anthropic_messages(text, prompt or system_prompt(target, style), settings, timeout)
+        return anthropic_messages(text, (prompt or system_prompt(target, style))
+                                  + (" " + objection[1] if objection else ""), settings, timeout)
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
     api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")
@@ -453,6 +484,8 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
         "messages": [
             {"role": "system", "content": prompt or system_prompt(target, style)},
             {"role": "user", "content": text},
+            *([{"role": "assistant", "content": objection[0]}, {"role": "user", "content": objection[1]}]
+              if objection else []),
         ],
         **(settings.get("extra") or {}),                 # servise özel ek parametreler
     }
@@ -624,6 +657,8 @@ class Translator:
     def _db_get(self, kind: str, target: str, text: str):
         db = self._db_on()
         known = db.get(kind, target, text) if db else None
+        if known and kind in ("detect", "plain", "out") and wrong_language(text, known[0], target):
+            return None                                 # stored in English by mistake: translate it anew
         return (game_text(known[0]), *known[1:]) if known else None     # may be from before game_text
 
     def _db_put(self, kind: str, target: str, text: str, result: str, source: str = "") -> None:
@@ -643,9 +678,10 @@ class Translator:
                 return known[0]
             if self.uses_llm():
                 try:
-                    style = self.config.get("style") or DEFAULT_STYLE
+                    style, began = self.config.get("style") or DEFAULT_STYLE, time.monotonic()
                     result = (self._own(text, target, style=style) if outgoing
                               else openai_compatible(text, target, settings, style))
+                    result = self._in_target(text, target, settings, style, result, time.monotonic() - began)
                 except TranslationError as exc:          # servis yanıt vermezse çeviri yine de gelsin
                     self.last_fallback = str(exc)
                     result = self._google(text, target)
@@ -681,6 +717,21 @@ class Translator:
                 self._cache.clear()
             self._cache[key] = result
         return self._cache[key]
+
+    def _in_target(self, text: str, target: str, settings: dict, style: str, result: str, took: float) -> str:
+        """Fork: asks once more if the answer came in English instead of the chosen language. For an own
+        message only if the time the addon waits is enough for a second answer."""
+        budget = getattr(self, "own_budget", 0.0)
+        if not wrong_language(text, result, target) or (budget and 2.5 * took > budget):
+            return result
+        logging.getLogger("bridge-trace").info("Antwort auf Englisch statt %s, zweiter Versuch", target)
+        objection = (result, AGAIN_IN_TARGET.format(target=LANGUAGE_NAMES.get(target, target)))
+        try:
+            again = openai_compatible(text, target, settings, style, objection=objection,
+                                      timeout=max(6.0, budget - took) if budget else TIMEOUT)
+        except TranslationError:
+            return result
+        return again if again and not wrong_language(text, again, target) else result
 
     def translate_detect(self, text: str, target: str) -> tuple[str, str]:
         """Gelen mesaj: çeviri ve mesajın algılanan dili (bilinmiyorsa boş). Dil Google'dan öğrenilir

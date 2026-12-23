@@ -15,6 +15,14 @@ on:
       pair:
         description: "Zwei Modelle nebeneinander prüfen: <eingehend>,<eigene Nachrichten> (leer = aus)"
         default: ""
+      quality:
+        description: "Übersetzungen mit den Beispielsätzen messen (Modelle siehe oben)"
+        type: boolean
+        default: false
+      show_test:
+        description: "Beim Messen: auch die Antworten der zurückgehaltenen Sätze zeigen"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,5 +42,7 @@ jobs:
           PYTHONIOENCODING: utf-8
           MODELS: ${{ inputs.models }}
           PAIR: ${{ inputs.pair }}
+          SHOW_TEST: ${{ inputs.show_test }}
         run: |
-          if ("${{ inputs.compare }}" -eq "true") { python tools/compare_local_models.py } else { python tools/check_local_ai.py }
+          if ("${{ inputs.quality }}" -eq "true") { python tools/measure_quality.py }
+          elseif ("${{ inputs.compare }}" -eq "true") { python tools/compare_local_models.py } else { python tools/check_local_ai.py }
