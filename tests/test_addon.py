@@ -5541,6 +5541,15 @@ def test_fork_local_ai_is_loaded_only_while_it_is_needed():
     assert "The local AI is loaded once your character is in the game world, or when you translate something here." in i18n.DE
 
 
+def test_fork_short_message_may_become_a_longer_rp_line():
+    """Fork: a short message went out as typed, because its good rewrite was over 3 x its length + 60."""
+    import translator as tl
+    assert tl.plausible_roleplay("x" * 20, "x" * 139)
+    assert not tl.plausible_roleplay("x" * 20, "x" * 201), "still no essay"
+    assert tl.plausible_roleplay("x" * 80, "x" * 255) and not tl.plausible_roleplay("x" * 80, "x" * 256)
+    assert not tl.plausible_roleplay("hallo", "")
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## Noch nicht veröffentlicht
+
+- RP-Modus: Kurze Nachrichten gingen manchmal wie getippt raus, weil die ausgeschmückte Fassung als zu lang galt. Sie dürfen jetzt bis zu 200 Zeichen lang werden.
+
 ## 1.0.55 – Lokale KI belegt nur noch Speicher, wenn sie gebraucht wird
 
 - Die lokale KI wird erst geladen, wenn die Figur in der Spielwelt ist, nicht mehr beim Start des Programms, beim Start von WoW oder in der Charakterauswahl.

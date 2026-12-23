@@ -265,9 +265,10 @@ def rambling(original: str, result: str) -> bool:
 
 
 def plausible_roleplay(original: str, rewritten: str) -> bool:
-    """An RP rewrite may be longer than the message, but not an essay, and chat allows 255 characters."""
+    """An RP rewrite may be longer than the message, but not an essay, and chat allows 255 characters.
+    Fork: a short message gets room too, or its good rewrite is dropped and it goes out as typed."""
     a, b = len(original.strip()), len(rewritten.strip())
-    return 0 < b <= min(255, 3 * a + 60)
+    return 0 < b <= min(255, max(200, 3 * a + 60))
 
 
 def plausible_correction(original: str, corrected: str) -> bool:
