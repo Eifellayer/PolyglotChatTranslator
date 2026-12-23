@@ -2,6 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.57 – Lokale KI übersetzt zuverlässiger
+
+- Die lokale KI antwortete manchmal auf Englisch statt in der gewählten Sprache, vor allem bei russischen und dänischen Nachrichten. Die Anweisung nennt die Zielsprache jetzt deutlicher, und kommt doch einmal Englisch zurück, fragt das Programm einmal nach. Solche alten Antworten im Übersetzungsspeicher werden nicht mehr benutzt.
+- Tippfehler durch eine falsche Nachbartaste („o had“ für „I had“) und Kürzel wie dc, mb, gtg und nvm sind der KI erklärt. Fehlt in einer Nachricht, wer etwas getan hat, ist der Schreibende gemeint und nicht „er“ oder „sie“.
+- Neu für die Entwicklung: 158 typische Chatsätze in 13 Sprachen und ein Messlauf dafür (`tests/quality/cases.py`, `tools/measure_quality.py`). Gemma 4 E4B übersetzte damit 141 statt 126 Sätze richtig. Von den 48 Sätzen, die beim Verbessern nicht benutzt wurden, waren es 38 statt 36.
+
 ## 1.0.56 – Tastatur im Kampf sofort frei
 
 - Beginnt ein Kampf, während das Addon nach einem Klick auf einen Sprachlink auf die Übersetzung wartet, gehört die Tastatur sofort wieder dem Spiel. Bisher konnten Tasten mehrere Sekunden lang nicht ankommen. Dasselbe gilt mit Esc und beim Klick in ein Textfeld. Die Übersetzung steht dann im Fenster des Programms (nach TranslateForever 1.8.0).

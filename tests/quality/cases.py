@@ -1,13 +1,13 @@
 """Fork: typical chat lines to measure translations with (tools/measure_quality.py).
 
-All lines are made up in the way players write: slang, abbreviations, typing mistakes. None is a real
-player's message. Each case: (kind, source, target, text, must, must_not).
+The lines are written the way players write: slang, abbreviations, typing mistakes. They are made up or
+reworded from reported mistakes, without names. Each case: (kind, source, target, text, must, must_not).
 kind: in = incoming line, out = own message, fix = spelling, rp = RP mode
 must: every pattern has to be found in the answer (regular expressions, upper and lower case are the same);
 must_not: none of these may be found. The patterns are generous: they look for lost or wrong meaning, not style.
 SAME as must: the line has to come back unchanged.
 
-DEV is for improving the instructions. TEST is held back: it is only counted, never looked at while the
+DEV and MORE are for improving the instructions. TEST is held back: it is only counted, never looked at while the
 instructions are being changed, so an improvement that only fits the examples shows up.
 """
 SAME = "SAME"
@@ -20,7 +20,7 @@ DUNGEON = r"dungeon|\bini\b|\binis?\b|instanz|verlies"
 THANKS = r"dank|thx|\bty\b"
 
 DEV = [
-    ("in", "en", "de", "o had a dc sorry", [r"\bich\b|\bhatte\b", DC, SORRY], [r"\b(d?er|sie|es) hatte"]),
+    ("in", "en", "de", "sorry guys o had a dc", [r"\bich\b|\bhatte\b", DC, SORRY], [r"\b(d?er|sie|es) hatte"]),
     ("in", "en", "de", "sry i dced, inv pls", [DC, INVITE], []),
     ("in", "en", "de", "u guys mind if i afk 5 min? kid woke up", [r"afk|weg", r"kind|klein|kid", r"5|fünf"], []),
     ("in", "en", "de", "mb pulled by accident", [SORRY, r"pull|gezogen"], [r"\bmb\b"]),
@@ -29,7 +29,7 @@ DEV = [
     ("in", "en", "de", "can u rez me pls im at the entrance", [r"rez|beleb", r"eingang"], []),
     ("in", "en", "de", "anyone got food? im oom after every pull", [r"essen|food|futter", r"oom|mana"], []),
     ("in", "en", "de", "need greed or pass on the staff?", [r"stab", r"need|bedarf", r"greed|gier"], [r"personal|mitarbeiter"]),
-    ("in", "en", "de", "we have some solid aoe so pull big", [r"aoe|fläche", r"pull"], []),
+    ("in", "en", "de", "we got good aoe so pull big", [r"aoe|fläche", r"pull"], []),
     ("in", "en", "de", "go left at the stairs then wait", [r"links", r"treppe", r"wart"], []),
     ("in", "en", "de", "WTB 20 runecloth 1g each pst", [r"wtb|kauf|such", r"20", r"1 ?g"], []),
     ("in", "en", "de", "LFM SM cath need healer and 1 dps", [r"lfm|such", r"heal|heil", r"dps|dd", r"\bsm\b"], []),

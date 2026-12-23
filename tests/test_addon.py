@@ -5724,6 +5724,12 @@ def test_fork_answer_in_english_is_asked_again():
         answers[:] = ["watch out for the adds", "watch out for the adds"]
         assert t.translate("pas på adds", "de") == "watch out for the adds", "asked once more, not forever"
         assert not answers
+        # an English answer stored by an older version is not used any more
+        stored = {("plain", "de"): ("i got kicked from the game", "ru"), ("correct", "de"): ("where is the boss", "")}
+        t._db_on = lambda: types.SimpleNamespace(get=lambda kind, target, text: stored.get((kind, target)))
+        assert t._db_get("plain", "de", "меня выкинуло") is None
+        assert t._db_get("correct", "de", "were is the boss")[0] == "where is the boss", "a correction may be English"
+        t._db_on = lambda: None
         # an own message whose time is nearly used up goes out with the first answer
         t.own_budget = 0.001
         t._own = lambda *a, **kw: __import__("time").sleep(0.01) or "we still need a healer"

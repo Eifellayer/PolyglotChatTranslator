@@ -657,6 +657,8 @@ class Translator:
     def _db_get(self, kind: str, target: str, text: str):
         db = self._db_on()
         known = db.get(kind, target, text) if db else None
+        if known and kind in ("detect", "plain", "out") and wrong_language(text, known[0], target):
+            return None                                 # stored in English by mistake: translate it anew
         return (game_text(known[0]), *known[1:]) if known else None     # may be from before game_text
 
     def _db_put(self, kind: str, target: str, text: str, result: str, source: str = "") -> None:
