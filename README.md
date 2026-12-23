@@ -6,6 +6,8 @@ Chat-Übersetzung für World of Warcraft (Forever, Classic Era, Retail): Fremdsp
 
 Hervorgegangen aus [TranslateForever](https://github.com/aktalaybilisim/TranslateForever) von PlusWorks Studio (MIT). Dessen Anleitung steht unverändert in [README.original.md](README.original.md).
 
+![Eigene Zeilen auf Deutsch getippt, auf Englisch gesendet, eine davon im RP-Modus](docs/screenshots/polyglot-programm.png)
+
 Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Programm `PolyglotChatTranslator.exe`, das neben dem Spiel läuft. Addon und Programm gehören zusammen.
 
 ## Schnellstart
