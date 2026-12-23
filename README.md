@@ -27,9 +27,17 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 - **Sprachknöpfe neben dem Chat.** Deine Sprache und Englisch sind immer da; für jede im Chat erkannte Sprache kommt ein Knopf dazu (`RU`, `DA` …). Ein Klick legt fest, in welcher Sprache deine Nachrichten rausgehen.
 - **Sprache je Spieler.** Das Addon merkt sich, in welcher Sprache jemand zuletzt geschrieben hat. Flüstern an diesen Spieler geht in seiner Sprache raus.
 - **Rechtschreibprüfung.** Nachrichten in deiner eigenen Sprache korrigiert das Programm vor dem Senden (Rechtschreibung, Grammatik, Satzzeichen). Braucht einen KI-Dienst, etwa die lokale KI.
-- **Lokale KI ohne Internet.** Ein Knopf in den Einstellungen des Programms lädt einmalig ein Sprachmodell und das Programm llama.cpp. Zur Wahl stehen mehrere Modelle von etwa 3 bis 19 GB Arbeitsspeicher (Gemma 4 und Gemma 3). Gerechnet wird auf dem Prozessor oder, wenn gewünscht, auf der Grafikkarte; der dafür freigegebene Grafikspeicher ist ab 1 GB einstellbar.
+- **Unsicher bei der Rechtschreibung?** Schreib einfach drauflos. Die lokale KI auf deinem PC kann deine Nachricht korrigieren, bevor sie im Chat landet. So muss dich keine Legasthenie und kein Tippfehler vom Mitreden abhalten.
+- **Lokale KI ohne Internet.** Ein Knopf in den Einstellungen des Programms lädt einmalig ein Sprachmodell und das Programm llama.cpp. Zur Wahl stehen mehrere Modelle von etwa 3 bis 19 GB Arbeitsspeicher (Gemma 4 und Gemma 3). Gerechnet wird auf dem Prozessor oder, wenn gewünscht, auf der Grafikkarte; den Grafikspeicher teilt das Programm von selbst ein oder du legst ihn fest. „Modelle vergleichen“ misst, welches Modell auf deinem PC schnell genug ist.
+- **Online-Dienste.** Google Übersetzer ohne Schlüssel, oder mit eigenem Schlüssel unter anderem Claude und ChatGPT. Eigene Nachrichten können über einen anderen Dienst laufen als die der anderen.
 - **Erst lesen, dann senden** (Knopf „Prüfen“ am Chat oder `/pct review`): Die Übersetzung deiner Nachricht wartet im Chatfeld, bis du sie mit Enter abschickst.
-- **Eigenes Fenster für Übersetzungen** (`/pct window`), damit ein schneller Chat lesbar bleibt, und **RP-Modus** (`/pct rp`) für Rollenspiel-Server.
+- **Eigenes Fenster für Übersetzungen** (`/pct window`), damit ein schneller Chat lesbar bleibt.
+- **RP-Modus** (Knopf „RP“ am Chat oder `/pct rp`): Du schreibst normal, und die Nachricht geht so raus, wie deine Figur es sagen würde, auch in der Sprache der anderen. Den Charakter übernimmt er aus Total RP 3, oder du beschreibst ihn selbst. Braucht einen KI-Dienst, etwa die lokale KI.
+- **Im Kampf ist Ruhe.** Eingehende Zeilen werden gesammelt und nach dem Kampf übersetzt (die letzten 30). Eigene Nachrichten werden auch im Kampf übersetzt.
+- **Verträgt sich mit anderen Addons.** Flüstern aus den Fenstern von WIM wird mit übersetzt. Meldungen von Addons wie DBM, BigWigs oder Details! bleiben stehen, wie sie sind.
+- **Merkt sich Übersetzungen.** Schon übersetzte Zeilen kommen sofort. Mit einem Rechtsklick im Programmfenster korrigierst du eine Übersetzung, deine Fassung gilt ab dann immer.
+- **Auch ohne Spiel.** Im Programmfenster übersetzt „Nur übersetzen“ beliebigen Text, ohne dass etwas ins Spiel geht.
+- **Update mit einem Klick.** Das Programm meldet neue Versionen und aktualisiert sich und das Addon zusammen.
 - **An/Aus-Knopf** und **Debug-Protokoll** (`/pct debug`) für die Fehlersuche.
 
 ## Bedienung
