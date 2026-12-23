@@ -304,6 +304,20 @@ def _post(url: str, data: bytes, headers: dict[str, str], timeout: float = TIMEO
         raise TranslationError(str(exc)) from exc
 
 
+# Fork: AI services like to write typographic characters ("half-done" with U+2011, narrow spaces). WoW's font
+# shows a box for some of them, so the ones on the keyboard are used. The same table is in the addon
+# (F.GAME_CHARS in Core.lua; a test compares them). After TranslateForever 1.7.2.
+GAME_CHARS = {
+    **dict.fromkeys((0x2010, 0x2011, 0x2012, 0x2212), "-"),              # hyphens and the minus sign
+    **dict.fromkeys((*range(0x2002, 0x200B), 0x202F), " "),              # narrow and wide spaces
+    **dict.fromkeys((0x00AD, 0x200B, 0x2060, 0xFEFF), ""),               # invisible characters
+}
+
+
+def game_text(text: str) -> str:
+    return text.translate(GAME_CHARS).strip()
+
+
 def google_detect(text: str, target: str, timeout: float = TIMEOUT) -> tuple[str, str]:
     """Google çevirisi ve Google'ın algıladığı kaynak dil (algılanamazsa boş)."""
     form = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text})
@@ -314,7 +328,8 @@ def google_detect(text: str, target: str, timeout: float = TIMEOUT) -> tuple[str
         timeout,
     )
     try:
-        translated = "".join(part[0] for part in result[0] if part[0]).strip()
+        translated = "".join(part[0] for part in result[0] if part[0])
+        translated = game_text(translated)
     except (TypeError, IndexError) as exc:
         raise TranslationError(tr("Google beklenmeyen bir yanıt döndürdü")) from exc
     source = result[2] if len(result) > 2 and isinstance(result[2], str) else ""
@@ -416,7 +431,8 @@ def anthropic_messages(text: str, system: str, settings: dict, timeout: float) -
         raise TranslationError(tr("Claude: no connection")) from exc
     if response.stop_reason == "refusal":
         raise TranslationError(tr("Claude declined the message"))
-    answer = "".join(block.text for block in response.content if getattr(block, "type", "") == "text").strip()
+    answer = "".join(block.text for block in response.content if getattr(block, "type", "") == "text")
+    answer = game_text(answer)
     if not answer:
         raise TranslationError(tr("Boş çeviri döndü"))
     return answer
@@ -473,7 +489,7 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
                                                        predicted_ms=timings.get("predicted_ms")):
             logging.getLogger("bridge-trace").info("ki: Grafikkarte zu langsam neben dem Spiel, weniger Grafikspeicher")
     try:
-        return result["choices"][0]["message"]["content"].strip()
+        return game_text(result["choices"][0]["message"]["content"])
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise TranslationError(tr("API beklenmeyen bir yanıt döndürdü")) from exc
 
@@ -607,7 +623,8 @@ class Translator:
 
     def _db_get(self, kind: str, target: str, text: str):
         db = self._db_on()
-        return db.get(kind, target, text) if db else None
+        known = db.get(kind, target, text) if db else None
+        return (game_text(known[0]), *known[1:]) if known else None     # may be from before game_text
 
     def _db_put(self, kind: str, target: str, text: str, result: str, source: str = "") -> None:
         db = self._db_on()

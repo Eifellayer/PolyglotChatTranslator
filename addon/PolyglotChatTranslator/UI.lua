@@ -1013,12 +1013,14 @@ local function BuildSettingsPage(page)
             TF.Print(T("Çeviri belleği boş: önce masaüstü programıyla birkaç mesaj çevirin."))
             return
         end
-        local added = TF.AddMemoryToDictionary()
-        if added > 0 then
-            TF.Print(added .. T(" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."))
-        else
-            TF.Print(T("Bellekteki çevirilerin hepsi zaten sözlükte."))
-        end
+        local finished = TF.AddMemoryToDictionary(function(added)
+            if added > 0 then
+                TF.Print(added .. T(" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."))
+            else
+                TF.Print(T("Bellekteki çevirilerin hepsi zaten sözlükte."))
+            end
+        end)
+        if not finished then TF.Print(T("Adding the translations to the dictionary, this takes a few seconds.")) end
     end)
     frame.addMemory:SetPoint("TOPRIGHT", frame.clearMemory, "TOPLEFT", -6, 0)
     AddTip(frame.addMemory, { T("Sözlüğe ekle"),

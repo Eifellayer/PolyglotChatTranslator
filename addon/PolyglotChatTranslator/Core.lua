@@ -526,7 +526,7 @@ end
 
 local function PhraseToMine(text)
     local my = MyLanguage()
-    if not my then return nil end
+    if not my or TF.Offline.TooLong(text) then return nil end   -- fork: a long line cannot be a phrase, the search only stutters
     local result, _, _, _, _, _, phrase = TF.Offline.Incoming(text, my)
     if result and phrase then return result end
     return nil
@@ -554,7 +554,8 @@ local function MemoryGet(direction, text)
     local key = MemoryKey(direction, text)
     local memory = DB and DB.memory
     if not key or type(memory) ~= "table" or type(memory.entries) ~= "table" then return nil end
-    return memory.entries[key]
+    local known = memory.entries[key]
+    return type(known) == "string" and F.GameText(known) or known
 end
 
 -- direction: "in" (gelen mesaj, kendi dilime) ya da "out" (giden mesaj, oyun diline)
@@ -583,7 +584,7 @@ local function OutgoingShortcut(text)
     if not (TF.Offline and ProgramFollows()) then return nil end
     local known = MemoryGet("out", text)
     if known then return known end
-    if DB.offlineMy == DB.offlineGame then return nil end
+    if DB.offlineMy == DB.offlineGame or TF.Offline.TooLong(text) then return nil end
     local result, _, _, _, _, phrase = TF.Offline.Translate(text, DB.offlineMy, DB.offlineGame)   -- sözlükte yoksa nil
     if result and phrase then return result end
     return nil
@@ -605,10 +606,16 @@ end
 -- çevrilir, Sözlük penceresinde görünür, bellek temizlense de kalır. Dil: giden mesajda kaynak benim
 -- dilim, çevirinin dili tahmin edilir (bulunamazsa sözlüğün oyun dili); gelen mesajda tersi.
 -- Döner: yeni eklenen sayısı.
-function TF.AddMemoryToDictionary()
+-- Fork: spread over several frames (recognising a language takes a while, 600 at once froze the game; after
+-- TranslateForever 1.8.0). done(added) is called at the end. False: it goes on in the background.
+function TF.AddMemoryToDictionary(done)
+    if F.adding then return false end
     local Offline = TF.Offline
     local memory = DB and DB.memory
-    if not Offline or type(memory) ~= "table" or type(memory.entries) ~= "table" then return 0 end
+    if not Offline or type(memory) ~= "table" or type(memory.entries) ~= "table" then
+        if done then done(0) end
+        return true
+    end
     if type(DB.userPhrases) ~= "table" then DB.userPhrases = {} end
     local list, have = DB.userPhrases, {}
     for _, item in ipairs(list) do
@@ -616,8 +623,12 @@ function TF.AddMemoryToDictionary()
             if type(text) == "string" then have[lang .. ":" .. LowerAscii(text)] = true end
         end
     end
-    local game, added = DB.offlineGame, 0
-    for _, key in ipairs(memory.order or {}) do
+    local game, added, detected = DB.offlineGame, 0, 0
+    local function Detect(text)
+        detected = detected + 1
+        return Offline.Detect(text, game)
+    end
+    local function Add(key)
         local direction, langs, source = key:match("^(%a+):([^:]*):(.*)$")
         local mine, theirs = (langs or ""):match("^([^>]*)>?(.*)$")   -- "tr" ya da "tr>ru" (oyun dili biliniyordu)
         local result = memory.entries[key]
@@ -626,10 +637,10 @@ function TF.AddMemoryToDictionary()
         if not Offline.IS_LANG[mine] then             -- köprünün dili sözlükte yok: eklenmez
             direction = nil
         elseif direction == "out" then
-            from, to = mine, (theirs ~= "" and theirs) or Offline.Detect(result, game) or game
+            from, to = mine, (theirs ~= "" and theirs) or Detect(result) or game
             if to == from then to = game end
         elseif direction == "in" then
-            from, to = Offline.Detect(source, game) or game, mine
+            from, to = Detect(source) or game, mine
             if from == to then from = game end
         end
         local usable = from and to and from ~= to and Offline.IS_LANG[from] and Offline.IS_LANG[to]
@@ -640,11 +651,29 @@ function TF.AddMemoryToDictionary()
             added = added + 1
         end
     end
-    if added > 0 then
-        Offline.SetUserPhrases(list)
-        Fire("settings")
-    end
-    return added
+    local keys, at = {}, 0                               -- a copy: the memory may change meanwhile
+    for i, key in ipairs(memory.order or {}) do keys[i] = key end
+    local Step
+    Step = Safe(function()
+        F.adding = false                                 -- after an error the button works again
+        detected = 0
+        while at < #keys and detected < 2 do
+            at = at + 1
+            if memory.entries[keys[at]] then Add(keys[at]) end
+        end
+        if at < #keys then
+            F.adding = true
+            C_Timer.After(0, Step)
+            return
+        end
+        if added > 0 then
+            Offline.SetUserPhrases(list)
+            Fire("settings")
+        end
+        if done then done(added) end
+    end)
+    Step()
+    return not F.adding
 end
 
 function TF.UserPhraseCount()
@@ -920,6 +949,20 @@ end
 -- kendi dilimi). Kendi dilim gelen mesajlardaki etikette görünür ([RU] gibi).
 -- Artık beklenmeyen bir isteğin yanıtı (yinelenen kareyi eski bir köprü ikinci kez çevirdiyse) yok
 -- sayılır: yanıt olduğu için true döner, bekleyen başka istekler iptal edilmez.
+-- Characters WoW's font shows as boxes (U+2011 and others), as in GAME_CHARS of app/translator.py.
+-- The program replaces them itself; this is for an older program and for what is already in the memory.
+F.GAME_CHARS = {
+    ["\226\128\144"] = "-", ["\226\128\145"] = "-", ["\226\128\146"] = "-",   -- U+2010, U+2011, U+2012
+    ["\226\136\146"] = "-",                                                    -- U+2212 minus sign
+    ["\226\128\175"] = " ",                                                    -- U+202F narrow space
+    ["\194\173"] = "", ["\226\128\139"] = "", ["\226\129\160"] = "", ["\239\187\191"] = "",   -- U+00AD, U+200B, U+2060, U+FEFF
+}
+for b = 130, 138 do F.GAME_CHARS["\226\128" .. string.char(b)] = " " end        -- U+2002 to U+200A
+
+function F.GameText(s)
+    return (s:gsub("[\194\226\239][\128-\191]+", F.GAME_CHARS))
+end
+
 local function HandleReturn(text)
     -- "@ru": mesajın köprünün algıladığı dili ("[[TF:12L:de>en@ru]]çeviri"); eski köprü yazmaz.
     local id, lang, game, source, flag, result =
@@ -941,7 +984,7 @@ local function HandleReturn(text)
         end
     end
     BridgeUp()
-    Resolve(tonumber(id), result, nil, source == "wait" and "wait" or TF.LanguageCode(source))   -- fork: "@wait"
+    Resolve(tonumber(id), F.GameText(result), nil, source == "wait" and "wait" or TF.LanguageCode(source))   -- fork: "@wait"
     return true
 end
 
@@ -1019,7 +1062,7 @@ function F.HandlePush(text)
         local from, to, line, what = text:find("%[%[TFP:(%d+):([%a%-]*)%]%]", position)
         if not from then break end
         local nextFrom = text:find(F.PUSH_MARK, to + 1, true)
-        local body = text:sub(to + 1, (nextFrom or 0) - 1)
+        local body = F.GameText(text:sub(to + 1, (nextFrom or 0) - 1))
         position = nextFrom or (#text + 1)
         F.Log("push: line %s (%s)", line, what)
         if what ~= "hello" and F.PushArrived then F.PushArrived(tonumber(line), what, body) end

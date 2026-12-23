@@ -642,6 +642,11 @@ function Offline.Translate(text, from, to)
     return result, stats.known / (stats.known + stats.unknown), stats.glosses, stats.unknown, stats.loose, phrase
 end
 
+-- Fork: too long to be a "phrase"? Only counts the words, without searching the dictionary.
+function Offline.TooLong(text)
+    return #(Tokenize((Protect(text)))) > PHRASE_WORDS
+end
+
 -- Çeviri cümle olarak kullanılabilir mi: kalıp boşluğu (%s) dışında bilinmeyen sözcük yok. Boşluktaki
 -- bilinmeyen sözcük bir addır ("gnoll camps nerede"); başka yerdeki cümleyi bozar ("bu mob hits zor").
 -- Kullanılamazsa giden mesaj olduğu gibi gider, gelen mesajda sözcük anlamları gösterilir.

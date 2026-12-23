@@ -754,6 +754,7 @@ DE["Sözlüğe eklenenler silinmez."] = "Einträge, die ins Wörterbuch übernom
 DE["Sözlüğe ekle"] = "Ins Wörterbuch"
 DE["Çeviri belleği boş: önce masaüstü programıyla birkaç mesaj çevirin."] = "Der Übersetzungsspeicher ist leer: übersetze erst ein paar Nachrichten mit dem Windows-Programm."
 DE[" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."] = " Übersetzungen ins Wörterbuch übernommen. Sie werden auch übersetzt, wenn das Windows-Programm aus ist."
+DE["Adding the translations to the dictionary, this takes a few seconds."] = "Die Übersetzungen werden ins Wörterbuch übernommen, das dauert ein paar Sekunden."
 DE["Bellekteki çevirilerin hepsi zaten sözlükte."] = "Alle Übersetzungen im Speicher stehen schon im Wörterbuch."
 DE["Bellekteki çeviriler kendi sözlüğünüze eklenir: masaüstü programı kapalıyken de çevrilir ve Sözlük penceresinde görünür."] = "Die Übersetzungen im Speicher kommen in dein eigenes Wörterbuch: sie werden auch übersetzt, wenn das Windows-Programm aus ist, und stehen im Wörterbuch-Fenster."
 DE["Belleği temizleseniz de sözlükte kalır."] = "Sie bleiben im Wörterbuch, auch wenn du den Speicher leerst."

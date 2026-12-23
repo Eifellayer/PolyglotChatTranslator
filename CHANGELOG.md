@@ -2,9 +2,12 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
-## Noch nicht veröffentlicht
+## 1.0.56 – Tastatur im Kampf sofort frei
 
 - Beginnt ein Kampf, während das Addon nach einem Klick auf einen Sprachlink auf die Übersetzung wartet, gehört die Tastatur sofort wieder dem Spiel. Bisher konnten Tasten mehrere Sekunden lang nicht ankommen. Dasselbe gilt mit Esc und beim Klick in ein Textfeld. Die Übersetzung steht dann im Fenster des Programms (nach TranslateForever 1.8.0).
+- Besondere Bindestriche und Leerzeichen, die die KI manchmal schreibt und WoW nur als Kästchen zeigt, werden durch die normalen ersetzt (nach TranslateForever 1.7.2).
+- Das Programm liest die Bildschirmecke pro Durchgang nur noch einmal statt zweimal aus und braucht dadurch weniger Rechenleistung.
+- Bei langen Nachrichten wird das Wörterbuch nicht mehr unnötig durchsucht, und „Ins Wörterbuch“ für den ganzen Speicher verteilt die Arbeit auf mehrere Bilder. Beides konnte das Spiel kurz ruckeln lassen.
 - RP-Modus: Kurze Nachrichten gingen manchmal wie getippt raus, weil die ausgeschmückte Fassung als zu lang galt. Sie dürfen jetzt bis zu 200 Zeichen lang werden.
 
 ## 1.0.55 – Lokale KI belegt nur noch Speicher, wenn sie gebraucht wird

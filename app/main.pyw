@@ -246,15 +246,13 @@ def setup_trace() -> None:
 
 
 def with_source(request_id: str, source: str) -> str:
-    """Fork: mesajın algılanan dilini yanıtın başlığına ekler: "12L:de>en" -> "12L:de>en@ru" (":s" sonda
-    kalır). Dil yazılmayan başlığa (eski eklenti) dokunulmaz."""
+    """Fork: mesajın algılanan dilini yanıtın başlığına ekler: "12L:de>en" -> "12L:de>en@ru".
+    Dil yazılmayan başlığa (eski eklenti) dokunulmaz."""
     if not source:
         return request_id
-    strip = request_id.endswith(":s")
-    base = request_id[:-2] if strip else request_id
-    if ":" not in base or not base.split(":", 1)[1]:
+    if ":" not in request_id or not request_id.split(":", 1)[1]:
         return request_id
-    return base + "@" + source + (":s" if strip else "")
+    return request_id + "@" + source
 
 
 def quest_line(text: str) -> str:
@@ -1730,7 +1728,7 @@ class App:
         elif frame.kind == bridge.KIND_PART:
             whole = self._collect_part(frame.text)
             if whole is not None:
-                self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole, frame.strip))
+                self._on_frame(bridge.Frame(bridge.KIND_REQUEST, frame.seq, whole))
         elif frame.kind == bridge.KIND_CANCEL:           # fork
             self._cancel_requests(frame.text.split())
         elif frame.kind == bridge.KIND_REQUEST:
@@ -1751,8 +1749,6 @@ class App:
                 request_id = f"{request_id}:{my}>{game}"   # (yanlışsa dilleri yeniden gönderir)
             elif target in (LANGUAGE_TARGET, QUEST_TARGET):  # yeni eklenti: yanıtta "kendi dilim" de yazılsın
                 request_id = f"{request_id}:{my}"        # ([TR] yerine [RU] gibi etiket için; eskisi "my" yollar)
-            if frame.strip:                              # eklenti şeridi kullanıyor: okunduğunu bildir
-                request_id += ":s" if ":" in request_id else "::s"
             if target == QUEST_TARGET:
                 self._translate(text, my, meta, "quest", request_id)
                 return

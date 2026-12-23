@@ -1189,11 +1189,11 @@ def test_bridge_takes_the_languages_from_the_addon():
     fake._on_frame(bridge.Frame(bridge.KIND_LANGS, 3, "xx\nen"))     # tanınmayan dil: alınmaz
     assert saved == [("ru", "de")] and fake.config["my_language"] == "ru"
 
-    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 4, "5L\nmy:lang\n[x]\nhello", True))
+    fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 4, "5L\nmy:lang\n[x]\nhello"))
     fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 5, "6L\ngame\n[x]\nhi"))
     fake._on_frame(bridge.Frame(bridge.KIND_PART, 6, "7\n1\n1\n7L\nquest\n[q]\ntext"))
     fake._on_frame(bridge.Frame(bridge.KIND_REQUEST, 7, "8\nmy:lang\n[x]\nhey"))       # eski eklenti
-    assert [(c[1], c[-1]) for c in calls] == [("ru", "5L:ru>de:s"), ("de", "6L:ru>de"), ("ru", "7L:ru>de"),
+    assert [(c[1], c[-1]) for c in calls] == [("ru", "5L:ru>de"), ("de", "6L:ru>de"), ("ru", "7L:ru>de"),
                                               ("ru", "8:ru")], calls
 
 def test_desktop_button_says_when_the_program_is_not_running():
@@ -2156,21 +2156,6 @@ def test_long_quest_parts_are_shown_as_blocks_one_after_another():
         if not g.PolyglotChatTranslatorBridge.shown:
             break
     assert len(seen) == 3 and all(f.kind == bridge.KIND_PART for f in seen), seen
-
-
-def test_bridge_marks_replies_to_strip_requests():
-    import types
-    main = _bridge_main()
-    calls = []
-    fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
-                                 _recent_requests={}, _translate=lambda *args: calls.append(args))
-    fake._on_frame = lambda frame: main.App._on_frame(fake, frame)
-    fake._collect_part = lambda text: main.App._collect_part(fake, text)
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 1, "5\nmy:lang\n[x]\nhello", True))
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 2, "6\ngame\n[x]\nhi", True))
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_REQUEST, 3, "7\nmy:lang\n[x]\nhey", False))
-    main.App._on_frame(fake, bridge.Frame(bridge.KIND_PART, 4, "8\n1\n1\n8\nquest\n[q]\ntext", True))
-    assert [c[-1] for c in calls] == ["5:tr:s", "6::s", "7:tr", "8:tr:s"], calls
 
 
 def test_bridge_skips_a_repeated_outgoing_frame_it_already_took():
@@ -3268,8 +3253,8 @@ def test_fork_program_reports_the_language_and_takes_an_explicit_target():
     assert calls[0][0][:2] == ("hallo", "ru") and calls[0][0][3] == "auto" and calls[0][1] == {"prefix": "/w Ivan", "outgoing": True}
     assert calls[1][0] == ("hallo", "da", "[x]", "return", "7L:de>en") and calls[1][1] == {"outgoing": True}
     assert calls[2][0] == ("hej", "de", "[x]", "detect", "8L:de>en")
-    assert main.with_source("8L:de>en", "da") == "8L:de>en@da" and main.with_source("8L:de>en:s", "da") == "8L:de>en@da:s"
-    assert main.with_source("8", "da") == "8" and main.with_source("8::s", "da") == "8::s"
+    assert main.with_source("8L:de>en", "da") == "8L:de>en@da"
+    assert main.with_source("8", "da") == "8"
     assert main.with_source("8:de", "da") == "8:de@da" and main.with_source("8L:de>en", "") == "8L:de>en"
     answers = []
     fake._submit = lambda work: work()
@@ -5636,6 +5621,82 @@ def test_fork_program_presses_no_keys_for_a_cancelled_request():
         main.bridge.paste_and_enter, main.time.sleep = paste, wait
         for name, value in saved.items():
             setattr(main, name, value)
+
+
+
+def test_fork_special_characters_are_replaced_for_the_game():
+    main = _bridge_main()
+    chars = main.translator.GAME_CHARS
+    lua, g = _ask_by_link()
+    ours = {k: v for k, v in g.PolyglotChatTranslator.F.GAME_CHARS.items()}
+    assert ours == {chr(c): v for c, v in chars.items()}, "the same table on both sides"
+    assert main.translator.game_text("half\u2011done\u202f5\u00a0g \u2013 ok\ufeff ") == "half-done 5\u00a0g \u2013 ok"
+    assert g.PolyglotChatTranslator.F.GameText("gr\u00fc\u00dfe half\u2011done \u2026 \u0434\u0430") == "gr\u00fc\u00dfe half-done \u2026 \u0434\u0430"
+    g.ReceiverPaste("[[TF:2L:de>en]]halb\u2011fertig")
+    assert any("halb-fertig" in line for line in _shown(g)), _shown(g)
+
+
+def test_fork_program_copies_the_screen_once_per_poll():
+    import types
+    polls, grabs = [], []
+
+    class FakeCapture:
+        def __init__(self, width=bridge.WIDTH, height=bridge.HEIGHT):
+            self.size = (width, height)
+
+        def grab(self, x, y):
+            grabs.append(self.size)
+            return bytearray(self.size[0] * self.size[1] * 4)
+
+    reader = bridge.BridgeReader(lambda frame: None, lambda found: None)
+
+    def wait(seconds):
+        polls.append(seconds)
+        if len(polls) == 20:
+            reader._halt.set()
+
+    reader._halt.wait = wait
+    saved = {name: getattr(bridge, name) for name in ("Capture", "find_game_window", "client_origin", "user32")}
+    try:
+        bridge.Capture, bridge.find_game_window = FakeCapture, lambda title: 1
+        bridge.client_origin = lambda hwnd: (0, 0)
+        bridge.user32 = types.SimpleNamespace(IsWindow=lambda hwnd: True, IsIconic=lambda hwnd: False)
+        reader.run()
+    finally:
+        for name, value in saved.items():
+            setattr(bridge, name, value)
+    assert len(polls) == 20 and grabs == [(bridge.WIDTH, bridge.HEIGHT)] * 20, (len(polls), len(grabs))
+
+
+def test_fork_long_messages_do_not_search_the_dictionary():
+    lua, g = _fork_boot()
+    offline = g.PolyglotChatTranslator.Offline
+    assert not offline.TooLong("one two three four five six seven eight")
+    assert offline.TooLong("one two three four five six seven eight nine")
+
+
+
+def test_fork_memory_goes_into_the_dictionary_over_several_frames():
+    lua, g = _fork_boot()
+    lua.execute("""
+        local entries, order = {}, {}
+        for i = 1, 11 do
+            local key = "in:de>:hello my friend number " .. ("abcdefghijk"):sub(i, i)
+            order[i], entries[key] = key, "hallo mein freund " .. i
+        end
+        PolyglotChatTranslatorDB.memory = { entries = entries, order = order }
+    """)
+    done = []
+    add = g.PolyglotChatTranslator.AddMemoryToDictionary
+    assert add(lambda added: done.append(added)) is False and done == [], "not everything in one frame"
+    assert add(lambda added: done.append(-1)) is False, "a second click does not start it twice"
+    for _ in range(12):
+        g.RunTimers()
+    assert done == [11], done
+    assert add(lambda added: done.append(added)) is False
+    for _ in range(12):
+        g.RunTimers()
+    assert done == [11, 0], done
 
 
 def _types_ns(**kw):
