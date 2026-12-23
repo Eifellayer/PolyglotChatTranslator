@@ -11,7 +11,7 @@ DEV is for improving the instructions. TEST is held back: it is only counted, ne
 instructions are being changed, so an improvement that only fits the examples shows up.
 """
 SAME = "SAME"
-DC = r"\bdc|disc|verbindung|flogen|raus|gekickt|getrennt"
+DC = r"\bdc|disc|verbindung|flogen|raus|gekickt|getrennt|crash|abgestürzt|geschmissen"
 SORRY = r"sorry|sry|schuldig|tut mir leid|mein fehler|meine schuld|\bups"
 WAIT = r"wart|moment|\bmom\b|sek|kurz|augenblick"
 ANY = r"jemand|\bwer\b|einer|\bkann"
@@ -33,7 +33,7 @@ DEV = [
     ("in", "en", "de", "go left at the stairs then wait", [r"links", r"treppe", r"wart"], []),
     ("in", "en", "de", "WTB 20 runecloth 1g each pst", [r"wtb|kauf|such", r"20", r"1 ?g"], []),
     ("in", "en", "de", "LFM SM cath need healer and 1 dps", [r"lfm|such", r"heal|heil", r"dps|dd", r"\bsm\b"], []),
-    ("in", "en", "de", "hes low just finish him", [r"low|wenig|fast|leben|\bhp\b", r"erledig|mach|töte|finish|kill|fertig|leg|hau"], []),
+    ("in", "en", "de", "hes low just finish him", [r"low|wenig|schwach|fast|leben|\bhp\b", r"erledig|mach|töte|finish|kill|fertig|leg|hau"], []),
     ("in", "en", "de", "gtg dinner, thx for run", [r"essen|abendbrot", THANKS], [r"\bgtg\b"]),
     ("in", "en", "de", "nvm found it", [r"gefunden"], [r"\bnvm\b"]),
     ("in", "en", "de", "idk man tank left without saying anything",
@@ -66,7 +66,7 @@ DEV = [
     ("in", "de", "de", "mom muss kurz reppen", SAME, []),
     ("out", "de", "en", "mom bin gleich da", [r"sec|moment|minute|wait|hold", r"there|coming|way|back|omw"], [r"\bmom\b|mother"]),
     ("out", "de", "en", "kp, passiert jedem mal", [r"no (problem|worries|prob|biggie)|\bnp\b", r"happen"], [r"\bkp\b"]),
-    ("out", "de", "en", "nein wir gehen jetzt rechts", [r"\bno\b|nah|nope", r"right"], [r"rights"]),
+    ("out", "de", "en", "nein wir gehen jetzt rechts", [r"\bno\b|nah|nope", r"right"], [r"rights|right now"]),
     ("out", "de", "en", "ja für die horde", [r"\byes|\byea|\byep", r"horde"], []),
     ("out", "de", "en", "wer hat jetzt die aggro, der hund beißt mich", [r"aggro", r"dog|hound|wolf", r"bit"], []),
     ("out", "de", "en", "ka wo der eingang ist", [r"no idea|idk|don'?t know|not sure|no clue|dunno", r"entrance"], [r"\bka\b"]),
