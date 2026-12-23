@@ -265,8 +265,8 @@ def unchanged(original: str, result: str) -> bool:
     return len(a) >= 2 and a == words(result)
 
 
-AGAIN_IN_TARGET = (" Your last reply was in English. That was wrong: the reader does not understand English. "
-                   "Write the translation in {target}, every word of it.")
+AGAIN_IN_TARGET = ("That was English, but the reader only understands {target}. Write the translation of the "
+                   "message in {target}, and nothing else.")
 
 # Fork: words that give away an English answer. The strong ones hardly exist in other languages the program
 # knows; of the weak ones it takes several.
@@ -467,10 +467,13 @@ def anthropic_messages(text: str, system: str, settings: dict, timeout: float) -
 
 
 def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAULT_STYLE,
-                      prompt: str = "", timeout: float = TIMEOUT, exact: bool = False) -> str:
-    """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır)."""
+                      prompt: str = "", timeout: float = TIMEOUT, exact: bool = False, objection: tuple = ()) -> str:
+    """prompt verilirse oyun sohbeti yönergesinin yerine o kullanılır (target ve style yok sayılır).
+    Fork: objection (first answer, what is wrong with it) asks again within the same conversation; the
+    instructions stay the same, so a local model does not have to read them again."""
     if is_anthropic(settings):                           # fork: Claude goes through its own SDK
-        return anthropic_messages(text, prompt or system_prompt(target, style), settings, timeout)
+        return anthropic_messages(text, (prompt or system_prompt(target, style))
+                                  + (" " + objection[1] if objection else ""), settings, timeout)
     base_url = (settings.get("base_url") or "").rstrip("/")
     model = settings.get("model") or ""
     api_key = (settings.get("api_key") or "").strip() or os.environ.get("TF_API_KEY", "")
@@ -481,6 +484,8 @@ def openai_compatible(text: str, target: str, settings: dict, style: str = DEFAU
         "messages": [
             {"role": "system", "content": prompt or system_prompt(target, style)},
             {"role": "user", "content": text},
+            *([{"role": "assistant", "content": objection[0]}, {"role": "user", "content": objection[1]}]
+              if objection else []),
         ],
         **(settings.get("extra") or {}),                 # servise özel ek parametreler
     }
@@ -718,10 +723,9 @@ class Translator:
         if not wrong_language(text, result, target) or (budget and 2.5 * took > budget):
             return result
         logging.getLogger("bridge-trace").info("Antwort auf Englisch statt %s, zweiter Versuch", target)
-        name = LANGUAGE_NAMES.get(target, target)
-        prompt = system_prompt(target, style) + AGAIN_IN_TARGET.format(target=name)
+        objection = (result, AGAIN_IN_TARGET.format(target=LANGUAGE_NAMES.get(target, target)))
         try:
-            again = openai_compatible(text, target, settings, prompt=prompt,
+            again = openai_compatible(text, target, settings, style, objection=objection,
                                       timeout=max(6.0, budget - took) if budget else TIMEOUT)
         except TranslationError:
             return result

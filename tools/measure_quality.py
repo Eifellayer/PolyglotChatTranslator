@@ -78,6 +78,7 @@ def measure(key: str, show_test: bool) -> None:
 
 
 def main() -> int:
+    translator.LOCAL_TIMEOUT = 300                      # the wording is measured, not this machine's speed
     localai.CPU_LEVEL = "high"                           # nothing else runs on this machine
     keys = [k.strip() for k in (os.environ.get("MODELS") or "g4-e4b").split(",") if k.strip() in localai.MODELS]
     for key in keys:

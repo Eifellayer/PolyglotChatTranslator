@@ -5711,15 +5711,16 @@ def test_fork_answer_in_english_is_asked_again():
     asked, answers = [], []
     original = tr.openai_compatible
 
-    def fake(text, target, settings, *a, prompt="", **kw):
-        asked.append(prompt)
+    def fake(text, target, settings, *a, objection=(), **kw):
+        asked.append(objection)
         return answers.pop(0)
     tr.openai_compatible = fake
     try:
         t = tr.Translator({"provider": "openai", "openai": {"base_url": "http://127.0.0.1:8573/v1", "model": "m"}})
         answers[:] = ["i got kicked from the game", "bin rausgeflogen"]
         assert t.translate("меня выкинуло из игры", "de") == "bin rausgeflogen"
-        assert len(asked) == 2 and "German" in asked[1] and "Your last reply was in English" in asked[1]
+        assert len(asked) == 2 and not asked[0]
+        assert asked[1][0] == "i got kicked from the game" and "German" in asked[1][1]
         answers[:] = ["watch out for the adds", "watch out for the adds"]
         assert t.translate("pas på adds", "de") == "watch out for the adds", "asked once more, not forever"
         assert not answers
