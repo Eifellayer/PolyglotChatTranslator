@@ -12,7 +12,7 @@ Stand der Prüfung: 2026-12-18.
 
 | Quelle | Lizenz | Ort |
 | --- | --- | --- |
-| Schriften Alegreya und Metamorphous | SIL Open Font License | `addon/PolyglotChatTranslator/Fonts/`, Lizenztext in `OFL.txt` |
+| Schriften Alegreya und Metamorphous | SIL Open Font License | `addon/PolyglotChatTranslator/Fonts/`, Lizenztext in `OFL.txt`. Alegreya liegt unverändert auch im Windows-Programm (Überschriften), Lizenztext dort in `licenses/Alegreya-OFL.txt` |
 
 ## Neu in diesem Addon
 
@@ -46,7 +46,7 @@ Das Programm wird mit PyInstaller gebaut und bringt deshalb die Python-Laufzeit 
 | [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python) (`anthropic`, für Claude) | Apache-2.0 | Weitergabe erlaubt, Hinweis in THIRD-PARTY-NOTICES.txt |
 | Pakete des SDK: annotated-types, anyio, docstring_parser, h11, jiter, pydantic, pydantic_core, truststore, typing-inspection (MIT); httpcore2, httpx2, idna (BSD-3-Clause); sniffio (MIT oder Apache-2.0); opentelemetry-api (Apache-2.0); typing_extensions (PSF-2.0) | siehe links | Alle erlauben die Weitergabe, keine GPL |
 
-Das Logo und die Symbole sind mit `docs/logo/*.py` selbst gezeichnet; es sind keine Schriftdateien und keine fremden Bilder enthalten.
+Das Logo und die Symbole sind mit `docs/logo/*.py` selbst gezeichnet; es sind keine fremden Bilder enthalten. Das runde Emblem des Programms (`app/assets/emblem.png`) ist ein Ausschnitt des eigenen Logos (`docs/logo/make_program_art.py`), die Formen der Fenster rechnet `app/shapes.py` selbst aus.
 
 ## Zur Laufzeit geladen (nicht im Repository, nicht im Setup)
 

@@ -76,6 +76,17 @@ def current_version() -> str:
     return _toc_version()
 
 
+def test_build() -> bool:
+    """Fork: True for a program built for trying out (tools/build_bridge.py puts the mark next to it)."""
+    return bool(getattr(sys, "frozen", False)) and os.path.exists(
+        os.path.join(getattr(sys, "_MEIPASS", ""), "assets", "test-build.txt"))
+
+
+def version_text(version: str) -> str:
+    """The version as the program shows it: "1.0.57", with "test" behind it in a test build."""
+    return (version + " (Test)").strip() if test_build() else version
+
+
 def report_url(kind: str, version: str = "") -> str:
     """Address of the report form: kind "bug" or "idea". The version is filled in, nothing else is sent."""
     if kind == "idea":

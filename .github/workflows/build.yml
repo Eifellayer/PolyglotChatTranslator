@@ -58,10 +58,28 @@ jobs:
           Copy-Item app/main.pyw "$env:RUNNER_TEMP/main_check.py"
           $found = python -m pyflakes app "$env:RUNNER_TEMP/main_check.py" tools/ui_smoke.py | Select-String "undefined name"
           if ($found) { $found; throw "undefined name" }
+          python -m pip install pillow
+          $env:UI_SHOTS = "$env:RUNNER_TEMP/bilder"
           python tools/ui_smoke.py
+
+      - name: Bilder der Fenster auf einem Blatt
+        if: always()
+        shell: pwsh
+        run: python tools/picture_sheet.py "$env:RUNNER_TEMP/bilder" fenster.png
+
+      - name: Bilder der Fenster
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: fenster.png
+          archive: false
+          if-no-files-found: ignore
 
       - name: Exe'yi derle
         shell: pwsh
+        env:
+          # Fork: a run without a tag is a build for trying out; the program then calls itself a test version
+          PCT_TEST_BUILD: ${{ (github.event_name == 'workflow_dispatch' && inputs.tag == '') && '1' || '' }}
         run: |
           python -m pip install pyinstaller==6.22.3 pillow anthropic==2.23.0
           python tools/build_bridge.py
@@ -119,6 +137,14 @@ jobs:
             dist/*.zip
             dist/*.exe
             dist/SHA256SUMS.txt
+
+      # Fork: for trying out a build without a release: the setup alone, not inside a zip
+      - name: Setup einzeln
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/PolyglotChatTranslator-setup-*.exe
+          archive: false
 
       - name: Dosyaları sürüme yükle
         id: upload

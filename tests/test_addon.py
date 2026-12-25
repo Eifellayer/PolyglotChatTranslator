@@ -1177,6 +1177,7 @@ def test_bridge_takes_the_languages_from_the_addon():
     main.config_mtime = lambda: 1
     fake = types.SimpleNamespace(config={"my_language": "tr", "game_language": "en"}, _parts={},
                                  translator=types.SimpleNamespace(warm=lambda target: False),
+                                 _show_hint=lambda: None,
                                  _recent_requests={}, languages_from_game=False,
                                  _translate=lambda *args: calls.append(args),
                                  _write=lambda parts: written.extend(parts), _provider_note=lambda: ("çeviri", "note"))
@@ -2278,6 +2279,8 @@ def _fake_window(main, **config):
     fake._leave_typing = lambda: fake.typing.append("leave")
     fake._start_typing = lambda: fake.typing.append("start")
     fake._set_activatable = lambda _on: None
+    fake._show_hint = lambda: None
+    fake.root = types.SimpleNamespace(after_idle=lambda _fn: None)
     fake._write = lambda parts: fake.written.extend(parts)
     fake._save_channel = lambda: fake.saves.append((fake.config["window_channel"], list(fake.config["recent_whispers"])))
     return fake
@@ -2321,7 +2324,7 @@ def test_window_sends_to_the_chosen_channel_and_remembers_it():
     main.i18n.set_language("tr")
     win = _fake_window(main)
     win._show_channel()
-    assert win.button == {"text": "Oyundaki kanal ▾", "fg": main.GOLD}
+    assert win.button == {"text": "Oyundaki kanal ▾", "style": "TF.Rail.TButton"}
     _submit(win, "selam")                                # seçim yok: oyundaki kanal (önek yok), bugünkü gibi
     assert win.sent[-1] == ("", "selam", "[elle] sen", "manual") and win.typing[-1] == "leave"
 
@@ -2362,7 +2365,7 @@ def test_window_sends_to_the_chosen_channel_and_remembers_it():
 
     off = _fake_window(main, window_auto_send=False, window_channel="/g")
     off._show_channel()                                  # yalnızca pano: kanal kullanılmaz, düğme sönük
-    assert off.button == {"text": "Lonca ▾", "fg": main.DIM}
+    assert off.button == {"text": "Lonca ▾", "style": "TF.RailOff.TButton"}
     _submit(off, "selam")
     assert off.sent[-1][:3] == ("", "selam", "[elle] sen")
 
@@ -4147,7 +4150,7 @@ def test_fork_menu_labels_match_the_menu_entries():
     made Save fail: the settings window stayed open and the local AI was not started."""
     import re
     source = open(os.path.join(ROOT, "app", "main.pyw"), encoding="utf-8").read()
-    block = source[source.index("self.menu = tk.Menu(root, tearoff=0)"):source.index("for widget in (self.log, header")]
+    block = source[source.index("self.menu = tk.Menu(root, tearoff=0)"):source.index("for widget in (self.log.canvas, header")]
     entries = re.findall(r"self\.menu\.add_(\w+)\((?:label=tr\(MENU_LABELS\[(\d+)\]\))?", block)
     labels = _bridge_main().MENU_LABELS
     assert len(entries) == len(labels), (len(entries), len(labels))
@@ -6005,6 +6008,72 @@ def test_fork_dictionary_files_are_well_formed():
         for lang in langs:
             for variant in entry[lang].split("|"):
                 assert set(re.findall(r"%[s\d]", variant)) == slots, variant
+
+
+def test_fork_program_and_addon_share_their_colors():
+    """app/theme.py and Style.lua name the same themes with the same values."""
+    import re
+    import theme
+    lua = open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", "Style.lua"), encoding="utf-8").read()
+    names = {"raise": "raised"}                          # a word Python keeps for itself
+    for name, colors in theme.THEMES.items():
+        block = lua[lua.index("    " + name + " = {"):]
+        block = block[:block.index("},")]
+        found = {names.get(role, role): "#" + value for role, value in re.findall(r'(\w+) = Hex\("(\w+)"\)', block)}
+        assert found == colors, name
+    assert theme.known("graphite") == "graphite" and theme.known("old") == theme.known(None) == theme.DEFAULT
+
+
+def test_fork_theme_is_a_setting_that_old_files_do_not_have():
+    """An older config.json keeps everything it has and gets the default color; Save and reload carry the color."""
+    import tempfile
+    main = _bridge_main()
+    folder = tempfile.mkdtemp()
+    main.CONFIG_PATH = os.path.join(folder, "config.json")
+    old = {"my_language": "de", "service": "builtin", "local_model": "g4-e4b", "window": {"x": 5, "y": 6, "w": 480, "h": 260},
+           "openai": {"api_key": "k"}, "unknown": 1}
+    with open(main.CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(old, f)
+    config = main.read_config()
+    assert config["theme"] == "night" and config["window"] == old["window"] and config["openai"]["api_key"] == "k"
+    assert all(config[key] == value for key, value in old.items() if key != "openai")
+    assert "theme" in main.SETTINGS_KEYS
+
+
+def test_fork_shapes_are_pictures_with_round_corners():
+    import shapes
+    width, height, pixels = shapes.read_png(shapes.rounded(40, 20, 8, "#102030", "#405060", ring="#ffffff", ring_width=2))
+    assert (width, height, len(pixels)) == (44, 24, 44 * 24 * 4)
+    pixel = lambda x, y: tuple(pixels[(y * width + x) * 4:(y * width + x) * 4 + 4])
+    assert pixel(0, 0)[3] == 0 and pixel(22, 2) == (16, 32, 48, 255) and pixel(22, 21) == (64, 80, 96, 255)
+    assert pixel(22, 0) == (255, 255, 255, 255), "the gap around it has the background's color"
+    assert shapes.read_png(shapes.shrink(shapes.png(8, 8, [b"\x10\x20\x30\xff" * 8] * 8), 4))[2] == b"\x10\x20\x30\xff" * 16
+
+
+def test_fork_chat_bubbles_know_the_channel_and_the_own_language():
+    import chatlog
+    assert chatlog.SIDES["incoming"] == ("foreign", "mine") and chatlog.SIDES["outgoing"] == ("mine", "foreign")
+    assert chatlog.channel_color("Flüstern") == chatlog.channel_color("Whisper") == "#ff80ff"
+    assert chatlog.channel_color("Gruppe") == "#aaaaff" and chatlog.channel_color("Schlachtzug") == "#ff9040"
+    assert chatlog.channel_color("4. SucheNachGruppe") and chatlog.channel_color("2. Handel") == "#ffc0c0"
+    assert chatlog.channel_color("Gruppensuche") == "#ffc0c0" and chatlog.channel_color("Sagen") == ""
+
+
+def test_fork_test_build_says_what_an_update_does():
+    main = _bridge_main()
+    said = []
+    app = main.App.__new__(main.App)
+    app.version, app._update_told, app._write = "1.0.57", "", said.extend
+    keep = main.updates.test_build, main.updates.installed_by_setup
+    try:
+        main.updates.test_build = main.updates.installed_by_setup = lambda: True
+        app._on_update("1.0.57")
+        assert not said, "the published version of the same number does not replace the test version"
+        app._on_update("1.0.58")
+        assert "test version" in main.i18n.EN.get(said[0][0], said[0][0]) or "Testversion" in said[0][0]
+        assert said[-1][1] == "do_update", "nothing happens without a click"
+    finally:
+        main.updates.test_build, main.updates.installed_by_setup = keep
 
 
 def _types_ns(**kw):

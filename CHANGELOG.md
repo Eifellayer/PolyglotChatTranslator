@@ -13,6 +13,8 @@ Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen 
 - Übersetzungen erscheinen jetzt von Anfang an in ihrem eigenen Fenster. Es blendet sich nach 20 Sekunden ohne neue Übersetzung aus und kommt mit der nächsten wieder; die Zeilen bleiben erhalten. Dauer einstellbar, auch „bleibt offen“. Wer die Übersetzungen lieber im Chat liest, schaltet das Fenster auf der Startseite aus.
 - Übersetzt nur das Addon, sind RP, Rechtschreibhilfe und alles andere, was das Windows-Programm braucht, ausgegraut und entsprechend beschriftet. Die gewählten Einstellungen bleiben gespeichert und gelten wieder, sobald das Programm benutzt wird. „Erst lesen, dann senden“ geht jetzt auch mit dem Wörterbuch.
 - Neue Dateien: Nach dem Update muss WoW einmal ganz neu gestartet werden, `/reload` reicht nicht.
+- Das Windows-Programm hat dasselbe neue Aussehen: Nachrichten stehen als Sprechblasen im Fenster, Gold ist immer die eigene Sprache, Blau die fremde. Die Farbe (Nachtblau oder Dunkelgrau mit Gold) wählt man in den Einstellungen unter „Aussehen“.
+- Die Einstellungen des Programms sind auf sechs Seiten verteilt: Übersetzer, Sprachen, Eigene Nachrichten, Aussehen, Programm, Hilfe. Mit Windows starten, nach Updates suchen, Addon installieren und Fehler melden geht jetzt auch dort. Knöpfe führen von der Wahl des Übersetzers zu den eigenen Nachrichten und zurück. Vorhandene Einstellungen bleiben erhalten.
 
 ## 1.0.57 – Lokale KI übersetzt zuverlässiger
 

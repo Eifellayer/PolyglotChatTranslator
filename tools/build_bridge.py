@@ -47,12 +47,31 @@ def version() -> str:
     return match.group(1) if match else "0.0.0"
 
 
+# Fork: pictures and the heading font of the program's look, with the font's license (app/theme.py asset())
+ASSETS = (os.path.join(ROOT, "app", "assets", "emblem.png"),
+          os.path.join(ROOT, "addon", "PolyglotChatTranslator", "Fonts", "Alegreya.ttf"))
+
+
+def assets() -> list[str]:
+    """PyInstaller arguments for the files the program shows. PCT_TEST_BUILD=1 marks a build for trying out:
+    the program then calls itself a test version (app/updates.py test_build())."""
+    files = list(ASSETS)
+    if os.environ.get("PCT_TEST_BUILD") == "1":
+        mark = os.path.join(BUILD, "test-build.txt")
+        with open(mark, "w", encoding="utf-8") as f:
+            f.write("test build\n")
+        files.append(mark)
+    return [part for path in files for part in ("--add-data", path + os.pathsep + "assets")]
+
+
 def copy_notices() -> None:
     # Fork: the built folder holds Python, Tcl/Tk and OpenSSL, so their license texts travel with it
     # (the setup takes the whole folder).
     shutil.copy(os.path.join(ROOT, "THIRD-PARTY-NOTICES.txt"), APP)
     folder = os.path.join(APP, "licenses")
     os.makedirs(folder, exist_ok=True)
+    shutil.copy(os.path.join(ROOT, "addon", "PolyglotChatTranslator", "Fonts", "OFL.txt"),
+                os.path.join(folder, "Alegreya-OFL.txt"))
     python_license = os.path.join(sys.base_prefix, "LICENSE.txt")
     if os.path.isfile(python_license):
         shutil.copy(python_license, os.path.join(folder, "Python-LICENSE.txt"))
@@ -81,6 +100,7 @@ def main() -> int:
         # (and OpenTelemetry its entry points) from the package metadata when imported.
         "--collect-submodules", "anthropic",
         "--copy-metadata", "httpx2", "--copy-metadata", "httpcore2", "--copy-metadata", "opentelemetry-api",
+        *assets(),
         os.path.join(ROOT, "app", "main.pyw"),
     ], check=True)
 
