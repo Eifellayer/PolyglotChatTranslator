@@ -28,7 +28,7 @@ Du kannst die Einrichtung überspringen, dann gilt die Sprache des Spiels. Noch 
 
 ![Startseite des Menüs: Sprachen, wer übersetzt, fremde Nachrichten](screenshots/menue-start-de.png)
 
-Die Übersetzungen erscheinen in einem eigenen kleinen Fenster. Es blendet sich nach 20 Sekunden ohne neue Übersetzung aus und kommt mit der nächsten wieder. Du kannst es verschieben, in der Größe ändern und mit dem Mausrad zurückblättern. Willst du die Übersetzungen lieber zwischen den Chatzeilen lesen, schalte auf der Seite „Fremde Nachrichten“ „Übersetzungen im Extra-Fenster zeigen“ aus.
+Die Übersetzungen erscheinen in einem eigenen kleinen Fenster. Es blendet sich nach 20 Sekunden ohne neue Übersetzung aus und kommt mit der nächsten wieder. Mit „Extra-Fenster nur unter der Maus zeigen“ (Seite „Fremde Nachrichten“) bleibt es weg, bis du mit der Maus an seine Stelle fährst. Du kannst es verschieben, in der Größe ändern und mit dem Mausrad zurückblättern. Willst du die Übersetzungen lieber zwischen den Chatzeilen lesen, schalte auf der Seite „Fremde Nachrichten“ „Übersetzungen im Extra-Fenster zeigen“ aus.
 
 ## 2. Was das Wörterbuch kann und was nicht
 

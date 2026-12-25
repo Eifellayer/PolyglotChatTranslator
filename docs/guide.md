@@ -28,7 +28,7 @@ You can skip the setup, then the language of your game client counts. Start it a
 
 ![Start page of the menu: languages, who translates, messages from others](screenshots/menue-start-en.png)
 
-Translations appear in a small window of their own. It hides after 20 seconds without a new translation and comes back with the next one. You can move it, resize it and scroll back with the mouse wheel. To read translations between the chat lines instead, switch off "Show translations in an extra window" on the page "Messages from others".
+Translations appear in a small window of their own. It hides after 20 seconds without a new translation and comes back with the next one. With "Show the extra window only under the mouse" (page "Messages from others") it stays away until you move the mouse to its place. You can move it, resize it and scroll back with the mouse wheel. To read translations between the chat lines instead, switch off "Show translations in an extra window" on the page "Messages from others".
 
 ## 2. What the dictionary can and cannot do
 
