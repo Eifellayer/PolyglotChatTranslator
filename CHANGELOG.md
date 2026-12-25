@@ -2,10 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
-## Unveröffentlicht – Übersetzt auch ohne das Windows-Programm, neues Aussehen
+## 1.0.58 – Übersetzt auch ohne das Windows-Programm, neues Aussehen
 
 - Wer nur das Addon installiert, bekommt Chatzeilen jetzt sofort mit dem eingebauten Wörterbuch übersetzt, auch die der öffentlichen Kanäle. Das Addon sucht dann nicht mehr ständig nach dem Programm und meldet nicht mehr, dass es fehlt. Kennt es eine Zeile nur zum Teil, zeigt es die bekannten Wörter; bei zu wenigen bleibt es beim Sprachlink.
-- Das Wörterbuch ist deutlich größer: Handel, Gruppensuche, Dungeons, Gilden, Berufe und Abkürzungen in acht Sprachen (Englisch, Deutsch, Französisch, Spanisch, Italienisch, Portugiesisch, Russisch, Türkisch). Freie Sätze, andere Sprachen, RP und Rechtschreibhilfe brauchen weiter das Programm. Ein Teil der Einträge stammt aus den freien Wortlisten von Forever Chat Translate und WoW-Translator (MIT, siehe `docs/fremdquellen.md`).
+- Das Wörterbuch ist deutlich größer: Handel, Gruppensuche, Dungeons, Gilden, Berufe, Preise und Abkürzungen in acht Sprachen (Englisch, Deutsch, Französisch, Spanisch, Italienisch, Portugiesisch, Russisch, Türkisch). Freie Sätze, andere Sprachen, RP und Rechtschreibhilfe brauchen weiter das Programm. Ein Teil der Einträge stammt aus den freien Wortlisten von Forever Chat Translate und WoW-Translator (MIT, siehe `docs/fremdquellen.md`).
 - `/pct solo` schaltet zum Ausprobieren um: Das Addon verhält sich dann, als gäbe es kein Programm. `/pct hear <Text>` zeigt, was aus einer ankommenden Zeile würde.
 - Mit eingeschaltetem Debug-Log hält das Addon fest, welche Zeilen das Wörterbuch konnte und welche nicht, ohne Spielernamen.
 - Neues Menü mit eigenem Aussehen: Alle Einstellungen stehen in einem Fenster (`/pct`), links wählt man die Seite, das Wichtigste steht auf der ersten. Die zweite Einstellungsseite unter Optionen > AddOns gibt es nicht mehr, dort führt ein Knopf zum Fenster. Zwei Farben zur Wahl: Nachtblau und Dunkelgrau mit Gold.
