@@ -15,6 +15,14 @@ BINDING_NAME_TRANSLATEFOREVER_WHEEL = T("Hazır mesaj çarkı")
 BINDING_NAME_TRANSLATEFOREVER_WINDOW = T("Pencereyi aç/kapat")
 
 local style = TF.style                               -- fork: colors, buttons and shapes of this addon (Style.lua)
+-- Fork: after an update that brings new files the game knows them only after a restart, not after /reload.
+-- Chat translation (Core.lua) works without them; the windows wait for the restart.
+if not style then
+    C_Timer.After(5, function()
+        DEFAULT_CHAT_FRAME:AddMessage("|cff5fb4d6Polyglot|r  " .. T("Polyglot was updated. Please close World of Warcraft completely and start it again, /reload is not enough."))
+    end)
+    return
+end
 
 --------------------------------------------------------------------------------------------
 -- Yapı taşları

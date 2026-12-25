@@ -20,6 +20,17 @@ Stand der Prüfung: 2026-12-18.
 - Schrift „Polyglot Sans JP“ (`addon/PolyglotChatTranslator/Fonts/PolyglotSansJP-Regular.ttf`): zusammengesetzt aus [Noto Sans](https://github.com/google/fonts/tree/main/ofl/notosans) und [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp), beide SIL Open Font License 1.1. Die Lizenz erlaubt Weitergabe und Veränderung; die veränderte Schrift trägt einen eigenen Namen. Lizenztext und Urheberhinweise in `Fonts/OFL-PolyglotSansJP.txt`, Bauanleitung in `tools/build_cjk_font.py`.
 - `addon/PolyglotChatTranslator/Detect.lua` (Spracherkennung) und die deutschen Texte in `Locale.lua` sind selbst geschrieben. Es wurde kein fremder Code übernommen.
 
+## Wortlisten im eingebauten Wörterbuch
+
+Geprüft am 25.12.2026. `addon/PolyglotChatTranslator/OfflineFree.lua` enthält eine Auswahl aus zwei freien Wortlisten, Lizenztext und Urheberzeilen stehen am Anfang der Datei. `OfflineMore.lua` ist selbst geschrieben.
+
+| Quelle | Lizenz | Übernommen |
+| --- | --- | --- |
+| [Forever Chat Translate](https://www.curseforge.com/wow/addons/forever-chat-translate) 2.4.1 (jaamdev / miSkoMV) | MIT laut CurseForge-Seite, im Paket liegt keine eigene Lizenzdatei | Handgeschriebene Listen (WoWGlossary, CoreVocab, EverydayVocab, ForeverWorld, Requests, Supplement), nicht die Listen aus fremden Daten |
+| [WoW-Translator](https://github.com/Pirson-s-Addons/WoW-Translator) (Pirson, Slang aus BabelChat von Andrey Yumashev) | MIT | Kürzel aus `Data/` |
+
+Nicht übernommen: Listen unter GPL oder CC BY-SA, ohne Lizenz oder mit unklarer Herkunft.
+
 ## Im Windows-Programm und im Setup enthalten
 
 Das Programm wird mit PyInstaller gebaut und bringt deshalb die Python-Laufzeit mit. Die Hinweise stehen in `THIRD-PARTY-NOTICES.txt`; der Build legt sie zusammen mit dem Lizenztext von Python (`licenses/Python-LICENSE.txt`) in den Programmordner.

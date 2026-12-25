@@ -3181,6 +3181,27 @@ def test_fork_start_page_shows_the_addon_alone_until_a_program_answers():
     assert window.withProgram.chosen and not window.addonOnly.chosen
 
 
+def test_fork_reload_after_an_update_with_new_files_keeps_translating():
+    """/reload does not load files that are new since the game was started: the chat goes on, a line asks for a restart."""
+    global ADDON_FILES
+    before = ADDON_FILES
+    ADDON_FILES = tuple(n for n in before if n not in ("Style.lua", "Menu.lua"))
+    try:
+        lua, g = _fork_boot(", autoIn = true")
+    finally:
+        ADDON_FILES = before
+    g.RunTimers()
+    assert any("neu starten" in line for line in lines(g.PRINTS)), lines(g.PRINTS)
+    slash(g, "")
+    slash(g, "settings")
+    _alive(g)
+    g.Filter("CHAT_MSG_PARTY", "where do we meet after the dungeon", "Bob", 21, "Player-1-OTHER")
+    frame = _fetch_after_prefetch(lua, g)
+    g.ReceiverPaste("[[TF:%sL:de>en@en]]wo treffen wir uns nach dem dungeon" % frame.text.split("L")[0])
+    assert any("wo treffen wir uns" in line for line in _shown(g))
+    assert g.PolyglotChatTranslator.Window.Add("x") and g.PolyglotChatTranslator.Window.frame.shown
+
+
 def test_fork_extra_window_is_the_default_and_hides_by_itself():
     lua, g = boot(language="de", translate_all=False, saved='forkDefaults = 1, offlineMy = "de", offlineGame = "en", languagesSet = true')
     tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
@@ -5951,7 +5972,7 @@ def test_fork_addon_alone_translates_with_the_dictionary():
     assert "todesminen" in run(1, "need tank and healer for deadmines", "CHANNEL").lower()
     assert "kein mana mehr" in run(2, "sorry guys im oom", "PARTY").lower()
     assert run(3, "wir suchen noch einen heiler für die todesminen", "CHANNEL") == "", "my language"
-    assert run(4, "the quick brown fox jumps over that lazy dog", "SAY") == "", "too little known: only the link"
+    assert run(4, "the quick brown fox jumped above those lazy badgers", "SAY") == "", "too little known: only the link"
     assert not _frames_of(g, bridge.KIND_REQUEST) and not _frames_of(g, bridge.KIND_PREFETCH)
     assert not any("cffdd6666" in line for line in lines(g.PRINTS) + lines(g.NOTES))
     log = lines(g.PolyglotChatTranslatorDB.dictLog)
