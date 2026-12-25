@@ -1510,7 +1510,7 @@ class App:
     def _use_local(self) -> None:
         """Switches the translation service to the downloaded local AI."""
         self.config.update(service="builtin", provider="openai", openai=localai.settings(), openai_out=None,
-                           local_pending=False)
+                           offline=True, local_pending=False)   # as in the settings: nothing goes to Google then
         try:
             save_config(self.config)
             self._config_mtime = config_mtime()

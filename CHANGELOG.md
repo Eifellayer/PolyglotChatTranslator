@@ -11,6 +11,13 @@ Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen 
 - Die Startseite ist aufgeräumt: Sprachen, wer übersetzt und ob fremde Nachrichten von selbst übersetzt werden. Kanäle, englische Nachrichten und das Extra-Fenster stehen auf der neuen Seite „Fremde Nachrichten“.
 - Nach dem Update von 1.0.58 reicht `/reload`.
 
+### Windows-Programm
+
+- Einrichtung: Beim allerersten Start sieht sich das Programm Grafikkarte, Arbeitsspeicher, Prozessor und freien Platz auf der Festplatte an und empfiehlt eine KI oder den Google Übersetzer. Das Modell lässt sich auch selbst wählen, zu jedem steht dabei, ob es zum PC passt. Heruntergeladen wird erst nach einem Klick auf den Knopf mit der Größe.
+- Nach dem Download misst das Programm, wie schnell die KI auf diesem PC antwortet. Ist sie zu langsam, bietet es ein kleineres Modell oder Google an. Sind mehrere Modelle geladen, lassen sie sich vergleichen.
+- Die Einrichtung lässt sich überspringen und später erneut öffnen: Einstellungen > Hilfe > Einrichtung. Wer das Programm schon benutzt, bekommt sie nicht von selbst. Was über den PC gelesen wird, bleibt auf dem PC.
+- Wer beim ersten Start die KI auf dem eigenen PC wählt, bekommt jetzt wie in den Einstellungen „Nur lokal übersetzen“ eingeschaltet: Ist sie geladen, geht nichts mehr an Google.
+
 ## 1.0.58 – Übersetzt auch ohne das Windows-Programm, neues Aussehen
 
 - Wer nur das Addon installiert, bekommt Chatzeilen jetzt sofort mit dem eingebauten Wörterbuch übersetzt, auch die der öffentlichen Kanäle. Das Addon sucht dann nicht mehr ständig nach dem Programm und meldet nicht mehr, dass es fehlt. Kennt es eine Zeile nur zum Teil, zeigt es die bekannten Wörter; bei zu wenigen bleibt es beim Sprachlink.

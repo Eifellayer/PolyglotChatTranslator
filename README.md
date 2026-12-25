@@ -81,7 +81,7 @@ Das Addon hält sich an die Addon-Richtlinie von Blizzard und drückt allein kei
 **Windows-Programm (freiwillig):**
 
 1. Unter [Releases](../../releases/latest) `PolyglotChatTranslator-setup-<Version>.exe` laden und ausführen. Windows zeigt meist „Der Computer wurde durch Windows geschützt“, weil das Setup nicht signiert ist. Dann auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
-2. Im Fenster „Willkommen bei Polyglot“ wählen, ob Google oder die KI auf deinem PC übersetzt.
+2. Die Einrichtung sieht sich deinen PC an und empfiehlt, ob die KI auf deinem PC oder Google übersetzt. Ein Klick genügt.
 3. Im Spiel `/pct test` eingeben. Kommt „Die Verbindung funktioniert“, ist alles fertig.
 
 Ein installiertes TranslateForever-Programm wird dabei entfernt; seine Einstellungen und eine bereits geladene lokale KI werden übernommen.

@@ -4150,6 +4150,7 @@ def test_fork_first_start_choices_and_local_ai_switch():
                 break
             _t.sleep(0.02)
         assert app.config["service"] == "builtin" and app.config["provider"] == "openai"
+        assert app.config["offline"] is True, "what is written stays on this computer, as the setup says"
         assert app.config["local_pending"] is False and saved[-1]["service"] == "builtin"
         assert started, "the local AI is started without another click"
         # a failed download leaves Google in place and says how to go on
@@ -4214,6 +4215,34 @@ def test_fork_setup_opened_again_keeps_the_other_choices():
     finally:
         (main.save_config, main.config_mtime) = real
         la.select(la.DEFAULT_MODEL)
+
+
+def test_fork_speed_test_always_answers_and_brings_the_model_back():
+    """Setup and settings wait for the answer of the speed test: it must come after an error as well."""
+    import time as _t
+    from types import SimpleNamespace
+    main = _bridge_main()
+    la = main.localai
+    said, back = [], []
+    app = SimpleNamespace(events=SimpleNamespace(put=lambda item: item[1]()), _start_local_ai=lambda: back.append(1))
+    real = la.benchmark
+
+    def broken(system, root=None, progress=None, keys=None):
+        progress(0, "Gemma 4 E4B")
+        raise RuntimeError("no card")
+    for run, expected in ((lambda system, root=None, progress=None, keys=None: [{"key": keys[0], "seconds": 1.0}], ""),
+                          (broken, "no card")):
+        la.benchmark, results = run, []
+        try:
+            main.App.test_models(app, ["g4-e4b"], lambda number, title: said.append((number, title)), results.append)
+            for _ in range(100):
+                if results:
+                    break
+                _t.sleep(0.02)
+        finally:
+            la.benchmark = real
+        assert results and results[0][0]["key"] == "g4-e4b" and results[0][0].get("error", "") == expected, results
+    assert said == [(0, "Gemma 4 E4B")] and len(back) == 2
 
 
 def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing():

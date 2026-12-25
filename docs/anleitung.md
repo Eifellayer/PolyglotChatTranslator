@@ -72,12 +72,15 @@ Das Programm ist kostenlos und freiwillig. Es kommt dazu, weil Addons nicht ins 
 So richtest du es ein:
 
 1. Lade unter [Releases](https://github.com/Eifellayer/PolyglotChatTranslator/releases/latest) die Datei `PolyglotChatTranslator-setup-<Version>.exe` und starte sie. Meldet Windows „Der Computer wurde durch Windows geschützt“, klicke auf „Weitere Informationen“ und „Trotzdem ausführen“. Das Setup ist nicht signiert. Was das Programm tut und wie du die Datei prüfst, steht in der [README unter Sicherheit](../README.md#sicherheit-was-die-exe-datei-tut-und-wie-du-sie-prüfst).
-2. Wähle, wie übersetzt werden soll:
+2. Beim ersten Start öffnet sich die Einrichtung. Das Programm sieht sich deinen PC an und empfiehlt, wer übersetzen soll. Du kannst auch etwas anderes wählen:
 
-   ![Erste Schritte im Programm: Google Übersetzer oder eingebaute KI](screenshots/programm-willkommen-de.png)
+   ![Einrichtung im Programm: Empfehlung für deinen PC und Auswahl des Modells](screenshots/programm-willkommen-de.png)
 
-   - **Sofort loslegen** nimmt den Google Übersetzer. Er ist kostenlos und braucht Internet.
-   - **Ohne Internet** lädt einmalig eine KI von etwa 5,1 GB. Sie braucht rund 6 GB freien Arbeitsspeicher und übersetzt danach auf deinem PC.
+   - **KI auf diesem PC** lädt einmalig ein Sprachmodell herunter, je nach Wahl etwa 3 bis 17 GB. Der Download beginnt erst, wenn du auf den Knopf mit der Größe klickst. Danach testet das Programm das Tempo und sagt dir, ob das Modell schnell genug ist.
+   - **Google Übersetzer** ist kostenlos und sofort startklar, braucht aber Internet.
+   - **Online-KI mit eigenem Schlüssel** führt dich zu den Einstellungen, wo du den Schlüssel einträgst.
+
+   Überspringst du die Einrichtung, übersetzt Google. Noch einmal öffnen kannst du sie unter Einstellungen > Hilfe > Einrichtung.
 3. Lass das Programm neben dem Spiel laufen und tippe im Spiel `/pct test`. Kommt „Die Verbindung funktioniert“, ist alles bereit.
 
 Das Addon findet das Programm von selbst und stellt um. Zurück zum Wörterbuch geht es im Menü mit „Nur das Addon“ oder mit `/pct solo`. Alles, was das Programm braucht, ist dann ausgegraut. Deine Einstellungen bleiben gespeichert.

@@ -64,12 +64,15 @@ The program is free and optional. It exists because addons cannot reach the inte
 | Translate text outside the game | no | yes |
 
 1. Download `PolyglotChatTranslator-setup-<version>.exe` from [Releases](https://github.com/Eifellayer/PolyglotChatTranslator/releases/latest) and start it. If Windows says "Windows protected your PC", click "More info" and then "Run anyway". The setup is not signed.
-2. Choose how to translate:
+2. At the very first start the setup opens. The program looks at your PC and suggests who should translate. You can also choose something else:
 
-   ![First steps in the program: Google Translate or the built-in AI](screenshots/programm-willkommen-en.png)
+   ![Setup in the program: a suggestion for your PC and the choice of the model](screenshots/programm-willkommen-en.png)
 
-   - **Start right away** uses Google Translate. It is free and needs internet.
-   - **Without internet** downloads an AI of about 5.1 GB once. It needs about 6 GB of free memory and then runs on your own PC.
+   - **AI on this PC** downloads a language model once, about 3 to 17 GB depending on your choice. The download starts only when you press the button that shows the size. Then the program tests the speed and tells you whether the model is fast enough.
+   - **Google Translate** is free and ready at once, but needs internet.
+   - **Online AI with your own key** takes you to the settings, where you enter the key.
+
+   If you skip the setup, Google translates. Open it again under Settings > Help > Setup.
 3. Leave the program running next to the game and type `/pct test` in the game. If it says that the connection works, everything is ready.
 
 The addon finds the program by itself and switches over. To go back to the dictionary, choose "Only the addon" in the menu or type `/pct solo`. Everything that needs the program is then greyed out, and your settings are kept.
