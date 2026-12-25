@@ -21,6 +21,7 @@ import shapes
 import theme
 import translator
 import updates
+import welcome
 from i18n import tr
 
 SAMPLES = {"tr": "bana uyar, tekrar yaparız", "en": "sounds good, let's run it again"}
@@ -149,7 +150,7 @@ def switch(page, text: str, hint: str, variable: tk.BooleanVar, above: int = 12)
     return frame
 
 
-def open_settings(app, page: str = "translator") -> None:
+def open_settings(app, page: str = "translator", wanted: str = "") -> None:
     """Ayar penceresini açar (açıksa öne getirir). app: main.App."""
     existing = getattr(app, "settings_window", None)
     if existing is not None and existing.winfo_exists():
@@ -498,14 +499,7 @@ def open_settings(app, page: str = "translator") -> None:
     local_button.configure(command=local_click)
 
     def bench_text(results: list, chat: str, own: str) -> str:
-        rows = []
-        for r in results:
-            if r["seconds"] is None:
-                rows.append(tr("{name}: did not run ({error})").format(name=r["title"], error=tr(r["error"])))
-            else:
-                rows.append(tr("{name}: {seconds} s per line, {speed} words per second").format(
-                    name=r["title"], seconds=str(r["seconds"]).replace(".", tr(".")),
-                    speed=str(r["per_second"]).replace(".", tr("."))))
+        rows = [welcome.bench_line(r) for r in results]
         if chat:
             rows.append(tr("Suggestion for incoming messages: {}").format(localai.MODELS[chat]["title"]))
         else:
@@ -524,33 +518,25 @@ def open_settings(app, page: str = "translator") -> None:
         bench_button.configure(state="disabled")
         local_button.configure(state="disabled")
         say(tr("Comparing {} models. This takes a few minutes; translations pause meanwhile.").format(len(keys)), "gold")
-        system = translator.system_prompt("en")
 
         def progress(number, title):
-            app.events.put(("done", lambda: win.winfo_exists() and local_state.set(
-                tr("Trying {} ({} of {})…").format(title, number + 1, len(keys)))))
+            if win.winfo_exists():
+                local_state.set(tr("Trying {} ({} of {})…").format(title, number + 1, len(keys)))
 
-        def work():
-            try:
-                results = localai.benchmark(system, progress=progress, keys=keys)
-            finally:
-                app.events.put(("done", app._start_local_ai))       # the chosen models come back
-
-            def show():
-                if not win.winfo_exists():
-                    return
-                chat, own = localai.bench_choice(results)
-                if chat:
-                    local_size.set(size_labels[chat])
-                if own and not online_of.get(local_out.get()):
-                    local_out.set(same_label if own == chat else size_labels[own])
-                if chat or own:
-                    size_changed()
-                say(bench_text(results, chat, own), "good" if chat else "bad")
-                bench_button.configure(state="normal")
-                local_button.configure(state="normal")
-            app.events.put(("done", show))
-        threading.Thread(target=work, daemon=True, name="local-ai-bench").start()
+        def show(results):
+            if not win.winfo_exists():
+                return
+            chat, own = localai.bench_choice(results)
+            if chat:
+                local_size.set(size_labels[chat])
+            if own and not online_of.get(local_out.get()):
+                local_out.set(same_label if own == chat else size_labels[own])
+            if chat or own:
+                size_changed()
+            say(bench_text(results, chat, own), "good" if chat else "bad")
+            bench_button.configure(state="normal")
+            local_button.configure(state="normal")
+        app.test_models(keys, progress, show)
 
     bench_button.configure(command=bench_click)
 
@@ -714,7 +700,7 @@ def open_settings(app, page: str = "translator") -> None:
 
     # ---- page: help ----
     page_frame = frame.pages["help"]
-    action(page_frame, tr("First steps"), tr("Three steps and the choice of a translator."), tr("Show"),
+    action(page_frame, tr("Setup"), tr("Looks at your PC, suggests a translator and tests it."), tr("Open"),
            app.open_welcome, 0)
     action(page_frame, tr("Translate text"), tr("A window for any text, also without the game."), tr("Open"),
            app.open_translate)
@@ -815,6 +801,8 @@ def open_settings(app, page: str = "translator") -> None:
     win.bind("<Escape>", cancel)
 
     refresh(False)
+    if wanted in cards:
+        cards[wanted]["radio"].invoke()                     # from the setup: the key is entered here
     win.settings_pages = frame                           # for the build's own check (tools/ui_smoke.py)
     frame.show(page)
     theme.center(win)

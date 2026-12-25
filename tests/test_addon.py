@@ -4060,11 +4060,58 @@ def test_fork_first_start_choices_and_local_ai_switch():
         (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb) = real
     i18n = sys.modules.get("i18n") or __import__("i18n")
     welcome = __import__("welcome")
-    for text in welcome.STEPS + ("How do you want to translate?", "First steps",
-                                 "Start right away (Google Translate, free)",
-                                 "Without internet (built-in AI, downloads about {} GB once)"):
+    for text in welcome.STEPS + welcome.PAGES + tuple(welcome.VERDICTS.values()) + ("Setup", "Setup..."):
         assert text in i18n.DE, text
-    assert welcome.LOCAL_MODEL in la.MODELS
+
+
+def test_fork_setup_suggests_a_model_that_fits_the_computer():
+    """The setup looks at graphics card, memory and processor. The result is only an estimate, but it must
+    never suggest a model that cannot run, and say plainly when an online service is the better choice."""
+    _bridge_main()
+    hardware = __import__("hardware")
+
+    def pc(gpu, ram, threads=16, disk=500):
+        return {"card": "x", "gpu_gb": gpu, "ram_gb": ram, "threads": threads, "disk_gb": disk}
+    assert hardware.suggest(pc(7.8, 32)) == "g4-e4b" and hardware.verdict("g4-e4b", pc(7.8, 32)) == "fast"
+    assert hardware.suggest(pc(11.8, 32)) == "g4-12b", "enough graphics memory: the model that translates better"
+    assert hardware.suggest(pc(0.1, 32)) == "g4-e4b", "no graphics card, but a strong processor"
+    assert hardware.suggest(pc(0.1, 16, 4)) == "" and hardware.suggest(pc(0.1, 8)) == "", "Google is better here"
+    assert hardware.verdict("g4-26b", pc(7.8, 16)) == "big" and hardware.verdict("g4-12b", pc(7.8, 32)) == "slow"
+    unknown = {"card": "", "gpu_gb": None, "ram_gb": None, "threads": 4, "disk_gb": None}
+    assert hardware.suggest(unknown) == "" and hardware.room("g4-26b", unknown)
+    assert not hardware.room("g4-e4b", pc(8, 32, disk=6)) and hardware.room("g4-e4b", pc(8, 32, disk=8))
+    assert hardware.smaller("g4-12b") == "g4-e4b" and hardware.smaller("g4-e2b") == ""
+    assert hardware.look()["threads"] >= 1, "the check itself never fails, also where nothing can be read"
+
+
+def test_fork_setup_opened_again_keeps_the_other_choices():
+    """Who already uses the local AI changes only the model; Google switches the local AI off."""
+    from types import SimpleNamespace
+    main = _bridge_main()
+    la = main.localai
+    started = []
+    config = json.loads(json.dumps(main.DEFAULT_CONFIG))
+    config.update(service="builtin", provider="openai", local_model="g4-e4b", local_gpu_gb=3, out_service="claude",
+                  out_api_key="k", openai_out={"model": "c"})
+    app = SimpleNamespace(config=config, _write=lambda parts: None, translator=SimpleNamespace(clear_cache=lambda: None),
+                          _start_local_ai=lambda: started.append(1))
+    for name in ("choose_local", "choose_online", "_local_choice"):
+        setattr(app, name, getattr(main.App, name).__get__(app))
+    real = (main.save_config, main.config_mtime)
+    main.save_config, main.config_mtime = (lambda config: None), (lambda: 0)
+    try:
+        app.choose_local("g4-12b")
+        assert config["local_model"] == "g4-12b" and config["local_gpu_gb"] == 3 and not config["local_pending"]
+        assert config["out_service"] == "claude" and config["openai_out"] == {"model": "c"}
+        assert config["openai"]["model"] == la.MODEL_NAME and "12b" in la.MODEL_NAME, "the new model is asked for"
+        app.choose_online()
+        assert config["provider"] == "google" and config["out_service"] == "" and config["out_api_key"] == "k"
+        assert len(started) == 2
+        app.choose_online()
+        assert len(started) == 2, "nothing changes where Google translates already"
+    finally:
+        (main.save_config, main.config_mtime) = real
+        la.select(la.DEFAULT_MODEL)
 
 
 def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing():

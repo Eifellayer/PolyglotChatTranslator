@@ -10,20 +10,28 @@ import tkinter as tk
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app"))
 
+import hardware  # noqa: E402
 import i18n  # noqa: E402
+import localai  # noqa: E402
 import welcome  # noqa: E402
 
 
 class App:
+    """What the setup needs of the program: the choice is noted, a "download" is done at once."""
     def __init__(self, root):
-        self.root = root
-        self.picked = []
+        self.root, self.picked, self.config = root, [], {"service": "google", "provider": "google"}
 
     def choose_online(self):
         self.picked.append("online")
 
     def choose_local(self, model):
         self.picked.append(model)
+        localai.select(model)
+        localai.SETUP.update(running=True, step="model", pct=40, error="")
+
+    def test_models(self, keys, on_progress, on_done):
+        on_progress(0, "model")
+        on_done([{"key": key, "title": key, "seconds": 1.2, "per_second": 20.0, "error": ""} for key in keys])
 
 
 def descendants(widget):
@@ -52,19 +60,44 @@ def picture(window, name: str) -> None:
 
 
 def main() -> None:
+    pc = hardware.look()                                  # the real check, on whatever computer this is
+    print(("::notice title=This PC::" if os.environ.get("GITHUB_ACTIONS") else "") + welcome.describe(pc),
+          "| cards:", hardware.cards(), "| suggestion:", hardware.suggest(pc) or "online")
+    hardware.look = lambda: {"card": "NVIDIA GeForce RTX 3060", "gpu_gb": 11.8, "ram_gb": 31.9, "threads": 16, "disk_gb": 200.0}
+    real = localai.installed
     for language in ("de", "en", "tr"):
         i18n.set_language(language)
         root = tk.Tk()
         app = App(root)
-        welcome.open_welcome(app)
+        errors = []
+        root.report_callback_exception = lambda kind, value, trace: errors.append(repr(value))
+        welcome.open_welcome(app, True)
+        win, setup = app.welcome_window, app.welcome_window.setup
         root.update()
-        win = app.welcome_window
-        buttons = [w for w in descendants(win) if w.winfo_class() == "TButton"]
-        assert len(buttons) == 2, buttons
-        print(language, win.winfo_width(), "x", win.winfo_height(), [b.cget("text") for b in buttons])
-        buttons[1].invoke()
+        print(language, win.winfo_width(), "x", win.winfo_height())
+        setup.next.invoke()
+        for way in ("online", "google", "builtin"):
+            setup.way.set(way)
+            root.update()
+        assert setup.suggested == "g4-12b" and "7" in setup.next.cget("text"), "the size stands on the button"
+        assert not app.picked, "nothing is downloaded before the button is pressed"
+        picture(win, f"setup-{language}")
+        setup.next.invoke()
+        assert app.picked == ["g4-12b"] and setup.page == 2 and setup.phase == "load"
         root.update()
-        assert app.picked == [welcome.LOCAL_MODEL] and not win.winfo_exists(), app.picked
+        localai.installed = lambda *a, **k: True
+        app.config["service"] = "builtin"
+        localai.SETUP.update(running=False)
+        setup.phase = "wait"
+        setup.tick()
+        root.update()
+        assert setup.phase == "end" and str(setup.next.cget("state")) == "normal", setup.phase
+        setup.next.invoke()
+        assert setup.page == 3
+        setup.next.invoke()
+        root.update()
+        assert not win.winfo_exists() and not errors, errors
+        localai.installed = real
         root.destroy()
     real_program()
     print("ui smoke ok")
@@ -119,7 +152,6 @@ def real_program() -> None:
     spec = importlib.util.spec_from_loader("pct_main", loader)
     program = importlib.util.module_from_spec(spec)
     loader.exec_module(program)
-    import localai
     localai.setup_start = lambda *a, **k: False                             # nothing is downloaded or started
     localai.start = lambda *a, **k: None
 

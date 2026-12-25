@@ -276,11 +276,13 @@ def _build(win: tk.Misc, style: ttk.Style) -> None:
         style.configure(f"TF.{prefix}Hint.TLabel", background=bg, foreground=c("dim"), font=small)
         style.configure(f"TF.{prefix}Link.TLabel", background=bg, foreground=c("gold"), font=(BODY_FONT, 9, "underline"))
         style.configure(f"TF.{prefix}Brand.TLabel", background=bg, foreground=c("gold"), font=(HEAD_FONT, 17))
+        style.configure(f"TF.{prefix}Good.TLabel", background=bg, foreground=c("good"), font=small)
         style.configure(f"TF.{prefix}Result.TLabel", background=bg, foreground=c("good"), font=body)
     style.configure("TF.Title.TLabel", background=c("win"), foreground=c("text"), font=(HEAD_FONT, 20))
     style.configure("TF.Heading.TLabel", background=c("win"), foreground=c("text"), font=(HEAD_FONT, 14))
     style.configure("TF.Grip.TLabel", background=c("rail"), foreground=c("edge"), font=(BODY_FONT, 8))
     style.configure("TF.Line.TFrame", background=c("line"))
+    style.configure("TF.Gold.TFrame", background=c("gold"))
 
     # cards: an outlined area; the chosen one is raised with a gold outline
     card = px(8)
