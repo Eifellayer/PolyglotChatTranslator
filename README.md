@@ -10,13 +10,13 @@ Hervorgegangen aus [TranslateForever](https://github.com/aktalaybilisim/Translat
 
 **[Anleitung auf Deutsch](docs/anleitung.md) · [Guide in English](docs/guide.md) · [Herunterladen](../../releases/latest) · [CurseForge](https://www.curseforge.com/wow/addons/polyglot-chat-translator)**
 
-![Das Menü im Spiel: Sprachen, wer übersetzt, Kanäle](docs/screenshots/menue-start-de.png)
+![Das Menü im Spiel: Sprachen, wer übersetzt, fremde Nachrichten](docs/screenshots/menue-start-de.png)
 
 ## Schnellstart
 
 1. Addon installieren, über CurseForge oder [von Hand](#installation).
 2. WoW ganz neu starten. Fremdsprachige Nachrichten werden jetzt übersetzt.
-3. Mit `/pct` öffnest du das Menü und wählst deine Sprache.
+3. Beim ersten Mal fragt eine kurze Einrichtung nach deinen Sprachen. Später änderst du alles mit `/pct`.
 
 Für ganze, freie Sätze kommt das [Windows-Programm](#installation) dazu.
 

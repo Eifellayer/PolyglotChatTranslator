@@ -2,6 +2,15 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.59 – Einrichtung beim ersten Start, ruhigere Startseite
+
+### Addon
+
+- Einrichtung: Wer das Addon neu hat, wird beim ersten Einloggen in drei Schritten nach der eigenen Sprache, der Sprache zum Schreiben und dem Übersetzer (Windows-Programm oder nur das Addon) gefragt. Sie lässt sich überspringen, öffnet sich nie im Kampf und kommt danach nicht mehr von selbst. Noch einmal starten: `/pct setup` oder Seite „Hilfe“. Wer das Addon schon benutzt, wird nicht gefragt.
+- Die beiden Sprachen auf der Startseite sind jetzt deutlich als Auswahlfelder zu erkennen. Bisher sahen sie wie Verzierung aus.
+- Die Startseite ist aufgeräumt: Sprachen, wer übersetzt und ob fremde Nachrichten von selbst übersetzt werden. Kanäle, englische Nachrichten und das Extra-Fenster stehen auf der neuen Seite „Fremde Nachrichten“.
+- Nach dem Update von 1.0.58 reicht `/reload`.
+
 ## 1.0.58 – Übersetzt auch ohne das Windows-Programm, neues Aussehen
 
 - Wer nur das Addon installiert, bekommt Chatzeilen jetzt sofort mit dem eingebauten Wörterbuch übersetzt, auch die der öffentlichen Kanäle. Das Addon sucht dann nicht mehr ständig nach dem Programm und meldet nicht mehr, dass es fehlt. Kennt es eine Zeile nur zum Teil, zeigt es die bekannten Wörter; bei zu wenigen bleibt es beim Sprachlink.

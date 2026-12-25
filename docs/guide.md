@@ -16,14 +16,17 @@ This guide is for version 1.0.58 and later. The pictures show the real windows w
 ## 1. Start with the addon alone
 
 1. Install the addon with the CurseForge app, or unpack the folder `PolyglotChatTranslator` from the [release](https://github.com/Eifellayer/PolyglotChatTranslator/releases/latest) into `Interface/AddOns`.
-2. Restart WoW completely. After an update to 1.0.58, `/reload` is not enough because the addon has new files.
-3. Done. Messages in other languages are now translated by themselves.
+2. Restart WoW completely. After an update from 1.0.57 or older, `/reload` is not enough because the addon has new files.
+3. The first time, the setup opens. In three steps it asks for your language, the language you write in, and who translates.
+4. Done. Messages in other languages are now translated by themselves.
 
-Your language follows the language of your game client. Type `/pct` to open the menu and change it on the first page.
+![Setup, step 1: Which is your language?](screenshots/menue-einrichtung-en.png)
 
-![Start page of the menu: languages, who translates, channels](screenshots/menue-start-en.png)
+You can skip the setup, then the language of your game client counts. Start it again with `/pct setup` or on the page "Help". To change only a language, type `/pct` and use the first page.
 
-Translations appear in a small window of their own. It hides after 20 seconds without a new translation and comes back with the next one. You can move it, resize it and scroll back with the mouse wheel. To read translations between the chat lines instead, switch off "Show translations in an extra window".
+![Start page of the menu: languages, who translates, messages from others](screenshots/menue-start-en.png)
+
+Translations appear in a small window of their own. It hides after 20 seconds without a new translation and comes back with the next one. You can move it, resize it and scroll back with the mouse wheel. To read translations between the chat lines instead, switch off "Show translations in an extra window" on the page "Messages from others".
 
 ## 2. What the dictionary can and cannot do
 
@@ -71,7 +74,7 @@ The program is free and optional. It exists because addons cannot reach the inte
 
 The addon finds the program by itself and switches over. To go back to the dictionary, choose "Only the addon" in the menu or type `/pct solo`. Everything that needs the program is then greyed out, and your settings are kept.
 
-The public channels (Trade, General, Group search) and yells are on with the addon alone and off at first with the program, because they carry a lot of lines. Tick the channels you want on the start page.
+The public channels (Trade, General, Group search) and yells are on with the addon alone and off at first with the program, because they carry a lot of lines. Tick the channels you want on the page "Messages from others".
 
 ### Is the program safe?
 
@@ -102,14 +105,15 @@ Without the program, a sentence the dictionary does not know well enough goes ou
 
 | Page | What is there |
 | --- | --- |
-| Start | your language, the language you write in, who translates, channels, extra window |
+| Start | your language, the language you write in, who translates |
+| Messages from others | channels, English messages, extra window |
 | My messages | when to translate, read first, spelling, roleplay |
 | Ready messages | short sentences for one click, and the wheel |
 | Quests | translate quests (with the Windows program) |
 | Translate a text | translate your own text and put it into the chat |
 | Dictionary | look up words, keep remembered translations |
 | Appearance | color, language and size of the window, buttons next to the chat |
-| Help | connection test, debug log, bug report |
+| Help | start the setup again, connection test, debug log, bug report |
 
 On the page "Appearance" you choose between night blue and dark grey with gold.
 
@@ -140,6 +144,7 @@ A larger AI model usually translates better but needs more memory and time. "Com
 | Command | What it does |
 | --- | --- |
 | `/pct` | open the menu |
+| `/pct setup` | start the setup again |
 | `/pct on`, `/pct off` | translator on or off |
 | `/pct to de` | write in this language |
 | `/pct incoming` | translate other people's messages on or off |
@@ -160,7 +165,7 @@ A larger AI model usually translates better but needs more memory and time. "Com
 
 ## 8. If something does not work
 
-**Nothing is translated.** Check on the start page that the translator is on and the channel is ticked. In battlegrounds, boss fights and Mythic+ the game hides the chat from addons, so nothing can be translated there.
+**Nothing is translated.** Check on the start page that the translator is on, and on the page "Messages from others" that the channel is ticked. In battlegrounds, boss fights and Mythic+ the game hides the chat from addons, so nothing can be translated there.
 
 **Only single words instead of sentences.** That is the dictionary. Whole sentences need the Windows program.
 
