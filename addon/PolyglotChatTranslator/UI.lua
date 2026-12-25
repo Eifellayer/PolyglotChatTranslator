@@ -1067,6 +1067,32 @@ local function RpButton()
     return button
 end
 
+-- Fork: "Menu" opens the window with all settings. It is a plain action, not a switch, so it is always bright
+-- and has no line under it; it stays there when the translator is off.
+local MENU_W = 40
+local function MenuButton()
+    local button = chatBar.menu
+    if button then return button end
+    button = CreateFrame("Button", nil, chatBar)
+    button:SetSize(MENU_W, BAR_ICON)
+    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    button.label = Label(button, "", FONT_SMALL, nil, "OUTLINE")
+    button.label:SetTextColor(1, 1, 1)
+    button.label:SetPoint("CENTER", 0, 0)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
+    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button:SetScript("OnClick", TF.Safe(function() TF.ToggleWindow() end))
+    button:HookScript("OnEnter", function() ShowLock(true) end)
+    button:HookScript("OnLeave", function() ShowLock(false) end)
+    AddTip(button, function()
+        return { T("Menu"), T("Click: open or close the window with all settings.") }
+    end)
+    chatBar.menu = button
+    return button
+end
+
 -- Fork: a small "x" at the end of the bar hides all chat buttons; TF.ShowBar says how to get them back.
 local hideButton
 local function HideButton()
@@ -1159,6 +1185,11 @@ local function FitTabs()
         rp:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
         x = x + RP_W + 4
     end
+    local menu = MenuButton()
+    menu.label:SetText(T("Menu"))
+    menu:ClearAllPoints()
+    menu:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 2, BAR_BASE)
+    x = x + MENU_W + 4
     local hide = HideButton()
     hide:ClearAllPoints()
     hide:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 2, BAR_BASE)
@@ -1228,6 +1259,7 @@ local function BuildChatBar()
     chatBar:SetClampedToScreen(true)
     chatBar.selected, chatBar.moving, chatBar.tabs = false, false, {}
     chatBar.languages = {}                           -- fork: reply language buttons
+    chatBar.menu = false
 
     -- Kilit: tıklayınca kilitler/açar. Kilit açıkken düğmeler sürüklenerek taşınır.
     local lock = CreateFrame("Button", nil, chatBar)

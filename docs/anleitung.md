@@ -94,6 +94,7 @@ Die öffentlichen Kanäle (Handel, Allgemein, Gruppensuche) und Schreien sind be
 Neben dem Chat sitzen kleine Knöpfe. Sie erscheinen, wenn die Maus darüber ist oder du tippst.
 
 - **Sprache wählen:** Klicke auf einen Sprachknopf, zum Beispiel `EN`. Ab dann schickt Enter deine Nachricht übersetzt raus. Deine eigene Sprache bedeutet: senden, wie getippt.
+- **Alle Einstellungen:** Der Knopf „Menü“ öffnet und schließt das Fenster mit allen Einstellungen.
 - **Einmal anders:** Umschalt+Enter macht das Gegenteil. Ist die Übersetzung aus, sendet es übersetzt. Ist sie an, sendet es wie getippt.
 - **Sicher wie getippt:** Beginne die Nachricht mit `!`.
 - **Flüstern:** Das Addon merkt sich, in welcher Sprache dir jemand geschrieben hat, und antwortet in dieser Sprache.
