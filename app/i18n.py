@@ -430,6 +430,7 @@ DE.update({                                          # fork: the program's new l
     'Who should translate?': 'Wer soll übersetzen?',
     'Languages': 'Sprachen',
     'Own messages': 'Eigene Nachrichten',
+    'Choose the translator': 'Übersetzer wählen',
     'Look': 'Aussehen',
     'Program': 'Programm',
     'Help': 'Hilfe',

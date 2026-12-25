@@ -119,6 +119,15 @@ def real_program() -> None:
             pages.show(page)
             if language == "de":
                 picture(wins[0], f"{theme.NAME}-{page}")
+        for start, text, target in (("translator", "Own messages", "own"), ("own", "Choose the translator", "translator")):
+            for widget in descendants(pages.pages[start]):   # the ways between the two pages about translating
+                if widget.winfo_class() == "TButton" and str(widget.cget("text")) == i18n.tr(text) + " …":
+                    pages.show(start)
+                    widget.invoke()
+                    assert pages.current.get() == target, (start, pages.current.get())
+                    break
+            else:
+                raise AssertionError(f"no button from {start} to {target}")
         looks = [w for w in descendants(pages.pages["look"]) if w.winfo_class() == "TRadiobutton"]
         before_look = theme.NAME
         looks[1 - theme.ORDER.index(before_look)].invoke()

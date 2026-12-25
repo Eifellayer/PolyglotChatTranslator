@@ -42,7 +42,7 @@ def current_service(config: dict) -> str:
 PAGES = (("translator", "Translator", "Who should translate?"), ("languages", "Languages", "Languages"),
          ("own", "Own messages", "Own messages"), ("look", "Look", "Look"),
          ("program", "Program", "Program"), ("help", "Help", "Help"))
-PAGE_WIDTH, PAGE_HEIGHT = 580, 600                   # the area right of the rail, in design pixels
+PAGE_WIDTH, PAGE_HEIGHT = 580, 616                   # the area right of the rail, in design pixels
 # The three ways to translate; "online" stands for every service that is not one of the other two.
 WAYS = (("builtin", "AI on this PC", "No internet needed. What you write stays on your PC."),
         ("google", "Google Translate", "Free and ready at once. Needs internet."),
@@ -333,6 +333,10 @@ def open_settings(app, page: str = "translator") -> None:
     bench_button.pack(side="left", padx=(px(8), 0))
     offline_line(box, tr("Translate locally only (no internet, no Google fallback)"))
 
+    # Fork: beside the sentence that says who translates own messages, the way to that choice
+    own_button = ttk.Button(cards["builtin"]["card"], text=tr("Own messages") + " …", style="TF.Card.TButton",
+                            command=lambda: frame.show("own"))
+
     # for every AI: the tone; then a test with what is chosen above
     lines = stack(body, ttk.Frame(body, style="TF.TFrame"), 12)
     add = rows(lines, first=136)
@@ -421,6 +425,8 @@ def open_settings(app, page: str = "translator") -> None:
     out_other = stack(page_frame, label(page_frame, tr(
         "The same service as for incoming messages. A model of its own for them is only possible with the AI on "
         "this PC (page Translator)."), "TF.Hint.TLabel"), 0)
+    to_translator = stack(page_frame, ttk.Button(page_frame, text=tr("Choose the translator") + " …", style="TF.TButton",
+                                                 command=lambda: frame.show("translator")), 8, "w")
 
     def select_local() -> None:
         localai.CPU_LEVEL = cpu_of[local_cpu.get()]
@@ -431,7 +437,8 @@ def open_settings(app, page: str = "translator") -> None:
         """Fork: the key for an online service, or the loading options for a local second model."""
         online = online_of.get(local_out.get())
         builtin = chosen()["id"] == "builtin"
-        for part, shown in ((out_page, builtin), (out_other, not builtin), (out_key_frame, online),
+        for part, shown in ((out_page, builtin), (out_other, not builtin), (to_translator, not builtin),
+                            (out_key_frame, online),
                             (demand_box, not online and out_of.get(local_out.get())),
                             (exclusive_box, not online and out_of.get(local_out.get()))):
             part.grid() if shown else part.grid_remove()
@@ -578,9 +585,13 @@ def open_settings(app, page: str = "translator") -> None:
             card["texts"][0].configure(style=f"TF.{ground}Option.TLabel")
             card["texts"][1].configure(style=f"TF.{ground}Hint.TLabel")
             if on and key != "google":
-                card["inner"].grid(row=2, column=1, sticky="we", pady=(px(8), 0))
+                card["inner"].grid(row=2, column=1, columnspan=2, sticky="we", pady=(px(8), 0))
             else:
                 card["inner"].grid_remove()
+        on = way.get() == "builtin"                      # only then own messages have a choice of their own
+        for part in cards["builtin"]["texts"]:
+            part.configure(wraplength=px(320 if on else 480))
+        own_button.grid(row=0, column=2, rowspan=2, padx=(px(12), 0)) if on else own_button.grid_remove()
         for part in style_row:                           # Google has no tone to choose
             part.grid_remove() if preset["id"] == "google" else part.grid()
         out_rows()
