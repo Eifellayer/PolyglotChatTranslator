@@ -21,7 +21,7 @@ from lupa import lua51  # noqa: E402
 def load():
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute("PolyglotChatTranslator = {}")
-    for name in ("OfflineData.lua", "OfflineMore.lua", "Offline.lua"):
+    for name in ("OfflineData.lua", "OfflineMore.lua", "OfflineFree.lua", "Offline.lua"):
         with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", name), encoding="utf-8") as f:
             lua.execute(f.read())
     return lua.eval("PolyglotChatTranslator.Offline")

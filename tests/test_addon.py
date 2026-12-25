@@ -5760,7 +5760,7 @@ def test_fork_addon_alone_translates_with_the_dictionary():
     assert "todesminen" in run(1, "need tank and healer for deadmines", "CHANNEL").lower()
     assert "kein mana mehr" in run(2, "sorry guys im oom", "PARTY").lower()
     assert run(3, "wir suchen noch einen heiler für die todesminen", "CHANNEL") == "", "my language"
-    assert run(4, "the quick brown fox jumps over that lazy dog", "SAY") == "", "too little known: only the link"
+    assert run(4, "the quick brown fox jumped above those lazy badgers", "SAY") == "", "too little known: only the link"
     assert not _frames_of(g, bridge.KIND_REQUEST) and not _frames_of(g, bridge.KIND_PREFETCH)
     assert not any("cffdd6666" in line for line in lines(g.PRINTS) + lines(g.NOTES))
     log = lines(g.PolyglotChatTranslatorDB.dictLog)
