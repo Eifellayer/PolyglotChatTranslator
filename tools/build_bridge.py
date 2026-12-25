@@ -19,7 +19,7 @@ DIST = os.path.join(ROOT, "dist")
 BUILD = os.path.join(ROOT, "build")
 APP = os.path.join(DIST, "PolyglotChatTranslator")
 TOC = os.path.join(ROOT, "addon", "PolyglotChatTranslator", "PolyglotChatTranslator.toc")
-LOGO = os.path.join(ROOT, "docs", "logo", "polyglot-logo.png")
+ART = os.path.join(ROOT, "docs", "logo")
 
 VERSION_INFO = """VSVersionInfo(
   ffi=FixedFileInfo(filevers={nums}, prodvers={nums}, mask=0x3f, flags=0x0, OS=0x40004,
@@ -87,8 +87,12 @@ def main() -> int:
     with open(version_file, "w", encoding="utf-8") as f:
         f.write(VERSION_INFO.format(nums=nums, text=text))
     icon = os.path.join(BUILD, "PolyglotChatTranslator.ico")
-    from PIL import Image
-    Image.open(LOGO).convert("RGBA").save(icon, sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
+    # Fork: the emblem instead of the whole logo, whose words cannot be read in an icon; each size drawn for itself
+    sys.path.insert(0, ART)
+    import make_emblem
+    sizes = (256, 64, 48, 32, 24, 16)
+    first, *rest = [make_emblem.emblem(size) for size in sizes]
+    first.save(icon, sizes=[(size, size) for size in sizes], append_images=rest)
 
     shutil.rmtree(APP, ignore_errors=True)
     subprocess.run([
