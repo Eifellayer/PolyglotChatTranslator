@@ -16,6 +16,7 @@
 local TF = _G.PolyglotChatTranslator
 local T = TF.T
 local ui = TF.ui
+if not ui then return end                              -- fork: UI.lua waits for a restart of the game
 
 local PANEL_WIDTH, PANEL_HEIGHT = 340, 420
 local TEXT_SIZE = 14
@@ -989,6 +990,14 @@ local function Toggle(name)
         Note(source, table.concat(parts, "\n\n"))
     elseif not (waiting and waiting.key == key) then
         if translated and inPlace then Apply(source, items, translated, key, true) end
+        if TF.F.Standalone() then                        -- fork: only the addon: there is nobody to ask
+            if not translated then
+                PackHint()
+                Note(source, T("There is no ready translation of this quest. A quest pack or the free Windows program translates it."), GREY)
+            end
+            UpdateButtons()
+            return
+        end
         PackHint()                                       -- paket kurulu olsaydı köprüye gerek kalmazdı
         asked[key] = "click"
         Request(source, items, text, key, inPlace, translated)

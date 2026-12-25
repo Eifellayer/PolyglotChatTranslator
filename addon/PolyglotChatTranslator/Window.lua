@@ -80,8 +80,36 @@ function W.Build()
         frame:StopMovingOrSizing()
         SavePlace(frame)
     end)
+    frame:SetScript("OnUpdate", W.Tick)
     W.history = W.history or {}
+    frame:Hide()                                         -- the first translation or /pct window shows it
     return frame
+end
+
+-- The window hides by itself some seconds after the last translation (DB.windowHide, 0: it stays) and comes back
+-- with the next one. Hidden means really hidden: it catches no clicks, and its lines are kept. While the mouse
+-- is over it, the time starts again.
+W.HIDE_DEFAULT, W.FADE = 20, 1.5
+function W.HideAfter()
+    local seconds = TF.GetSetting("windowHide")
+    return type(seconds) == "number" and seconds or W.HIDE_DEFAULT
+end
+
+function W.Touch()
+    W.idle = 0
+    if W.frame then W.frame:SetAlpha(1) end
+end
+
+function W.Tick(frame, elapsed)
+    local after = W.HideAfter()
+    if after == 0 or frame:IsMouseOver() then return W.Touch() end
+    W.idle = (W.idle or 0) + elapsed
+    if W.idle >= after + W.FADE then
+        frame:Hide()
+        W.Touch()
+    elseif W.idle > after then
+        frame:SetAlpha(1 - (W.idle - after) / W.FADE)
+    end
 end
 
 -- Adds one translated line; opens the window if it was closed. Returns true when shown here.
@@ -90,11 +118,13 @@ function W.Add(text)
     W.history[#W.history + 1] = text
     if #W.history > W.MAX_LINES then table.remove(W.history, 1) end
     W.lines:AddMessage(text)
+    W.Touch()
     if not frame:IsShown() then frame:Show() end
     return true
 end
 
 function W.Toggle()
     local frame = W.Build()
+    W.Touch()
     if frame:IsShown() then frame:Hide() else frame:Show() end
 end

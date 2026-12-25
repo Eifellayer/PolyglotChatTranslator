@@ -3,27 +3,26 @@
 local TF = _G.PolyglotChatTranslator
 local T = TF.T
 
-local FRAME_NAME, WHEEL_NAME = "PolyglotChatTranslatorFrame", "PolyglotChatTranslatorWheel"
+local WHEEL_NAME = "PolyglotChatTranslatorWheel"
 local WHEEL_ACTION = "TRANSLATEFOREVER_WHEEL"
 local ICON = "Interface\\Icons\\INV_Misc_Note_01"
-local WIDTH, HEIGHT, MARGIN = 480, 500, 16
+local MARGIN = 16
 local FONT, FONT_SMALL, FONT_TITLE = 14, 13, 16
 local GOLD, WHITE, GREY, GREEN, RED = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.6, 0.6, 0.6 }, { 0.4, 0.87, 0.4 }, { 0.87, 0.4, 0.4 }
--- Kutular oyunun ipucu kutusu çizimini kullanır: koyu zemin, yuvarlak köşeli kenarlık.
-local PANEL = {
-    bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-}
-local BORDER = { 0.6, 0.55, 0.42 }
-
 -- Tuş atama ekranında görünen adlar
-BINDING_HEADER_TRANSLATEFOREVER = "PolyglotChatTranslator"
+BINDING_HEADER_TRANSLATEFOREVER = "Polyglot Chat Translator"
 BINDING_NAME_TRANSLATEFOREVER_WHEEL = T("Hazır mesaj çarkı")
 BINDING_NAME_TRANSLATEFOREVER_WINDOW = T("Pencereyi aç/kapat")
 
-local frame
+local style = TF.style                               -- fork: colors, buttons and shapes of this addon (Style.lua)
+-- Fork: after an update that brings new files the game knows them only after a restart, not after /reload.
+-- Chat translation (Core.lua) works without them; the windows wait for the restart.
+if not style then
+    C_Timer.After(5, function()
+        DEFAULT_CHAT_FRAME:AddMessage("|cff5fb4d6Polyglot|r  " .. T("Polyglot was updated. Please close World of Warcraft completely and start it again, /reload is not enough."))
+    end)
+    return
+end
 
 --------------------------------------------------------------------------------------------
 -- Yapı taşları
@@ -55,26 +54,18 @@ local function Label(parent, text, size, color, flags)
     return fs
 end
 
+-- Fork: a flat box in the colors of the chosen theme instead of the game's tooltip border.
+local FLAT = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
 local function Panel(parent, alpha)
     local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    panel:SetBackdrop(PANEL)
-    panel:SetBackdropColor(0, 0, 0, alpha or 0.9)
-    panel:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], 1)
+    panel:SetBackdrop(FLAT)
+    style.Paint(function()
+        local r, g, b = style.Color("rail")
+        panel:SetBackdropColor(r, g, b, alpha or 0.9)
+        r, g, b = style.Color("edge")
+        panel:SetBackdropBorderColor(r, g, b, 1)
+    end)
     return panel
-end
-
--- Koyu zeminli, kenarlıklı, sarmalı metin kutusu.
-local function TextBox(parent, height)
-    local box = Panel(parent, 0.6)
-    box:SetBackdropColor(0, 0, 0, 0.6)
-    box:SetHeight(height)
-    local fs = Label(box, "", FONT, WHITE)
-    fs:SetPoint("TOPLEFT", 8, -7)
-    fs:SetPoint("BOTTOMRIGHT", -8, 6)
-    fs:SetJustifyV("TOP")
-    fs:SetWordWrap(true)
-    box.text = fs
-    return box
 end
 
 -- Oyunun kendi ipucu kutusu Türkçe harfleri bozduğu için küçük bir ipucu kutusu.
@@ -137,60 +128,8 @@ TF.On("notify", function(message)
     end)
 end)
 
--- Düğmeler oyunun kendi çizimini kullanır; yazıları için Türkçe harfleri olan yazı tipi nesneleri
--- (normal, üzerine gelince, pasif). button:SetOn(false) düğmeyi pasif yapar.
-local buttonFonts
-local function ButtonFonts()
-    if not buttonFonts then
-        local function Make(name, r, g, b)
-            local font = CreateFont(name)
-            ApplyFont(font, FONT_SMALL)
-            font:SetTextColor(r, g, b)
-            return font
-        end
-        buttonFonts = {
-            normal = Make("PolyglotChatTranslatorButtonFont", 1, 0.82, 0),
-            highlight = Make("PolyglotChatTranslatorButtonHighlightFont", 1, 1, 1),
-            disabled = Make("PolyglotChatTranslatorButtonDisabledFont", 0.5, 0.5, 0.5),
-        }
-    end
-    return buttonFonts
-end
-
-local function Button(parent, text, width, onClick)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(width, 26)
-    local fonts = ButtonFonts()
-    button:SetNormalFontObject(fonts.normal)
-    button:SetHighlightFontObject(fonts.highlight)
-    button:SetDisabledFontObject(fonts.disabled)
-    button:SetText(text ~= "" and text or " ")           -- yazı alanı hemen oluşsun
-    local fs = button:GetFontString()
-    if fs then
-        fs:SetWidth(width - 10)
-        fs:SetWordWrap(false)
-    end
-    button.on = true
-    function button:SetOn(on)
-        self.on = on and true or false
-        if self.on then self:Enable() else self:Disable() end
-    end
-    button:SetScript("OnClick", TF.Safe(function(self, ...)
-        if self.on then return onClick(self, ...) end
-    end))
-    return button
-end
-
-local function Check(parent, text, key, tipLines)
-    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    check:SetSize(26, 26)
-    check.label = Label(parent, text, FONT, WHITE)
-    check.label:SetPoint("LEFT", check, "RIGHT", 2, 0)
-    check:SetScript("OnClick", function(self) TF.SetSetting(key, self:GetChecked() and true or false) end)
-    check.key = key
-    AddTip(check, tipLines)
-    return check
-end
+-- Fork: buttons in the addon's own look. button:SetOn(false) düğmeyi pasif yapar.
+local Button = style.Button
 
 -- Dil listesi: düğmenin altında açılır. which:
 --   "offlineMy" / "offlineGame": benim dilim / oyun dili. Masaüstü programının 35 dili listelenir, seçim
@@ -214,7 +153,11 @@ local function LanguageItem(menu, i)
     item.label:SetPoint("LEFT", 8, 0)
     item:SetScript("OnClick", TF.Safe(function(self)
         menu:Hide()
-        if menu.pick then menu.pick(self.code) end
+        if not TF.F.LanguageReady(self.code) then         -- fork: only the addon translates
+            TF.F.ForProgram(TF.LanguageName(self.code))
+        elseif menu.pick then
+            menu.pick(self.code)
+        end
     end))
     menu.items[i] = item
     return item
@@ -277,7 +220,7 @@ local function OpenLanguages(button, which)
     menu:Show()
 end
 
-TF.ui = { Label = Label, Panel = Panel, Button = Button, Check = Check, AddTip = AddTip,   -- Options.lua kullanır
+TF.ui = { Label = Label, Panel = Panel, Button = Button, AddTip = AddTip,   -- Menu.lua, Quest.lua, Window.lua
           OpenLanguages = OpenLanguages, CloseLanguages = CloseLanguages }
 
 --------------------------------------------------------------------------------------------
@@ -647,532 +590,8 @@ local function CaptureWheelKey(button)
     end)
 end
 
-local function RefreshReplies()
-    if not frame then return end
-    local replies = TF.GetReplies()
-    for i, button in ipairs(frame.replyButtons) do
-        if replies[i] then
-            button:SetText(TF.Escape(replies[i].label))
-            button:Show()
-        else
-            button:Hide()
-        end
-    end
-    if frame.repliesBelow then
-        local rows = math.max(1, math.ceil(#replies / 4))
-        local y = -30 - rows * 30 - 6
-        frame.repliesBelow:ClearAllPoints()
-        frame.repliesBelow:SetPoint("TOPLEFT", frame.repliesBelow:GetParent(), "TOPLEFT", 0, y)
-        frame.repliesBelow:SetPoint("TOPRIGHT", frame.repliesBelow:GetParent(), "TOPRIGHT", 0, y)
-    end
-end
-
--- Pencere sekmeleri: oyunun kendi sekme şablonu (TabSystem; Portal Forever'daki gibi). Şablon yoksa
--- (eski istemci) pencerenin üstünde sade düğmeler.
-local INSET_X, INSET_TOP, INSET_BOTTOM, PAGE_PAD = 12, 86, 14, 10
-local PAGE_W = WIDTH - 2 * INSET_X - 2 * PAGE_PAD
-
-local function Section(parent, text, y, note)
-    local header = Label(parent, text, FONT_TITLE)
-    header:SetPoint("TOPLEFT", 0, y)
-    if note then
-        local fs = Label(parent, note, FONT_SMALL - 1, GREY)
-        fs:SetPoint("LEFT", header, "RIGHT", 10, 0)
-        header.note = fs
-    end
-    local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(1, 0.82, 0, 0.22)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y - 20)
-    line:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, y - 20)
-    return header
-end
-
-local function Note(parent, text, y, width)
-    local fs = Label(parent, text, FONT_SMALL - 1, GREY)
-    fs:SetPoint("TOPLEFT", 0, y)
-    fs:SetWidth(width or PAGE_W)
-    fs:SetWordWrap(true)
-    return fs
-end
-
-local function Paint(fs, text, color)
-    fs:SetText(text)
-    fs:SetTextColor(color[1], color[2], color[3])
-end
-
-local function NewPage(inset)
-    local page = CreateFrame("Frame", nil, inset)
-    page:SetPoint("TOPLEFT", inset, "TOPLEFT", PAGE_PAD, -PAGE_PAD)
-    page:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -PAGE_PAD, PAGE_PAD)
-    page:SetScript("OnShow", function() if frame and frame.RefreshPages then frame.RefreshPages() end end)
-    return page
-end
-
-local function TabsFromTemplate(host, defs)
-    local tabs = CreateFrame("Frame", nil, host, "TabSystemTemplate")
-    tabs.tabTemplate = "TabSystemTopButtonTemplate"
-    TabSystemMixin.OnLoad(tabs)
-    tabs:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 18, 0)
-    host.TabSystem = tabs
-    Mixin(host, TabSystemOwnerMixin)
-    TabSystemOwnerMixin.OnLoad(host)
-    host:SetTabSystem(tabs)
-    local ids = {}
-    for i, d in ipairs(defs) do ids[i] = host:AddNamedTab(d.title, d.page) end
-    -- Sekme adlarında ş, ğ, ı yok: oyunun kendi sekme yazı tipiyle kalabilir.
-    host:SetTab(ids[1])
-    return function(i) host:SetTab(ids[i]) end
-end
-
-local function TabsFallback(host, defs)
-    if type(host.TabSystem) == "table" then host.TabSystem:Hide() end   -- şablon yarıda kaldıysa
-    local function Choose(i)
-        for j, d in ipairs(defs) do
-            if j == i then d.page:Show() else d.page:Hide() end
-            if d.button then d.button:SetAlpha(j == i and 1 or 0.65) end
-        end
-    end
-    for i, d in ipairs(defs) do
-        d.button = Button(frame, d.title, 104, function() Choose(i) end)
-        d.button:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 6 + (i - 1) * 108, 4)
-    end
-    Choose(1)
-    return Choose
-end
-
--- Çeviri: gelen mesaj ve çevirisi; yazıp oyun diline çevirme
-local function BuildTranslatePage(page)
-    frame.originalLabel = Label(page, T("Gelen mesaj"), FONT_TITLE)
-    frame.originalLabel:SetPoint("TOPLEFT", 0, 0)
-    frame.original = TextBox(page, 58)
-    frame.original:SetPoint("TOPLEFT", 0, -22)
-    frame.original:SetWidth(PAGE_W)
-    frame.original.text:SetTextColor(0.85, 0.85, 0.85)
-    frame.original.text:SetText(T("Sohbette bir mesajın sonundaki dil bağlantısına ([TR], [RU]...) tıklayın."))
-
-    Label(page, T("Çevirisi"), FONT_TITLE):SetPoint("TOPLEFT", 0, -90)
-    frame.translation = TextBox(page, 58)
-    frame.translation:SetPoint("TOPLEFT", 0, -112)
-    frame.translation:SetWidth(PAGE_W)
-
-    local writeLabel = Label(page, T("Yaz ve çevir"), FONT_TITLE)
-    writeLabel:SetPoint("TOPLEFT", 0, -182)
-    local prefixHint = Label(page, T("/1, /p, /w İsim öneki yazılabilir"), FONT_SMALL - 1, GREY)
-    prefixHint:SetPoint("LEFT", writeLabel, "RIGHT", 10, 0)
-    prefixHint:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-    prefixHint:SetJustifyH("LEFT")
-    prefixHint:SetWordWrap(false)
-    local input = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-    input:SetAutoFocus(false)
-    input:SetSize(PAGE_W - 104, 26)
-    input:SetPoint("TOPLEFT", 6, -204)
-    input:SetFont(ChatFontNormal:GetFont(), FONT, "")
-    input:SetMaxLetters(255)
-    frame.input = input
-
-    frame.output = TextBox(page, 40)
-    frame.output:SetPoint("TOPLEFT", 0, -236)
-    frame.output:SetWidth(PAGE_W)
-    frame.output.text:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
-
-    local function Translate()
-        local prefix, message = TF.SplitCommand(input:GetText())
-        if not message:find("%S") then return end
-        input:ClearFocus()                               -- çevirinin geri dönebilmesi için odak bırakılır
-        frame.result, frame.prefix, frame.source = nil, prefix, message
-        frame.toChat:SetOn(false)
-        frame.addReply:SetOn(false)
-        frame.output.text:SetText(T("|cffaaaaaaçevriliyor...|r"))
-        local how = TF.TranslateOutgoing(message, function(result)
-            if result then
-                frame.result = result
-                frame.output.text:SetText(TF.Escape(result))
-                frame.toChat:SetOn(true)
-                frame.addReply:SetOn(true)
-            else
-                frame.output.text:SetText(T("|cffdd6666Çeviri gelmedi. Masaüstü köprüsü açık mı?|r"))
-            end
-        end)
-        if how == "clipboard" then
-            frame.output.text:SetText(T("|cffaaaaaaÇeviri panoya geliyor: sohbette Ctrl+V.|r"))
-        elseif how == "offline" and not frame.result then
-            frame.output.text:SetText(T("|cffdd6666Çevrimdışı sözlükte karşılık bulunamadı.|r"))
-        end
-    end
-    input:SetScript("OnEnterPressed", TF.Safe(Translate))
-    input:SetScript("OnEscapePressed", input.ClearFocus)
-    Button(page, T("Çevir"), 92, Translate):SetPoint("LEFT", input, "RIGHT", 6, 0)
-
-    frame.toChat = Button(page, T("Sohbete yaz"), 120, function()
-        if frame.result then TF.PutInChat((frame.prefix and frame.prefix .. " " or "") .. frame.result) end
-    end)
-    frame.toChat:SetPoint("TOPRIGHT", 0, -284)
-    frame.toChat:SetOn(false)
-    AddTip(frame.toChat, { T("Sohbete yaz"), T("Çeviriyi sohbet kutusuna koyar; Enter ile gönderirsiniz.") })
-    frame.addReply = Button(page, T("Hazır mesaja ekle"), 150, function()
-        if frame.result then TF.AddReply(frame.source, frame.result) end
-    end)
-    frame.addReply:SetPoint("RIGHT", frame.toChat, "LEFT", -4, 0)
-    frame.addReply:SetOn(false)
-    AddTip(frame.addReply, { T("Hazır mesaja ekle"), T("Bu çeviriyi hazır mesajlara kaydeder (en fazla ") .. TF.MAX_REPLIES .. ")." })
-    Note(page, T("Sohbetteki mesajlar Ayarlar sekmesindeki seçeneklere göre Enter ile ya da Shift+Enter ile çevrilip gönderilir."), -322)
-end
-
--- Mesajlar: hazır mesaj düğmeleri ve çark
-local function BuildRepliesPage(page)
-    Section(page, T("Hazır mesajlar"), 0)
-    local gap, columns = 4, 4
-    local width = (PAGE_W - gap * (columns - 1)) / columns
-    frame.replyButtons = {}
-    for i = 1, TF.MAX_REPLIES do
-        local button = Button(page, "", width, function(_, mouseButton)
-            local reply = TF.GetReplies()[i]
-            if not reply then return end
-            if mouseButton == "RightButton" then
-                if IsShiftKeyDown() then TF.RemoveReply(i) end
-            elseif IsShiftKeyDown() then
-                TF.PutInChat(reply.text)
-            else
-                TF.SendNow(reply.text)
-            end
-        end)
-        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        local col, row = (i - 1) % columns, math.floor((i - 1) / columns)
-        button:SetPoint("TOPLEFT", col * (width + gap), -30 - row * 30)
-        AddTip(button, function()
-            local reply = TF.GetReplies()[i]
-            return {
-                reply and reply.label or "", reply and ("|cff66dd66" .. TF.Escape(reply.text) .. "|r") or "",
-                T("Tık: sohbetin şu anki kanalına gönder"), T("Shift+tık: sohbet kutusuna yaz"), T("Shift+sağ tık: sil"),
-            }
-        end)
-        frame.replyButtons[i] = button
-    end
-    -- Düğmelerin altı (ipucu, düzenleme, çark) son dolu satırın hemen altına kayar (RefreshReplies):
-    -- az mesaj varken arada boşluk kalmaz.
-    local below = CreateFrame("Frame", nil, page)
-    below:SetHeight(200)
-    frame.repliesBelow = below
-    Note(below, T("Tık: gönder  ·  Shift+tık: sohbet kutusuna  ·  Shift+sağ tık: sil"), 0)
-    local edit = Button(below, T("Mesajları düzenle"), 160, function() TF.OpenOptions("replies") end)
-    edit:SetPoint("TOPLEFT", 0, -22)
-    AddTip(edit, { T("Mesajları düzenle"), T("Hazır mesajların simgesini, yazısını ve mesajını düzenleyin."), "Options > AddOns > Polyglot Chat Translator" })
-
-    Section(below, T("Hazır mesaj çarkı"), -70)
-    Label(below, T("Çark tuşu:"), FONT, WHITE):SetPoint("TOPLEFT", 0, -103)
-    local keyButton = Button(below, WheelKey(), 160, function(self, mouseButton)
-        if mouseButton == "RightButton" then
-            local old1, old2 = GetBindingKey(WHEEL_ACTION)
-            if old1 then SetBinding(old1) end
-            if old2 then SetBinding(old2) end
-            SaveBindings(GetCurrentBindingSet())
-            self:SetText(WheelKey())
-        else
-            CaptureWheelKey(self)
-        end
-    end)
-    keyButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    keyButton:SetPoint("TOPLEFT", 86, -98)
-    AddTip(keyButton, {
-        T("Hazır mesaj çarkı tuşu"), T("Tık: yeni tuş ata, sonra tuşa basın (Esc: vazgeç)"), T("Sağ tık: atamayı kaldır"),
-        T("Oyunda: tuşa basılı tutup fareyi mesaja çekin ve bırakın"), T("ya da tuşa basıp mesaja tıklayın."),
-    })
-    Button(below, T("Çarkı aç"), 96, function() PolyglotChatTranslator_Wheel("down", "click") end):SetPoint("LEFT", keyButton, "RIGHT", 6, 0)
-    Note(below, T("Oyunda: tuşa basılı tutup fareyi mesaja çekin ve bırakın ya da tuşa basıp mesaja tıklayın. Sağ tık ya da Esc vazgeçer."), -136)
-end
-
--- Görevler: kendiliğinden çeviri, açık görevi çevirme, görev paketinin durumu
-local QUEST_FROM = {
-    bridge = "masaüstü programındaki \"Benim dilim\"",
-    pack = "kurulu tek görev paketi",
-    offline = "çevrimdışı sözlükteki \"Benim dilim\"",
-}
-
-local function RefreshQuestPage()
-    local q = frame and frame.quest
-    if not (q and TF.QuestStatus) then return end
-    local s = TF.QuestStatus(frame.pages and frame.pages[3]:IsShown())
-    Paint(q.language, T("Görev dili: ") .. s.name .. " (" .. s.lang:upper() .. ")", WHITE)
-    Paint(q.from, T(QUEST_FROM[s.from] or ""), GREY)
-    if s.retail then
-        Paint(q.pack, T("Retail'de görev paketleri kullanılmaz; görevler masaüstü programıyla çevrilir."), GREY)
-    elseif s.packInstalled then
-        local text = T("Kurulu: ") .. s.packName
-        if s.count then text = text .. "  ·  " .. tostring(s.count):reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", "") .. T(" görev") end
-        Paint(q.pack, text, GREEN)
-    elseif s.packName then
-        Paint(q.pack, T("Kurulu değil: CurseForge'dan \"%s\" eklentisini kurun; görevlerin çoğu masaüstü programı olmadan çevrilir."):format(s.packName), { 1, 0.6, 0.2 })
-    else
-        Paint(q.pack, T("Bu dil için görev paketi yok; görevler masaüstü programıyla çevrilir."), GREY)
-    end
-    Paint(q.library, T("Bu dilde kayıtlı: ") .. s.library .. T(" görev"), s.library > 0 and WHITE or GREY)
-end
-
-local function BuildQuestPage(page)
-    frame.quest = {}
-    local q = frame.quest
-    Section(page, T("Görev çevirisi"), 0)
-    local check = Check(page, T("Görevleri kendiliğinden çevir"), "questAuto",
-        { T("Görevleri kendiliğinden çevir"), T("Açık: paketteki ve daha önce çevrilmiş görevler çevrili açılır."),
-          T("Kapalı: görevler özgün metniyle açılır; görev penceresindeki dil düğmesi çevirir.") })
-    check:SetPoint("TOPLEFT", -2, -28)
-    table.insert(frame.checks, check)
-    Note(page, T("Görev penceresindeki mavi dil düğmesi ([TR]) açık görevi çevirir ya da özgün metne döndürür."), -60)
-    local translate = Button(page, T("Açık görevi çevir"), 160, function() TF.TranslateQuest() end)
-    translate:SetPoint("TOPLEFT", 0, -94)
-    AddTip(translate, { T("Görevi çevir"), T("Görevin metnini kendi dilinize çevirip penceredeki yazının yerine koyar."), "/tf görev  ·  /tf quest" })
-    local options = Button(page, T("Görev ayarları"), 150, function() TF.OpenOptions("quests") end)
-    options:SetPoint("LEFT", translate, "RIGHT", 6, 0)
-    AddTip(options, { T("Görev ayarları"), T("Görev paketinin durumu, yazı tipi ve görev kütüphanesi.") })
-
-    Section(page, T("Görev paketi"), -140, T("Masaüstü programı olmadan çeviri"))
-    q.language = Label(page, "", FONT, WHITE)
-    q.language:SetPoint("TOPLEFT", 0, -170)
-    q.from = Label(page, "", FONT_SMALL - 1, GREY)
-    q.from:SetPoint("TOPLEFT", 0, -190)
-    q.pack = Label(page, "", FONT_SMALL, WHITE)
-    q.pack:SetPoint("TOPLEFT", 0, -212)
-    q.pack:SetWidth(PAGE_W)
-    q.pack:SetWordWrap(true)
-
-    Section(page, T("Görev kütüphanesi"), -262)
-    q.library = Label(page, "", FONT, WHITE)
-    q.library:SetPoint("TOPLEFT", 0, -292)
-    Note(page, T("Masaüstü programıyla çevrilen görevler burada saklanır (hesap geneli): aynı görev başka bir karakterle açılınca yeniden çevrilmez, hemen gelir."), -316)
-end
-
--- Ayarlar: sohbet seçenekleri, masaüstü programı, çevrimdışı sözlük
-local function BuildSettingsPage(page)
-    Section(page, T("Sohbet çevirisi"), 0)
-    local list = {
-        Check(page, T("Her mesajı çevir"), "auto",
-            { T("Her mesajı çevir"), T("Kapalı: Enter olduğu gibi gönderir, Shift+Enter çevirip gönderir."), T("Açık: Enter çevirir, Shift+Enter olduğu gibi gönderir.") }),
-        Check(page, T("Dil bağlantısı"), "marker",
-            { T("Dil bağlantısı"), T("Gelen mesajların sonuna kendi dilinizin kodunu ([TR], [RU]...) tıklanabilir olarak ekler.") }),
-        Check(page, T("Tuş gönderimi"), "autosend",
-            { T("Tuş gönderimi"), T("Köprü, çeviriyi oyuna Ctrl+V ve Enter yollayarak yazar."), T("Kapalıyken çeviriler panoda ve masaüstü penceresinde kalır.") }),
-        Check(page, T("Sohbet düğmeleri"), "chatBar",
-            { T("Sohbet düğmeleri"), T("Sohbet sekmelerinin yanında Çevir, Masaüstü ve Hazır düğmeleri.") }),
-        Check(page, T("Her zaman çevrimdışı"), "offlineAlways",
-            { T("Her zaman çevrimdışı çevir"), T("Açık: çeviriyi eklentinin içindeki sözlük yapar."), T("Kapalı: sözlük yalnızca masaüstü programı yanıt vermezse kullanılır.") }),
-        Check(page, T("Türkçe harfleri düzelt"), "fixFont",
-            { T("Türkçe harfleri düzelt"), T("Sohbet yazma kutusunda ya da konuşma balonlarında harfler kutucuk çıkıyorsa"), T("sohbetin yazı tipini kullanır.") }),
-    }
-    for i, check in ipairs(list) do
-        check:SetPoint("TOPLEFT", -2 + ((i - 1) % 2) * (PAGE_W / 2), -28 - math.floor((i - 1) / 2) * 28)
-        table.insert(frame.checks, check)
-    end
-
-    local header = Section(page, T("Masaüstü programı"), -126)
-    frame.status2 = Label(page, "", FONT_SMALL - 1, GREY)
-    frame.status2:SetPoint("LEFT", header, "RIGHT", 10, 0)
-    Button(page, T("Bağlantıyı dene"), 150, TF.Test):SetPoint("TOPLEFT", 0, -156)
-    Button(page, T("Masaüstü penceresi"), 170, function() TF.ToggleApp() end):SetPoint("TOPLEFT", 156, -156)
-
-    Section(page, T("Diller"), -200, T("Masaüstü programı da bunları kullanır"))
-    local languageTip = { T("Diller"), T("Tıklayınca dil listesi açılır. Masaüstü programı da bu dilleri kullanır; çevrimdışı sözlük bunların sekizini bilir.") }
-    frame.myLanguage = Button(page, "", 150, function() OpenLanguages(frame.myLanguage, "offlineMy") end)
-    frame.myLanguage:SetPoint("TOPLEFT", 0, -230)
-    AddTip(frame.myLanguage, languageTip)
-    frame.gameLanguage = Button(page, "", 150, function() OpenLanguages(frame.gameLanguage, "offlineGame") end)
-    frame.gameLanguage:SetPoint("TOPLEFT", 154, -230)
-    AddTip(frame.gameLanguage, languageTip)
-    local dictionary = Button(page, T("Sözlük"), 120, function() TF.ShowDictionary() end)
-    dictionary:SetPoint("TOPLEFT", 308, -230)
-    AddTip(dictionary, { T("Çevrimdışı sözlük"), T("Sözlüğün neleri çevirdiğini gösterir: ifadeler, isimler, kalıplar."), "/tf sözlük  ·  /tf dict" })
-
-    -- Çeviri belleği: köprünün çevirdiği kısa mesajlar; aynısı yeniden gelince servise sorulmaz
-    Section(page, T("Çeviri belleği"), -268, T("Aynı mesaj servise yeniden sorulmaz"))
-    frame.memory = Label(page, "", FONT, WHITE)
-    frame.memory:SetPoint("TOPLEFT", 0, -303)
-    -- Temizlemeden önce oyunun onay penceresi sorulur
-    StaticPopupDialogs["TRANSLATEFOREVER_CLEAR_MEMORY"] = {
-        text = "%s", button1 = YES, button2 = NO,
-        OnAccept = function() TF.ClearMemory() end,
-        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-    }
-    frame.clearMemory = Button(page, T("Belleği temizle"), 140, function()
-        local count = TF.MemoryCount()
-        if count == 0 then
-            TF.Print(T("Çeviri belleği zaten boş."))
-            return
-        end
-        StaticPopup_Show("TRANSLATEFOREVER_CLEAR_MEMORY",
-            T("Çeviri belleğindeki ") .. count .. T(" çeviri silinsin mi?") .. "\n" .. T("Sözlüğe eklenenler silinmez."))
-    end)
-    frame.clearMemory:SetPoint("TOPRIGHT", 0, -298)
-    AddTip(frame.clearMemory, { T("Çeviri belleği"),
-        T("Masaüstü programının çevirdiği kısa mesajlar hesap genelinde saklanır; aynı mesaj başka bir satırda tıklanınca ya da yeniden yazılınca servise sorulmadan buradan gelir."),
-        T("Kısa sözlük cümleleri de servise sorulmadan sözlükle çevrilir."),
-        T("Giden mesajda ikisi de, masaüstü programı oyunda seçtiğiniz dillere uyuyorsa kullanılır (eski program kendi oyun dilini kullanır)."),
-        T("Temizlemek, yanlış saklanan çevirileri siler. Sözlüğe eklenenler silinmez.") })
-
-    frame.addMemory = Button(page, T("Sözlüğe ekle"), 130, function()
-        if TF.MemoryCount() == 0 then
-            TF.Print(T("Çeviri belleği boş: önce masaüstü programıyla birkaç mesaj çevirin."))
-            return
-        end
-        local finished = TF.AddMemoryToDictionary(function(added)
-            if added > 0 then
-                TF.Print(added .. T(" çeviri sözlüğe eklendi. Masaüstü programı kapalıyken de çevrilir."))
-            else
-                TF.Print(T("Bellekteki çevirilerin hepsi zaten sözlükte."))
-            end
-        end)
-        if not finished then TF.Print(T("Adding the translations to the dictionary, this takes a few seconds.")) end
-    end)
-    frame.addMemory:SetPoint("TOPRIGHT", frame.clearMemory, "TOPLEFT", -6, 0)
-    AddTip(frame.addMemory, { T("Sözlüğe ekle"),
-        T("Bellekteki çeviriler kendi sözlüğünüze eklenir: masaüstü programı kapalıyken de çevrilir ve Sözlük penceresinde görünür."),
-        T("Belleği temizleseniz de sözlükte kalır.") })
-
-    local all = Button(page, T("Tüm ayarlar"), 150, function() TF.OpenOptions() end)
-    all:SetPoint("TOPLEFT", 0, -340)
-    AddTip(all, { T("Tüm ayarlar"), T("Ayar sayfası: sohbet, görevler ve hazır mesajlar."), "Options > AddOns > Polyglot Chat Translator" })
-end
-
-local function Build()
-    frame = CreateFrame("Frame", FRAME_NAME, UIParent, "PortraitFrameTemplate")
-    table.insert(UISpecialFrames, FRAME_NAME)            -- Esc ile kapanır
-    frame:SetSize(WIDTH, HEIGHT)
-    frame:SetFrameStrata("HIGH")
-    frame:SetToplevel(true)
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local point, _, relativePoint, x, y = self:GetPoint(1)
-        TF.SetSetting("window", { point, relativePoint, x, y })
-    end)
-    frame:SetScale(TF.GetSetting("scale") or 1)
-    local saved = TF.GetSetting("window")
-    if type(saved) == "table" and saved[1] then
-        frame:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
-    else
-        frame:SetPoint("CENTER")
-    end
-    if frame.SetTitle then frame:SetTitle(TF.VERSION ~= "" and "Polyglot Chat Translator " .. TF.VERSION or "Polyglot Chat Translator") end
-    if frame.GetPortrait then frame:GetPortrait():SetTexture(ICON) end
-    frame.checks = {}
-
-    -- Başlığın altı: köprü durumu ve boyut düğmeleri
-    frame.status = Label(frame, "", FONT_SMALL, GREY)
-    frame.status:SetPoint("TOPLEFT", 64, -34)
-    local function Resize(delta)
-        local scale = math.min(1.5, math.max(0.7, (TF.GetSetting("scale") or 1) + delta))
-        TF.SetSetting("scale", scale)
-        frame:SetScale(scale)
-    end
-    local bigger = Button(frame, "A+", 36, function() Resize(0.1) end)
-    bigger:SetPoint("TOPRIGHT", -12, -28)
-    AddTip(bigger, { T("Pencereyi büyüt") })
-    local smaller = Button(frame, "A-", 36, function() Resize(-0.1) end)
-    smaller:SetPoint("RIGHT", bigger, "LEFT", -2, 0)
-    AddTip(smaller, { T("Pencereyi küçült") })
-
-    local inset = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
-    inset:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET_X, -INSET_TOP)
-    inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET_X, INSET_BOTTOM)
-
-    local pages = { NewPage(inset), NewPage(inset), NewPage(inset), NewPage(inset) }
-    frame.pages = pages
-    BuildTranslatePage(pages[1])
-    BuildRepliesPage(pages[2])
-    BuildQuestPage(pages[3])
-    BuildSettingsPage(pages[4])
-    frame.RefreshMemory = function()
-        if frame.memory and TF.MemoryCount then
-            local count = TF.MemoryCount()
-            local shade = count > 0 and 1 or 0.6
-            local text = T("Kayıtlı: ") .. count .. T(" çeviri")
-            local own = TF.UserPhraseCount and TF.UserPhraseCount() or 0
-            if own > 0 then text = text .. "  |cff999999(" .. T("sözlükte: ") .. own .. ")|r" end
-            frame.memory:SetText(text)
-            frame.memory:SetTextColor(shade, shade, shade)
-        end
-    end
-    frame.RefreshPages = function()
-        RefreshQuestPage()
-        frame.RefreshMemory()
-        if frame.myLanguage then
-            frame.myLanguage:SetText(T("Benim dilim: ") .. TF.LanguageName(TF.GetSetting("offlineMy")))
-            frame.gameLanguage:SetText(T("Oyun dili: ") .. TF.LanguageName(TF.GetSetting("offlineGame")))
-        end
-    end
-
-    local defs = {
-        { title = T("Çeviri"), page = pages[1] }, { title = T("Mesajlar"), page = pages[2] },
-        { title = T("Görevler"), page = pages[3] }, { title = T("Ayarlar"), page = pages[4] },
-    }
-    local ok, choose = false, nil
-    if TabSystemMixin and TabSystemOwnerMixin and Mixin then ok, choose = pcall(TabsFromTemplate, inset, defs) end
-    if not ok or type(choose) ~= "function" then choose = TabsFallback(inset, defs) end
-    frame.SelectTab = choose
-
-    frame:HookScript("OnHide", CloseLanguages)
-    frame:Hide()
-end
-
-local function Refresh()
-    if not frame then return end
-    for _, check in ipairs(frame.checks) do check:SetChecked(TF.GetSetting(check.key) and true or false) end
-    frame.RefreshPages()
-end
-
-local function SetStatus(alive)
-    if not frame then return end
-    local text, color
-    if alive == nil then
-        text, color = T("Köprü: henüz denenmedi"), GREY
-    elseif alive then
-        text, color = T("Köprü: bağlı"), GREEN
-    else
-        text, color = T("Köprü: uygulama yanıt vermiyor"), RED
-    end
-    -- başlığın altında ve Ayarlar sekmesinin "Masaüstü programı" bölümünde
-    for _, fs in ipairs({ frame.status, frame.status2 }) do
-        fs:SetText(text)
-        fs:SetTextColor(color[1], color[2], color[3])
-    end
-end
-
-function TF.ToggleWindow()
-    if not frame then
-        Build()
-        Refresh()
-        RefreshReplies()
-        SetStatus(TF.bridgeAlive)
-    end
-    if frame:IsShown() then frame:Hide() else frame:Show() end
-end
-
-TF.On("replies", RefreshReplies)
-TF.On("settings", Refresh)
-TF.On("memory", function()                                  -- yeni çeviri kaydedildi: sayaç hemen güncellensin
-    if frame and frame.RefreshMemory then frame.RefreshMemory() end
-end)
-TF.On("bridge", function(alive)
-    TF.bridgeAlive = alive
-    SetStatus(alive)
-end)
-TF.On("original", function(m)
-    if not frame then return end
-    frame.originalLabel:SetText(T("Gelen mesaj  |cff999999[") .. TF.Escape(m.label) .. "] " .. TF.Escape(m.author) .. "|r")
-    frame.original.text:SetText(TF.Escape(m.text))
-    frame.translation.text:SetText(T("|cff999999çevriliyor...|r"))
-end)
-TF.On("translation", function(_, result)
-    if frame then frame.translation.text:SetText(result) end
-end)
-
--- Minimap'in eklenti listesi (TOC: AddonCompartmentFunc)
-function PolyglotChatTranslator_OnAddonCompartmentClick()
-    TF.ToggleWindow()
-end
+-- Fork: the window itself (settings, own translations, quick messages, quests) is in Menu.lua.
+TF.ui.WheelKey, TF.ui.CaptureWheelKey, TF.ui.WHEEL_ACTION = WheelKey, CaptureWheelKey, WHEEL_ACTION
 
 --------------------------------------------------------------------------------------------
 -- Çevrimdışı sözlük penceresi (/tf sözlük, /tf dict): kendi dilinizdeki yazılış ve oyun dilindeki
@@ -1221,7 +640,7 @@ local function FillDictionary()
     end
     for _, tab in ipairs(dict.tabs) do
         tab:SetText(T(tab.section.title) .. " (" .. #list[tab.section.key] .. ")")
-        if tab.section.key == dict.section then tab:LockHighlight() else tab:UnlockHighlight() end
+        tab:SetSelected(tab.section.key == dict.section)
         if tab.section.key == dict.section then dict.hint:SetText(T(tab.section.hint)) end
     end
 
@@ -1258,37 +677,12 @@ local function ScrollDictionary(delta)
 end
 
 local function BuildDictionary()
-    dict = CreateFrame("Frame", DICT_NAME, UIParent, "PortraitFrameTemplate")
-    table.insert(UISpecialFrames, DICT_NAME)             -- Esc ile kapanır
-    dict:SetSize(DICT_WIDTH, DICT_HEIGHT)
-    dict:SetFrameStrata("HIGH")
-    dict:SetToplevel(true)
-    dict:SetClampedToScreen(true)
-    dict:SetMovable(true)
-    dict:EnableMouse(true)
-    dict:RegisterForDrag("LeftButton")
-    dict:SetScript("OnDragStart", dict.StartMoving)
-    dict:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local point, _, relativePoint, x, y = self:GetPoint(1)
-        TF.SetSetting("dictWindow", { point, relativePoint, x, y })
-    end)
+    dict = style.Window(DICT_NAME, DICT_WIDTH, DICT_HEIGHT, "dictWindow")   -- fork: own look (Style.lua)
     dict:SetScript("OnHide", CloseLanguages)
-    dict:SetScale(TF.GetSetting("scale") or 1)
-    local saved = TF.GetSetting("dictWindow")
-    if type(saved) == "table" and saved[1] then
-        dict:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
-    else
-        dict:SetPoint("CENTER")
-    end
-    if dict.SetTitle then dict:SetTitle(T("Çevrimdışı sözlük")) end
-    -- Şablonun başlık yazı tipinde "ş", "ğ", "İ" yok ("Çevrimd□ı"): başlık da sohbet yazı tipiyle çizilir.
-    local title = (dict.GetTitleText and dict:GetTitleText()) or (dict.TitleContainer and dict.TitleContainer.TitleText)
-    if title then ApplyFont(title, FONT) end
-    if dict.GetPortrait then dict:GetPortrait():SetTexture("Interface\\Icons\\INV_Misc_Book_09") end
+    style.Text(dict, T("Çevrimdışı sözlük"), 22, "text", "head"):SetPoint("TOPLEFT", MARGIN, -14)
     dict.query, dict.section, dict.offset = "", "phrases", 0
 
-    Label(dict, T("Masaüstü programı olmadan çeviren, eklentinin içindeki sözlük"), FONT_SMALL, GREY):SetPoint("TOPLEFT", 64, -34)
+    Label(dict, T("Masaüstü programı olmadan çeviren, eklentinin içindeki sözlük"), FONT_SMALL, GREY):SetPoint("TOPLEFT", MARGIN, -40)
     local inner = DICT_WIDTH - 2 * MARGIN
 
     -- Diller: tıklayınca dil listesi açılır; "Değiştir" iki dili yer değiştirir.
@@ -1314,11 +708,8 @@ local function BuildDictionary()
 
     -- Arama: iki dilin yazılışlarında aranır, aksan ve büyük harf fark etmez.
     Label(dict, T("Ara:"), FONT, WHITE):SetPoint("TOPLEFT", MARGIN, -104)
-    local search = CreateFrame("EditBox", nil, dict, "InputBoxTemplate")
-    search:SetAutoFocus(false)
-    search:SetSize(inner - 52, 26)
+    local search = style.EditBox(dict, inner - 46, FONT)
     search:SetPoint("TOPLEFT", MARGIN + 46, -98)
-    search:SetFont(ChatFontNormal:GetFont(), FONT, "")
     search:SetMaxLetters(60)
     search:SetScript("OnTextChanged", TF.Safe(function(self)
         dict.query = (self:GetText() or ""):match("^%s*(.-)%s*$")
@@ -1549,6 +940,7 @@ local LANG_W = 22
 
 -- Fork: chooses the language to write in (reply button or the list of all languages) and says what follows.
 function TF.ui.ChooseWrite(code)
+    if not TF.F.LanguageReady(code) then TF.F.ForProgram(TF.LanguageName(code)) return end
     if not TF.SetWriteLanguage(code) then return end
     if code == TF.GetSetting("offlineMy") then
         TF.Print(T("You write in %s: messages go out as typed."):format(TF.LanguageName(code)))
@@ -1656,6 +1048,7 @@ local function RpButton()
     button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
     button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
     button:SetScript("OnClick", TF.Safe(function()
+        if TF.F.ForProgram(T("RP mode")) then return end
         local on = not (TF.GetSetting("rpMode") == true)
         TF.SetSetting("rpMode", on)
         TF.Print(on and T("RP mode on: your messages are written in the voice of your character.")
@@ -1664,6 +1057,7 @@ local function RpButton()
     button:HookScript("OnEnter", function() ShowLock(true) end)
     button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function()
+        if TF.F.NoProgram() then return { T("RP mode"), T("Only with the Windows program.") } end
         return { T("RP mode"),
                  T("On (gold): your messages in say, yell, emote, whisper, party and raid are written the way your character talks, in the language of the button you chose."),
                  T("Off (grey): they go out as you type them. Start a message with (( for out of character.") }
@@ -1709,6 +1103,7 @@ local function RefreshLanguageButtons()
         local color = on and GOLD or GREY
         button.label:SetTextColor(color[1], color[2], color[3])
         button.mark:SetShown(on)
+        button:SetAlpha(TF.F.LanguageReady(code) and 1 or 0.4)
         button:Show()
     end
     for i = #codes + 1, #chatBar.languages do chatBar.languages[i]:Hide() end
@@ -1719,6 +1114,7 @@ local function RefreshLanguageButtons()
         more.label:SetText("+")
         more.label:SetTextColor(GREY[1], GREY[2], GREY[3])
         more.mark:Hide()
+        more:SetAlpha(1)
         more:Show()
         for i = 1, #codes do chatBar.languages[i].more = false end
     end
@@ -1729,7 +1125,8 @@ local function RefreshLanguageButtons()
     review.mark:SetShown(on)
     review:SetShown(#codes > 0)
     local rp = RpButton()
-    local rpOn = TF.GetSetting("rpMode") == true
+    local rpOn = TF.GetSetting("rpMode") == true and not TF.F.NoProgram()
+    rp:SetAlpha(TF.F.NoProgram() and 0.4 or 1)
     local rpColor = rpOn and GOLD or GREY
     rp.label:SetTextColor(rpColor[1], rpColor[2], rpColor[3])
     rp.mark:SetShown(rpOn)
@@ -1885,7 +1282,9 @@ local function BuildChatBar()
 
     chatBar.appTab = TabButton(T("Masaüstü"), BAR_ICONS.app)
     chatBar.appTab:SetScript("OnClick", TF.Safe(function(_, mouseButton)
-        if mouseButton == "RightButton" then TF.ToggleWindow() else SelectAppTab(not chatBar.selected) end
+        if mouseButton == "RightButton" then TF.ToggleWindow() return end
+        if TF.F.Standalone() and TF.F.ForProgram(T("Masaüstü penceresi")) then return end
+        SelectAppTab(not chatBar.selected)
     end))
     AddTip(chatBar.appTab, {
         T("Masaüstü penceresi"), T("Seçiliyken masaüstü çeviri penceresi görünür;"), T("başka bir sohbet sekmesine geçince gizlenir."),
@@ -1914,6 +1313,7 @@ local function RefreshChatBar()
         local on = TF.Active()
         chatBar.autoToggle.label:SetText(on and T("Translator: on") or T("Translator: off"))
         TabLook(chatBar.autoToggle, on)
+        chatBar.appTab:SetAlpha(TF.F.Standalone() and 0.4 or 1)
         RefreshLanguageButtons()
         local locked = TF.GetSetting("chatBarLocked") and true or false
         chatBar.lock.icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
@@ -1927,7 +1327,6 @@ local function RefreshChatBar()
 end
 
 TF.On("settings", function()
-    Refresh()
     RefreshChatBar()
 end)
 
@@ -1979,7 +1378,7 @@ local function CreateMinimapButton()
             TF.SetActive(on)
             TF.Print(T("Translator") .. ": " .. (on and T("|cff66dd66açık|r") or T("|cffdd6666kapalı|r")))
         elseif mouseButton == "RightButton" then
-            TF.ToggleApp()
+            if not (TF.F.Standalone() and TF.F.ForProgram(T("Masaüstü penceresi"))) then TF.ToggleApp() end
         else
             TF.ToggleWindow()
         end

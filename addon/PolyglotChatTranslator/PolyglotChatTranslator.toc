@@ -17,7 +17,8 @@ OfflineData.lua
 OfflineMore.lua
 OfflineFree.lua
 Offline.lua
+Style.lua
 UI.lua
 Window.lua
 Quest.lua
-Options.lua
+Menu.lua
