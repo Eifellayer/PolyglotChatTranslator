@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## Unveröffentlicht – Übersetzt auch ohne das Windows-Programm
+
+- Wer nur das Addon installiert, bekommt Chatzeilen jetzt sofort mit dem eingebauten Wörterbuch übersetzt, auch die der öffentlichen Kanäle. Das Addon sucht dann nicht mehr ständig nach dem Programm und meldet nicht mehr, dass es fehlt. Kennt es eine Zeile nur zum Teil, zeigt es die bekannten Wörter; bei zu wenigen bleibt es beim Sprachlink.
+- Das Wörterbuch ist deutlich größer: Handel, Gruppensuche, Dungeons, Gilden, Berufe und Abkürzungen in acht Sprachen (Englisch, Deutsch, Französisch, Spanisch, Italienisch, Portugiesisch, Russisch, Türkisch). Freie Sätze, andere Sprachen, RP und Rechtschreibhilfe brauchen weiter das Programm.
+- `/pct solo` schaltet zum Ausprobieren um: Das Addon verhält sich dann, als gäbe es kein Programm. `/pct hear <Text>` zeigt, was aus einer ankommenden Zeile würde.
+- Mit eingeschaltetem Debug-Log hält das Addon fest, welche Zeilen das Wörterbuch konnte und welche nicht, ohne Spielernamen.
+
 ## 1.0.57 – Lokale KI übersetzt zuverlässiger
 
 - Die lokale KI antwortete manchmal auf Englisch statt in der gewählten Sprache, vor allem bei russischen und dänischen Nachrichten. Die Anweisung nennt die Zielsprache jetzt deutlicher, und kommt doch einmal Englisch zurück, fragt das Programm einmal nach. Solche alten Antworten im Übersetzungsspeicher werden nicht mehr benutzt.

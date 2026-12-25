@@ -385,13 +385,13 @@ local function BuildAuto(page)
 
     Section(page, T("Incoming messages"), -66, T("read everything in your language"))
     Checks(page, {
-        { "autoIn", T("Translate foreign-language messages on their own"), T("Say, party, raid, instance, guild and whispers: a line that is not in your language is followed by its translation and the language it came from. Needs the desktop program.") },
+        { "autoIn", T("Translate foreign-language messages on their own"), T("Say, party, raid, instance, guild and whispers: a line that is not in your language is followed by its translation and the language it came from. The built-in dictionary knows typical game chat; the desktop program translates everything.") },
         { "autoInEnglish", T("... English ones too"), T("Off: English lines are left alone (click their [DE] link when you want one translated).") },
-        { "autoInPublic", T("... also public channels, yells and emotes"), T("Trade, General, LookingForGroup and yells. These can be busy: every translation takes about a second and one runs at a time.") },
+        { "autoInPublic", T("... also public channels, yells and emotes"), T("Trade, General, LookingForGroup and yells. With the desktop program every translation takes about a second and one runs at a time; the built-in dictionary answers at once.") },
         { "showWindow", T("Show translations in a window of their own"), T("Instead of the chat, translations are collected in a movable window with time and channel, so a fast chat stays readable. Close it with the X; it opens again with the next translation. Also: /pct window.") },
         { "autoInCombat", T("In combat: show in the desktop window"), T("Incoming lines pause during combat and are translated right after it. On: they are shown in the desktop window during the fight instead. What you write is always translated.") },
     }, -92, 1)
-    Note(page, T("The desktop program translates a line in the background and brings the result into the game by itself, also while you move. The game's keyboard is held for an instant for that. While you type it waits and tries again for up to a minute; otherwise the line keeps its link."), -236)
+    Note(page, T("With the desktop program: it translates a line in the background and brings the result into the game by itself, also while you move. The game's keyboard is held for an instant for that. While you type it waits and tries again for up to a minute; otherwise the line keeps its link."), -236)
 
     Section(page, T("Your replies"), -290, T("language buttons next to the chat"))
     Checks(page, {

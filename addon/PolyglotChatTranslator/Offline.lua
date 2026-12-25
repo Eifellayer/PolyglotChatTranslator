@@ -690,8 +690,9 @@ end
 -- Gelen mesajı kullanıcının diline çevirir. Döner: çeviri, kaynak dil, kapsama, neden, anlam listesi,
 -- kalıp dışında kalan bilinmeyen sözcük sayısı ve sözlük cümlesi mi (Offline.Translate).
 -- Çeviri yoksa nil ve neden: "same" = zaten sizin dilinizde, "unknown" = sözlükte yok.
-function Offline.Incoming(text, my)
-    local from = Offline.Detect(text, my)
+-- guess (fork): the language, when it is already known for sure; trying all eight takes long on a long line.
+function Offline.Incoming(text, my, guess)
+    local from = guess ~= nil and IS_LANG[guess] and guess or Offline.Detect(text, my)
     if not from then return nil, nil, 0, "unknown", {} end
     if from == my then return nil, from, 0, "same", {} end
     local result, coverage, glosses, _, loose, phrase = Offline.Translate(text, from, my)

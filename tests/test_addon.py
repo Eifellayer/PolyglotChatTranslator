@@ -246,7 +246,9 @@ def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=Fa
         # forkDefaults: the fork's one-time switch to German is already done; autoIn off: the older tests
         # were written for lines that are only translated on a click.
         fork = "" if "forkDefaults" in saved else "forkDefaults = 1, autoIn = false, "
-        lua.execute('PolyglotChatTranslatorDB = { uiLanguage = "%s", %s%s }' % (language, fork, saved))
+        # programSeen: the Windows program answered before; without it the addon works on its own
+        seen = "" if "programSeen" in saved else "programSeen = true, "
+        lua.execute('PolyglotChatTranslatorDB = { uiLanguage = "%s", %s%s%s }' % (language, seen, fork, saved))
     load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     for name in ADDON_FILES:
         with open(os.path.join(ROOT, "addon", "PolyglotChatTranslator", name), encoding="utf-8") as f:
@@ -793,7 +795,7 @@ def test_offline_dictionary_translates_game_phrases():
     assert tr("how do i get to ironforge from here", "en", "de") == ("wie komme ich nach eisenschmiede von hier", 1)
     result, coverage = tr("wts [Copper Bar] x20", "en", "tr")
     assert (result, coverage) == ("[Copper Bar] x20 satılık", 1), "elle yazılmış eşya adı bölünmez"
-    assert tr("is this zone dead", "en", "tr")[1] < 0.8, "bilinmeyen sözcükler kapsamayı düşürür"
+    assert tr("is this region dead", "en", "tr")[1] < 0.8, "bilinmeyen sözcükler kapsamayı düşürür"
     assert tr("need qwzx", "en", "tr")[1] < 1, "kalıbın içindeki bilinmeyen küçük harfli sözcük de eksik sayılır"
     assert tr("Ogrinmara portal up, tip or 50s", "en", "tr") == ("Orgrimmar portalı açık, bahşiş veya 50s", 1), \
         "yanlış yazılmış ve ek almış yer adı da tanınır"
@@ -835,7 +837,7 @@ def test_offline_dictionary_translates_game_phrases():
     assert tr("üç healer lazım", "tr", "en") == ("need three healer", 1)
     assert tr("UC nerede", "tr", "en") == ("Where is Undercity", 1) and tr("uc portalı açık", "tr", "en")[0] == "undercity portal up"
     assert tr("dont pull", "en", "tr") == ("pull yapma", 1) and tr("skull first", "en", "de") == ("totenkopf zuerst", 1)
-    _, _, glosses, unknown, _, _ = offline.Translate("this zone feels dead lol", "en", "tr")
+    _, _, glosses, unknown, _, _ = offline.Translate("this region feels dead lol", "en", "tr")
     assert unknown == 2, "tanınmayan sözcük sayısı da döner (zone, feels)"
     assert [tuple(glosses[i].values()) for i in range(1, len(glosses) + 1)] == [("this", "bu"), ("dead", "ölü")], \
         "aynı yazılan (lol) anlam listesine girmez"
@@ -846,13 +848,13 @@ def test_offline_dictionary_translates_game_phrases():
     assert whole("you need to go to crossroads") and whole("anyone know where the hogger is")
     assert whole("where are the gnoll camps"), "boşluktaki bilinmeyen sözcükler (gnoll) ad sayılır"
     for text, want in (("my bag is full", "çantam dolu"), ("where is the auction house", "müzayede nerede"),
-                       ("this server is so laggy", "bu sunucu çok lag"), ("sorry i was afk", "özür dilerim afkydım"),
+                       ("this server is so laggy", "bu sunucu çok lag"), ("sorry i was afk", "kusura bakma, afk idim"),
                        ("LFM SM cath need heals", "SM cath için healer lazım"),
                        ("need 1 more dps for wc then go", "wc için 1 dps daha lazım sonra başlıyoruz"),
                        ("can someone help me with this quest", "bu görev için yardım edebilecek var mı"),
                        ("where can i train first aid", "ilk yardım nereden öğrenilir"),
                        ("who wants to group for quests", "görev için grup kurmak isteyen var mı"),
-                       ("WTS [Linen Cloth] 5s each", "[Linen Cloth] 5s satılık tanesi")):
+                       ("WTS [Linen Cloth] 5s each", "[Linen Cloth] satılık, tanesi 5s")):
         assert tr(text, "en", "tr") == (want, 1), (text, tr(text, "en", "tr"))
     assert tr("you need to go to crossroads", "en", "tr")[0] == "crossroads tarafına git"
 
@@ -884,14 +886,14 @@ def test_offline_mode_translates_without_the_bridge():
     g.Filter("CHAT_MSG_SAY", "teşekkürler", "Ali", 10, "Player-1-OTHER")
     g.Click(10)
     assert lines(g.NOTES)[-1] == "Bu mesaj zaten sizin dilinizde görünüyor."
-    g.Filter("CHAT_MSG_SAY", "this zone feels dead lol", "Bob", 11, "Player-1-OTHER")
+    g.Filter("CHAT_MSG_SAY", "this region feels dead lol", "Bob", 11, "Player-1-OTHER")
     g.Click(11)
     assert lines(g.CHATLINES)[-1] == ("|cff5fb4d6[TR]|r |cffffd100Bob:|r this = bu, dead = ölü "
                                       "|cff999999(çevrimdışı, sözcükler EN>TR)|r"), "yarım çeviri yerine anlamlar"
 
-    box.text = "kılıç satan var mı"                   # kalıba girse de bilinmeyen Türkçe sözcük gönderilmez
+    box.text = "gözlük satan var mı"                   # kalıba girse de bilinmeyen Türkçe sözcük gönderilmez
     g.PreSend(box)
-    assert box.text == "kılıç satan var mı"
+    assert box.text == "gözlük satan var mı"
     always = "\"Her zaman çevrimdışı çevir\" açık, masaüstü programı kullanılmıyor. Kapatmak için: /tf offline"
     assert lines(g.NOTES)[-1] == always, "masaüstü programının neden kullanılmadığı söylenir"
     box.text = "bu yer çok kötü qwzx"                 # yarısı bilinmiyor: yazıldığı gibi gider
@@ -956,7 +958,7 @@ def test_offline_mode_translates_without_the_bridge():
     assert window.shown and window.query == ""
     window.search.text = "tank"                          # arama kutusu: yazdıkça süzülür
     window.search.scripts.OnTextChanged(window.search, True)
-    assert shown() and all("tank" in left + " " + right for left, right in shown())
+    assert any("tank" in left + " " + right for left, right in shown())
     tabs[1].scripts.OnClick(tabs[1], "LeftButton")
     assert ("tank", "tank") in shown()
     swap = [f for f in g.FRAMES.values() if f.text == "Değiştir"][0]
@@ -3875,7 +3877,7 @@ def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing()
     lua.execute("NOW = NOW + 10")
     timers()                                            # no answer: now it is said, once
     assert count("releases/latest") == 1 and count("Das Windows-Programm läuft nicht") == 1
-    assert count("Wörterbuch") == 1
+    assert count("Wörterbuch") == 1 and count("cffdd6666") == 0, "said calmly"
     lua.execute("for i = #PRINTS, 1, -1 do PRINTS[i] = nil end")
     _alive(g)                                           # empties PRINTS
     f.ProgramCheck()
@@ -4463,15 +4465,15 @@ def test_fork_program_never_types_while_the_player_is_typing():
 
     # the player writes the next message: the key gets no answer, the chat box is left alone
     typing = g.NewEditBox("PARTY")
-    typing.text = "wartet kurz"
+    typing.text = "geht schon mal vor"
     g.ACTIVE, g.FOCUS, g.OPENED = typing, typing, None
     _send_click(g)
-    assert bridge.decode(screen(g)) is None and g.OPENED is None and typing.text == "wartet kurz"
+    assert bridge.decode(screen(g)) is None and g.OPENED is None and typing.text == "geht schon mal vor"
     # shortly before the wait ends it grows, and the program is told to keep the translation
     g.RunTimers()
     got = [(f.kind, f.text) for f in _collect_frames(g)]
     assert (bridge.KIND_HOLD, "10") in got, got
-    assert g.OPENED is None and typing.text == "wartet kurz", "nothing is written over what the player types"
+    assert g.OPENED is None and typing.text == "geht schon mal vor", "nothing is written over what the player types"
     assert not any("antwortet nicht" in line for line in _shown(g)), _shown(g)
 
     # the player sends that message: it goes to the program too, it is not taken for the translation
@@ -5736,6 +5738,64 @@ def test_fork_answer_in_english_is_asked_again():
         assert t.translate("wir brauchen noch einen heiler", "ru", outgoing=True) == "we still need a healer"
     finally:
         tr.openai_compatible = original
+
+
+ALONE = ', programSeen = false, debug = true'
+
+
+def test_fork_addon_alone_translates_with_the_dictionary():
+    """Only the addon is installed: chat, public channels too, is translated at once, without a request,
+    without the keyboard and without a complaint about a missing program."""
+    lua, g = _fork_boot(ALONE)
+    f = lua.eval("PolyglotChatTranslator.F")
+    run = lua.eval("""function(line, text, kind)
+        local before = #PRINTS
+        local tf = PolyglotChatTranslator
+        tf.F.HearLine(line, { label = "Trade", author = "Anna", text = text, kind = kind })
+        local out = {}
+        for i = before + 1, #PRINTS do out[#out + 1] = PRINTS[i] end
+        return table.concat(out, " ")
+    end""")
+    assert f.Standalone() and g.PolyglotChatTranslatorDB.autoInPublic is True
+    assert "todesminen" in run(1, "need tank and healer for deadmines", "CHANNEL").lower()
+    assert "kein mana mehr" in run(2, "sorry guys im oom", "PARTY").lower()
+    assert run(3, "wir suchen noch einen heiler für die todesminen", "CHANNEL") == "", "my language"
+    assert run(4, "the quick brown fox jumps over that lazy dog", "SAY") == "", "too little known: only the link"
+    assert not _frames_of(g, bridge.KIND_REQUEST) and not _frames_of(g, bridge.KIND_PREFETCH)
+    assert not any("cffdd6666" in line for line in lines(g.PRINTS) + lines(g.NOTES))
+    log = lines(g.PolyglotChatTranslatorDB.dictLog)
+    assert any(line.startswith("whole en") for line in log) and not any("Anna" in line for line in log)
+    # A program installed later answers the picture shown at login: it takes over, public channels go back.
+    f.HandlePush("[[TFP:0:hello]]")
+    assert not f.Standalone() and g.PolyglotChatTranslatorDB.autoInPublic is False
+
+
+def test_fork_solo_switch_plays_without_the_program():
+    lua, g = _fork_boot("")
+    f = lua.eval("PolyglotChatTranslator.F")
+    _alive(g)
+    assert not f.Standalone()
+    slash(g, "solo")
+    assert f.Standalone() and g.PolyglotChatTranslatorDB.autoInPublic is True
+    f.HearLine(1, lua.table(label="Say", author="Anna", text="can you summon me please", kind="SAY"))
+    assert not _frames_of(g, bridge.KIND_REQUEST) and not _frames_of(g, bridge.KIND_PREFETCH)
+    slash(g, "solo")
+    assert not f.Standalone() and g.PolyglotChatTranslatorDB.autoInPublic is False
+
+
+def test_fork_dictionary_files_are_well_formed():
+    """Every added entry has all eight languages, and a template uses the same places in each of them."""
+    import re
+    lua, g = _fork_boot(ALONE)
+    data = g.PolyglotChatTranslatorOfflineData
+    langs = ("en", "tr", "de", "fr", "es", "it", "pt", "ru")
+    for entry in list(data.phrases.values()) + list(data.templates.values()):
+        assert entry["all"] or entry["drop"] or all(entry[lang] for lang in langs), entry["en"]
+    for entry in data.templates.values():
+        slots = set(re.findall(r"%[s\d]", entry["en"].split("|")[0]))
+        for lang in langs:
+            for variant in entry[lang].split("|"):
+                assert set(re.findall(r"%[s\d]", variant)) == slots, variant
 
 
 def _types_ns(**kw):

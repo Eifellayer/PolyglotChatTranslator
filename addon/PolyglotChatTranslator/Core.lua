@@ -276,6 +276,7 @@ end)
 -- hold verilirse (tanılama karesi) kare o kadar, yoksa HOLD kadar ekranda kalır.
 -- owner: the number of the request the frame belongs to (its waiting frames are dropped when it is cancelled).
 local function SendToApp(kind, payload, hold, urgent, owner)
+    if DB and DB.solo then return end                  -- fork: trying the addon without the program
     F.Log("send kind=%d %s", kind, Utf8Cut(payload or "", 80))
     seq = seq % 255 + 1
     local item = { cells = Encode(kind, seq, Utf8Cut(payload, MAX_PAYLOAD)), hold = hold or HOLD, owner = owner }
@@ -429,6 +430,7 @@ end
 
 local function BridgeUp()
     if not aliveAt then F.Log("program: answers") end
+    if DB and not DB.programSeen then F.ProgramFound() end
     appDownAt = nil
     aliveAt = GetTime()
     Fire("bridge", true)
@@ -446,11 +448,59 @@ local function BridgeNotice(short)
     end
 end
 
+-- Fork: the addon on its own. Many players only install the addon, without the Windows program. As long as
+-- a program has never answered on this account (DB.programSeen), the built-in dictionary does the work: the
+-- keyboard is never borrowed to ask for a program, nothing is said to be missing, and public channels are
+-- translated too (the dictionary answers at once). A program installed later answers the picture shown at
+-- login (KIND_PING, no keyboard needed) and takes over by itself. DB.solo: the same for trying it out
+-- while the program runs ("/pct solo").
+function F.Standalone()
+    return DB ~= nil and (DB.solo or not DB.programSeen) and true or false
+end
+
+function F.ProgramFound()
+    DB.programSeen = true
+    if DB.publicAlone then DB.autoInPublic, DB.publicAlone = false, nil end    -- switched on for the dictionary only
+    Fire("settings")
+end
+
+-- Public channels are switched on once for the dictionary; whoever switches them off again keeps it so.
+function F.AlonePublic()
+    if not DB or DB.publicAlone ~= nil or not F.Standalone() or DB.autoInPublic then return end
+    DB.autoInPublic, DB.publicAlone = true, true
+end
+
+function F.SetSolo(on)
+    DB.solo = on or nil
+    if on then
+        F.AlonePublic()
+    elseif DB.programSeen and DB.publicAlone then
+        DB.autoInPublic, DB.publicAlone = false, nil
+    end
+    Fire("settings")
+    Fire("bridge", TF.BridgeAlive())
+end
+
+-- What the dictionary made of a foreign line, for improving it: "/pct debug" on, the newest DICT_KEEP lines,
+-- without the author. Only in the player's own SavedVariables file.
+F.DICT_KEEP = 800
+function F.LogDictionary(outcome, from, text, result)
+    if not (DB and DB.debug) then return end
+    if type(DB.dictLog) ~= "table" then DB.dictLog = {} end
+    local log = DB.dictLog
+    log[#log + 1] = (outcome .. " " .. tostring(from) .. " | " .. text .. " | " .. tostring(result or "")):gsub("|", "||")
+    while #log > F.DICT_KEEP do table.remove(log, 1) end
+end
+
 -- Fork: said once per character, at the first login with the addon.
 function F.Welcome()
     if not DB or DB.welcomed then return end
     DB.welcomed = true
     PrintChat(T("Welcome! Chat in other languages is translated by itself. Nothing to set up. Settings and a short guide: /pct settings"))
+    if F.Standalone() then
+        PrintChat(T("The addon works on its own, with a built-in dictionary for game chat. For whole free sentences, more languages, roleplay and spelling there is a free Windows program: ")
+            .. DOWNLOAD_URL .. "/releases/latest")
+    end
 end
 
 TF.Welcome = F.Welcome
@@ -460,7 +510,7 @@ TF.Welcome = F.Welcome
 -- nothing: after a /reload nothing is asked until a foreign line waits, and nothing is asked while the
 -- player moves, types or fights (then the check comes back later, up to two minutes).
 function F.ProgramCheck(tries)
-    if not F.Active() or aliveAt or (DB and DB.offlineAlways) then return end
+    if not F.Active() or aliveAt or F.Standalone() or (DB and DB.offlineAlways) then return end
     tries = tries or 0
     local asked = not (TF.ChatPending() or F.Moving() or (InCombatLockdown and InCombatLockdown()))
         and TF.Request("my", "[ping]", "ping", function(result, why)
@@ -473,16 +523,15 @@ end
 
 function F.ProgramMissing()
     noticeAt = GetTime()
-    PrintChat(T("|cffdd6666The Windows program is not running.|r Start \"Polyglot Chat Translator\" on your PC, then type /reload. Not installed yet? Free download: ")
+    PrintChat(T("The Windows program is not running. The built-in dictionary translates until you start \"Polyglot Chat Translator\" on your PC. Download: ")
         .. DOWNLOAD_URL .. "/releases/latest")
-    PrintChat(T("When you run the setup, Windows may say \"Windows protected your PC\": click \"More info\", then \"Run anyway\"."))
-    PrintChat(T("Until then only simple words are translated, from the built-in dictionary."))
 end
 TF.ProgramCheck = F.ProgramCheck
 
 -- Çevrimdışı çeviri (Offline.lua, eklentinin içindeki sözlük): "her zaman çevrimdışı" seçiliyse ya da
 -- köprü yanıt vermiyorsa kullanılır. Diller DB.offlineMy (benim dilim) ve DB.offlineGame (oyun dili).
-local function OfflineAlways() return DB and DB.offlineAlways and true or false end
+-- Fork: also while there is no program at all (F.Standalone).
+local function OfflineAlways() return DB and (DB.offlineAlways or F.Standalone()) and true or false end
 local function UseOffline() return OfflineAlways() or BridgeKnownDown() end
 TF.UseOffline = UseOffline
 
@@ -520,7 +569,7 @@ end
 
 local function MyLanguage()
     if not (TF.Offline and DB) then return nil end
-    local my = DB.bridgeMy or DB.offlineMy
+    local my = (not OfflineAlways() and DB.bridgeMy) or DB.offlineMy
     return TF.Offline.IS_LANG[my] and my or nil
 end
 
@@ -551,6 +600,7 @@ local function MemoryKey(direction, text)
 end
 
 local function MemoryGet(direction, text)
+    if DB and DB.solo then return nil end              -- fork: the program's work, not the dictionary's
     local key = MemoryKey(direction, text)
     local memory = DB and DB.memory
     if not key or type(memory) ~= "table" or type(memory.entries) ~= "table" then return nil end
@@ -1166,7 +1216,7 @@ end
 local function CanReturn()
     if not (DB and DB.autosend) then return false, T("tuş gönderimi kapalı") end
     if InCombatLockdown and InCombatLockdown() then return false, T("savaştasınız") end   -- savaşta tuşları kilitleme
-    if BridgeKnownDown() then return false, T("köprü az önce yanıt vermedi"), "down" end
+    if BridgeKnownDown() or DB.solo then return false, T("köprü az önce yanıt vermedi"), "down" end
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if IsSecret(focus) or (focus ~= nil and focus ~= receiver) then return false, T("bir yazı kutusu açık") end
     return true
@@ -1465,6 +1515,7 @@ end
 -- is asked whenever a line waits and it has not answered yet (at most every PING_EVERY seconds; not while
 -- moving, typing or fighting; not while it is known to be closed).
 F.PING_EVERY = 10
+F.LOOK_EVERY = 300                                       -- on its own: seconds between two looks for a program
 function F.EnsurePing()
     if TF.BridgeAlive() or BridgeKnownDown() or OfflineAlways() then return end
     if F.lastPing and GetTime() - F.lastPing < F.PING_EVERY then return end
@@ -1474,6 +1525,28 @@ function F.EnsurePing()
     TF.Request("my", "[ping]", "ping", function(result)
         if result then F.PumpAuto() end
     end)
+end
+
+-- Fork: a line translated on its own by the built-in dictionary. The whole line if all of it is known; else
+-- the meaning of the known words, if they are at least two and half of the line. Otherwise the line keeps
+-- its link and nothing is written.
+F.WORDS_SHARE = 0.5
+function F.ShowDictionary(m)
+    local Offline, my = TF.Offline, DB.offlineMy
+    if not (Offline and Offline.IS_LANG[my]) then return end
+    if m.guess and m.sure and not Offline.IS_LANG[m.guess] then return F.LogDictionary("unknown language", m.guess, m.text) end
+    local result, from, coverage, why, glosses, loose = Offline.Incoming(m.text, my, m.sure and m.guess or nil)
+    if why == "same" or from == my or (result and F.SameText(result, m.text)) then return end
+    if result and Offline.Whole(loose) then
+        F.LogDictionary("whole", from, m.text, result)
+        ShowResult(m, result, m.frame, F.FromNote(from, T("sözlük")))
+        return
+    end
+    local list = {}
+    for _, pair in ipairs(result and glosses or {}) do list[#list + 1] = pair[1] .. " = " .. pair[2] end
+    local words = #list >= 2 and (coverage or 0) >= F.WORDS_SHARE
+    F.LogDictionary(words and "words" or "nothing", from, m.text, table.concat(list, ", "))
+    if words then ShowResult(m, table.concat(list, ", "), m.frame, F.FromNote(from, T("only known words"))) end
 end
 
 function F.PumpAuto()
@@ -1488,6 +1561,7 @@ function F.PumpAuto()
             if not known then
                 known = PhraseToMine(m.text)
                 note = known and T("sözlük")
+                if known then F.LogDictionary("whole", m.guess, m.text, known) end
             end
             if known then
                 table.remove(F.autoQueue, 1)
@@ -1502,8 +1576,8 @@ function F.PumpAuto()
                 end
             elseif not TF.BridgeAlive() then
                 if BridgeKnownDown() or OfflineAlways() then
-                    F.Log("auto: dropped, no program (%s)", Utf8Cut(m.text, 40))
-                    table.remove(F.autoQueue, 1)           -- no desktop program: the link stays for a click
+                    table.remove(F.autoQueue, 1)           -- no desktop program: the dictionary, as far as it goes
+                    F.ShowDictionary(m)
                 else
                     F.EnsurePing()                         -- not heard from it yet: ask, the line waits
                     F.AutoLater()
@@ -1638,9 +1712,14 @@ function TF.AutoIncoming(lineID, m, chatFrame)
     if words < 1 then return skip("no words") end
     if not lang and words < 2 and not foreignAuthor then return skip("too short, unknown") end
     if F.autoSame[m.text] then return skip("program said: my language") end
-    if F.InFight() and not DB.autoInCombat then
+    if F.InFight() and (OfflineAlways() or not DB.autoInCombat) then
         F.HoldLine(lineID)
         return skip("in combat, translated afterwards")
+    end
+    -- Fork: a program started only now is noticed by a picture in the corner, without the keyboard.
+    if F.Standalone() and GetTime() - (F.lookedAt or 0) > F.LOOK_EVERY then
+        F.lookedAt = GetTime()
+        SendToApp(KIND_PING, "ping")
     end
     skip("queued" .. (TF.BridgeAlive() and "" or ", program not heard from yet"))
     F.AutoSend(lineID, m)
@@ -1763,6 +1842,12 @@ local function OnLinkClicked(link, chatFrame)
     return true
 end
 
+-- Fork: a line as if it had just arrived (tests, and "/pct hear" when trying the dictionary).
+function F.HearLine(lineID, m)
+    store[lineID] = m
+    TF.AutoIncoming(lineID, m, DEFAULT_CHAT_FRAME)
+end
+
 local FILTER_EVENTS = {
     "SAY", "YELL", "EMOTE", "WHISPER", "BN_WHISPER", "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER",
     "RAID_WARNING", "INSTANCE_CHAT", "INSTANCE_CHAT_LEADER", "GUILD", "OFFICER", "CHANNEL",
@@ -1866,19 +1951,25 @@ end
 -- Tanınmayan sözcüğü olmayan (yalnızca ad, sayı, bağlantı) ya da zaten oyun dilinde yazılmış
 -- mesaj bildirilmez.
 local alwaysHintShown              -- "her zaman çevrimdışı" hatırlatması oturumda bir kez
-local function OfflineSend(box, text)
+local function OfflineSend(box, text, target)          -- target: fork, the whisper recipient's language
     local IS_LANG = TF.Offline.IS_LANG
-    local missing = (not IS_LANG[DB.offlineMy] and DB.offlineMy) or (not IS_LANG[DB.offlineGame] and DB.offlineGame)
+    target = target or DB.offlineGame
+    local missing = (not IS_LANG[DB.offlineMy] and DB.offlineMy) or (not IS_LANG[target] and target)
     if missing then                                   -- sözlük o dili bilmiyor: yazıldığı gibi gider
         Print(TF.LanguageName(missing) .. T(" çevrimdışı sözlükte yok; mesajınız yazıldığı gibi gönderildi."))
         return
     end
-    local result, coverage, _, unknown, loose = OfflineToGame(text)
+    local result, coverage, _, unknown, loose = TF.Offline.Translate(text, DB.offlineMy, target)
     if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then
+        F.LogDictionary("own", target, text, result)
         box:SetText(result)                           -- oyun kutudakini gönderir
-    elseif (unknown or 0) > 0 and TF.Offline.Detect(text, DB.offlineMy) ~= DB.offlineGame then
+    elseif (unknown or 0) > 0 and TF.Offline.Detect(text, DB.offlineMy) ~= target then
+        F.LogDictionary("own, not known", target, text, result)
         Print(T("Çevrimdışı sözlükte karşılığı yok; mesajınız yazıldığı gibi gönderildi."))
-        if OfflineAlways() and not alwaysHintShown then  -- masaüstü programı açıkken neden kullanılmadığı
+        if F.Standalone() and not alwaysHintShown then
+            alwaysHintShown = true
+            Print(T("Short, simple sentences work best. The free Windows program translates any sentence: ") .. DOWNLOAD_URL)
+        elseif OfflineAlways() and not alwaysHintShown then  -- masaüstü programı açıkken neden kullanılmadığı
             alwaysHintShown = true
             Print(T("\"Her zaman çevrimdışı çevir\" açık, masaüstü programı kullanılmıyor. Kapatmak için: /tf offline"))
         end
@@ -2209,7 +2300,7 @@ local function OnPreSendText(_, box)
     local target, translate = nil, DB.auto and true or false
     if chatType == "WHISPER" and DB.perPlayer then
         local theirs = TF.PlayerLanguage(box:GetAttribute("tellTarget"))
-        if theirs and theirs ~= DB.offlineMy and theirs ~= DB.offlineGame and not DB.bridgeFork then
+        if theirs and theirs ~= DB.offlineMy and theirs ~= DB.offlineGame and not DB.bridgeFork and not UseOffline() then
             -- An original desktop program cannot translate into a language other than the game language.
             if not F.forkHint then
                 F.forkHint = true
@@ -2240,7 +2331,7 @@ local function OnPreSendText(_, box)
 
     if UseOffline() then                              -- köprü yok ya da çevrimdışı seçili: sözlükle
         if not OfflineAlways() then BridgeNotice() end
-        if not target then OfflineSend(box, text) end -- the dictionary only knows the game language
+        OfflineSend(box, text, target)
         return
     end
     local known = not target and OutgoingShortcut(text)
@@ -2686,6 +2777,7 @@ end
 
 -- Uçtan uca dener: metin uygulamaya gider, çevirisi oyuna geri gelir.
 function TF.Test()
+    if DB.solo then F.SetSolo(false) end
     appDownAt = nil
     local sent = TF.Request("my", "[test]", "The connection works.", function(result)
         if result then
@@ -2852,6 +2944,20 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
         TF.Report()
         return
     end
+    if cmd == "solo" then                               -- /pct solo: as if there were no Windows program
+        F.SetSolo(not DB.solo)
+        Print(DB.solo and T("Trying it without the Windows program: only the built-in dictionary translates. Back: /pct solo")
+            or T("The Windows program is used again."))
+        return
+    end
+    if cmd == "hear" then                               -- /pct hear <text>: shown as if somebody had written it
+        local text = (msg or ""):match("^%s*%S+%s+(.-)%s*$")
+        if text and text ~= "" then
+            F.heard = (F.heard or 0) - 1                 -- below zero: never the number of a real line
+            F.HearLine(F.heard, { label = LABELS.SAY, author = "Test", text = text, kind = "SAY" })
+        end
+        return
+    end
     if cmd == "debug" then                              -- /tf debug [show|clear]
         local what = (msg or ""):match("^%s*%S+%s+(%a+)")
         if what == "show" or what == "zeigen" then
@@ -2859,7 +2965,7 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
             for i = math.max(1, #log - 14), #log do PrintChat(log[i]) end
             if #log == 0 then PrintChat(T("The debug log is empty.")) end
         elseif what == "clear" or what == "leeren" then
-            DB.debugLog = {}
+            DB.debugLog, DB.dictLog = {}, nil
             Print(T("The debug log is empty."))
         else
             Toggle("debug", T("Debug log"))
@@ -2973,6 +3079,8 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.autoIn == nil then DB.autoIn = true end               -- foreign lines are translated on their own
         if DB.autoInEnglish == nil then DB.autoInEnglish = true end -- ... English ones too
         if DB.autoInPublic == nil then DB.autoInPublic = false end  -- ... but not public channels and yells
+        if DB.programSeen == nil and (DB.bridgeFork ~= nil or DB.pushProgram or DB.bridgeMy) then DB.programSeen = true end
+        F.AlonePublic()                               -- without a program: public channels too
         if DB.autoInCombat == nil then DB.autoInCombat = false end  -- in combat: show in the desktop window
         if DB.perPlayer == nil then DB.perPlayer = true end         -- whispers go out in the recipient's language
         if DB.spellcheck == nil then DB.spellcheck = true end       -- messages in my language: spelling corrected

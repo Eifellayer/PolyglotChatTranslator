@@ -14,6 +14,7 @@ Locale.lua
 Detect.lua
 Core.lua
 OfflineData.lua
+OfflineMore.lua
 Offline.lua
 UI.lua
 Window.lua
