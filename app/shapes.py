@@ -94,6 +94,35 @@ def layers(width: int, height: int, parts) -> bytes:
     return png(width, height, rows)
 
 
+def boxes(width: int, height: int, parts) -> bytes:
+    """The same for boxes only: parts are (left, top, right, bottom, radius, color). Only their rims are
+    computed pixel by pixel, which is many times faster for a larger picture."""
+    rows = [bytearray(4 * width) for _ in range(height)]
+    for left, top, right, bottom, radius, color in parts:
+        distance, color = box(left, top, right, bottom, radius), rgb(color)
+        first, last = max(0, math.floor(left)), min(width, math.ceil(right))
+        solid = bytes((*color, 255))
+        for y in range(max(0, math.floor(top)), min(height, math.ceil(bottom))):
+            row = rows[y]
+            from_x, to_x = max(first, math.ceil(left + radius + 1)), min(last, math.floor(right - radius - 1))
+            if to_x <= from_x or distance((from_x + to_x) / 2, y + 0.5) > -0.5:
+                from_x = to_x = last                      # the upper and lower rim: every pixel
+            row[4 * from_x:4 * to_x] = solid * (to_x - from_x)
+            for x in (*range(first, from_x), *range(to_x, last)):
+                share = _cover(distance(x + 0.5, y + 0.5))
+                if share:
+                    at = 4 * x
+                    under = row[at + 3] / 255
+                    alpha = under + (1 - under) * share
+                    if share == 1 or not under:
+                        row[at:at + 3] = bytes(color)
+                    else:
+                        row[at:at + 3] = bytes(round((old * under * (1 - share) + new * share) / alpha)
+                                               for old, new in zip(row[at:at + 3], color))
+                    row[at + 3] = round(255 * alpha)
+    return png(width, height, rows)
+
+
 # ---- distance functions for layers() -------------------------------------------------------
 def disc(cx: float, cy: float, radius: float):
     return lambda x, y: math.hypot(x - cx, y - cy) - radius
@@ -125,13 +154,15 @@ def down(cx: float, top: float, half: float, height: float):
 
 # ---- large round area: only the corners are computed ---------------------------------------
 def rounded(width: int, height: int, radius: int, top: str, bottom: str = "", border: str = "",
-            line: int = 0, ring: str = "", ring_width: int = 0) -> bytes:
+            line: int = 0, ring: str = "", ring_width: int = 0, ground: str = "") -> bytes:
     """A filled area with round corners. bottom: color at the lower edge (gradient), border/line: outline
-    inside the area, ring: a gap in the background's color around it, so overlapping bubbles stay apart."""
+    inside the area, ring: a gap in the background's color around it, so overlapping bubbles stay apart.
+    ground: the color behind the corners; the picture is then opaque, which Windows draws much faster."""
     radius = min(radius, width // 2, height // 2)
     first, last = rgb(top), rgb(bottom or top)
     edge = rgb(border) if border else None
     gap = rgb(ring) if ring else None
+    behind = rgb(ground) if ground else None
     full_w, corner = width + 2 * ring_width, radius + ring_width
     full_h = height + 2 * ring_width
     outline = box(ring_width, ring_width, ring_width + width, ring_width + height, radius)
@@ -150,6 +181,8 @@ def rounded(width: int, height: int, radius: int, top: str, bottom: str = "", bo
                 outer = _cover(distance - ring_width)
                 color = tuple(round(g * (1 - alpha) + c * alpha) for g, c in zip(gap, color))
                 alpha = max(alpha, outer)
+            if behind:
+                return bytes((*(round(g * (1 - alpha) + c * alpha) for g, c in zip(behind, color)), 255))
             return bytes((*color, round(alpha * 255))) if alpha else b"\0\0\0\0"
 
         left = [pixel(x) for x in range(corner)]

@@ -93,6 +93,10 @@ def speed(app) -> None:
     for number in (2, 1, 0):
         took(f"way{number}", ways[number].invoke)
     took("scroll", lambda: pages.view.yview_scroll(1, "units"), 3)
+    pages.show("look")
+    colors = [w for w in descendants(pages.pages["look"]) if w.winfo_class() == "TRadiobutton"]
+    took("first-color", colors[1].invoke)
+    took("color", colors[0].invoke)
     app.settings_window.destroy()
     took("open-again", app.open_settings)
     app.settings_window.destroy()

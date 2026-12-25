@@ -252,14 +252,18 @@ def _build(win: tk.Misc, style: ttk.Style) -> None:
     def image(name: str, make) -> tk.PhotoImage:
         return picture(win, f"{here}-{name}-{SCALE:.2f}", make)
 
-    def area(name: str, fill: str, border: str, line: int = 1, r: int = 0) -> tk.PhotoImage:
+    def area(name: str, fill: str, border: str, line: int = 1, r: int = 0, ground: str = "",
+             tile: tuple = (240, 36)) -> tk.PhotoImage:
+        # The middle is repeated to any size. A tiny one means hundreds of drawing steps for one card, which
+        # is slow on Windows; so it is about as large as what it is used for.
         r = r or radius
-        size = 2 * r + 12                            # a middle of 12 pixels is repeated to any size
-        return image(name, lambda: shapes.rounded(size, size, r, fill, border=border, line=max(1, px(line))))
+        return image(name, lambda: shapes.rounded(2 * r + px(tile[0]), 2 * r + px(tile[1]), r, fill, border=border,
+                                                  line=max(1, px(line)), ground=ground or c("win")))
 
     def element(name: str, normal: tk.PhotoImage, *states, r: int = 0, **options) -> None:
+        small = 2 * (r or radius) + 12               # how small it may get; else the picture's size counts
         style.element_create(name, "image", normal, *states, border=(r or radius), padding=0, sticky="nswe",
-                             **options)
+                             width=small, height=small, **options)
 
     # plain areas and text; the background role is part of the style's name
     style.configure(".", background=c("win"), foreground=c("text"), font=body, troughcolor=c("win"))
@@ -280,20 +284,20 @@ def _build(win: tk.Misc, style: ttk.Style) -> None:
 
     # cards: an outlined area; the chosen one is raised with a gold outline
     card = px(8)
-    element("TF.Card.area", area("card", c("win"), c("line"), r=card), r=card)
-    element("TF.CardOn.area", area("card-on", c("raised"), c("gold"), r=card), r=card)
+    element("TF.Card.area", area("card", c("win"), c("line"), r=card, tile=(580, 120)), r=card)
+    element("TF.CardOn.area", area("card-on", c("raised"), c("gold"), r=card, tile=(580, 400)), r=card)
     for name, inner in (("TF.Off.TFrame", "TF.Card.area"), ("TF.On.TFrame", "TF.CardOn.area")):
         style.layout(name, [(inner, {"sticky": "nswe"})])
         style.configure(name, background=c("win"))
 
     # buttons
     def button(name: str, fill: str, border: str, over: str, ink: str, ground: str, off_ink: str) -> None:
-        prefix = name.replace(".", "-")
-        element(name + ".area", area(prefix, fill, border),
-                ("disabled", area(prefix + "-off", c(ground), c("line"))),
-                ("pressed", area(prefix + "-down", border, border)),
-                ("focus", area(prefix + "-focus", fill, c("text") if fill == c("gold") else c("gold"))),
-                ("active", area(prefix + "-over", over, border)))
+        prefix, back = name.replace(".", "-"), dict(ground=c(ground), tile=(140, 36))
+        element(name + ".area", area(prefix, fill, border, **back),
+                ("disabled", area(prefix + "-off", c(ground), c("line"), **back)),
+                ("pressed", area(prefix + "-down", border, border, **back)),
+                ("focus", area(prefix + "-focus", fill, c("text") if fill == c("gold") else c("gold"), **back)),
+                ("active", area(prefix + "-over", over, border, **back)))
         style.layout(name, [(name + ".area", {"sticky": "nswe", "children": [
             ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
         style.configure(name, background=c(ground), foreground=ink, font=body, padding=(px(14), px(5)),
@@ -326,42 +330,32 @@ def _build(win: tk.Misc, style: ttk.Style) -> None:
         style.configure(full, background=c("rail"), padding=0)
         style.map(full, background=[])
 
-    # fields
-    def field(prefix: str) -> list:
-        return [area(prefix, c("rail"), c("line")),
-                ("disabled", area(prefix + "-off", c("win"), c("line"))),
-                ("focus", area(prefix + "-focus", c("rail"), c("gold")))]
-    first, *states = field("field")
-    element("TF.Field.area", first, *states)
+    # fields; one kind for every ground they stand on
     inside = dict(foreground=c("text"), insertcolor=c("gold"), selectbackground=c("edge"),
                   selectforeground=c("text"), padding=(px(9), px(5)))
-    style.layout("TF.TEntry", [("TF.Field.area", {"sticky": "nswe", "children": [
-        ("Entry.padding", {"sticky": "nswe", "children": [("Entry.textarea", {"sticky": "nswe"})]})]})])
-    style.configure("TF.TEntry", background=c("win"), fieldbackground=c("rail"), **inside)
-    style.map("TF.TEntry", foreground=[("disabled", c("dim"))], fieldbackground=[("disabled", c("win"))],
-              background=[])
-    style.layout("TF.Rail.TEntry", style.layout("TF.TEntry"))
-    style.configure("TF.Rail.TEntry", background=c("rail"), fieldbackground=c("rail"), **inside)
-    style.map("TF.Rail.TEntry", background=[])
-
     arrow_w, arrow_h = px(12) + px(18), px(7)
 
     def arrow(ink: str) -> tk.PhotoImage:
         return image("arrow-" + ink, lambda: shapes.layers(
             arrow_w, arrow_h, [(shapes.down(px(6) + 2, 0.5, px(6), arrow_h - 1), ink)]))
     style.element_create("TF.Combobox.downarrow", "image", arrow(c("text")), ("disabled", arrow(c("dim"))), sticky="e")
-    style.layout("TF.TCombobox", [("TF.Field.area", {"sticky": "nswe", "children": [
-        ("TF.Combobox.downarrow", {"side": "right", "sticky": "ns"}),
-        ("Combobox.padding", {"sticky": "nswe", "children": [("Combobox.textarea", {"sticky": "nswe"})]})]})])
-    style.configure("TF.TCombobox", background=c("win"), fieldbackground=c("rail"), **inside)
-    style.map("TF.TCombobox", foreground=[("disabled", c("dim"))], background=[],
-              fieldbackground=[("disabled", c("win"))], selectbackground=[("readonly", c("rail"))],
-              selectforeground=[("disabled", c("dim")), ("readonly", c("text"))])
-
-    for kind in ("TEntry", "TCombobox"):                 # the same on a chosen card
-        style.layout("TF.Card." + kind, style.layout("TF." + kind))
-        style.configure("TF.Card." + kind, background=c("raised"), fieldbackground=c("rail"), **inside)
-        style.map("TF.Card." + kind, **style.map("TF." + kind))
+    for prefix, ground in grounds.items():
+        name, back = f"TF.{prefix}Field.area", dict(ground=c(ground), tile=(420, 36))
+        element(name, area(f"field-{ground}", c("rail"), c("line"), **back),
+                ("disabled", area(f"field-{ground}-off", c("win"), c("line"), **back)),
+                ("focus", area(f"field-{ground}-focus", c("rail"), c("gold"), **back)))
+        entry, choice = f"TF.{prefix}TEntry", f"TF.{prefix}TCombobox"
+        style.layout(entry, [(name, {"sticky": "nswe", "children": [
+            ("Entry.padding", {"sticky": "nswe", "children": [("Entry.textarea", {"sticky": "nswe"})]})]})])
+        style.layout(choice, [(name, {"sticky": "nswe", "children": [
+            ("TF.Combobox.downarrow", {"side": "right", "sticky": "ns"}),
+            ("Combobox.padding", {"sticky": "nswe", "children": [("Combobox.textarea", {"sticky": "nswe"})]})]})])
+        for full in (entry, choice):
+            style.configure(full, background=c(ground), fieldbackground=c("rail"), **inside)
+        style.map(entry, foreground=[("disabled", c("dim"))], fieldbackground=[("disabled", c("win"))], background=[])
+        style.map(choice, foreground=[("disabled", c("dim"))], background=[],
+                  fieldbackground=[("disabled", c("win"))], selectbackground=[("readonly", c("rail"))],
+                  selectforeground=[("disabled", c("dim")), ("readonly", c("text"))])
 
     # switches and choices
     w, h = px(42), px(24)
@@ -406,16 +400,16 @@ def _build(win: tk.Misc, style: ttk.Style) -> None:
         style.map(name, background=[])
 
     # entries of the left rail: the chosen one has the window's color and a gold bar
-    bar, tall = px(3), 16
+    bar, tall, wide = px(3), px(40), px(180)
 
     def nav(name: str, fill: str, mark: str) -> tk.PhotoImage:
-        line = bytes((*shapes.rgb(mark), 255)) * bar + bytes((*shapes.rgb(fill), 255)) * 16
-        return image(name, lambda: shapes.png(bar + 16, tall, [line] * tall))
+        line = bytes((*shapes.rgb(mark), 255)) * bar + bytes((*shapes.rgb(fill), 255)) * wide
+        return image(name, lambda: shapes.png(bar + wide, tall, [line] * tall))
     style.element_create("TF.Nav.area", "image", nav("nav", c("rail"), c("rail")),
                          ("selected", nav("nav-on", c("win"), c("gold"))),
                          ("focus", nav("nav-focus", c("rail"), c("dim"))),
                          ("active", nav("nav-over", shapes.mix(c("rail"), c("win"), 0.6), c("rail"))),
-                         border=(bar, 0, 0, 0), padding=0, sticky="nswe")
+                         border=(bar, 0, 0, 0), padding=0, sticky="nswe", width=bar + 16, height=16)
     style.layout("TF.Nav.TRadiobutton", [("TF.Nav.area", {"sticky": "nswe", "children": [
         ("Radiobutton.padding", {"sticky": "nswe", "children": [("Radiobutton.label", {"sticky": "w"})]})]})])
     style.configure("TF.Nav.TRadiobutton", background=c("rail"), foreground=c("dim"), font=(BODY_FONT, 11),

@@ -829,14 +829,15 @@ def preview(widget: tk.Misc, name: str) -> tk.PhotoImage:
     width, height = px(330), px(112)
 
     def box(left, top, right, bottom, radius):
-        return shapes.box(left * scale, top * scale, right * scale, bottom * scale, radius * scale)
+        return tuple(value * scale for value in (left, top, right, bottom, radius))
     parts = [(box(0.5, 0.5, 329.5, 111.5, 8), color("edge")), (box(1.5, 1.5, 328.5, 110.5, 7), color("rail")),
              (box(1.5, 28, 328.5, 84, 0), color("win")),
-             (shapes.disc(17 * scale, 15 * scale, 7 * scale), color("gold")), (box(30, 12, 78, 18, 3), color("gold")),
+             (box(10, 8, 24, 22, 7), color("gold")), (box(30, 12, 78, 18, 3), color("gold")),
              (box(256, 7, 316, 23, 4), color("edge")), (box(257, 8, 315, 22, 3), color("raised")),
              (box(14, 36, 148, 56, 8), color("foreign_top")), (box(24, 44, 136, 48, 2), color("foreign_ink")),
              (box(138, 46, 304, 80, 10), color("win")), (box(140, 50, 302, 72, 8), color("mine_top")),
              (box(150, 59, 290, 63, 2), color("mine_ink")),
              (box(12, 91, 66, 105, 4), color("raised")), (box(74, 91, 316, 105, 4), color("line")),
              (box(75, 92, 315, 104, 3), color("rail"))]
-    return theme.picture(widget, f"preview-{name}-{scale:.2f}", lambda: shapes.layers(width, height, parts))
+    return theme.picture(widget, f"preview-{name}-{scale:.2f}", lambda: shapes.boxes(
+        width, height, [(*where, ink) for where, ink in parts]))
