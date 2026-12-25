@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.63 – Flüstern aus WIM kommt wieder an
+
+- Flüsternachrichten aus WIM gingen in Ruhegebieten, zum Beispiel in der Stadt, nicht übersetzt raus. Dort behält das Textfeld von WIM nach dem Senden die Tastatur. Das Spiel nahm deshalb das Zeichen des Windows-Programms nicht an, und die fertige Übersetzung wurde nie geschrieben. Das Textfeld gibt dieses Zeichen jetzt weiter und bekommt die Tastatur danach zurück. Auch ankommende Übersetzungen warten nicht mehr, solange das leere Textfeld aktiv ist.
+- Kommt eine einzelne Übersetzung nicht an, gilt das Windows-Programm nicht mehr sofort als ausgeschaltet. Der nächste Versuch geht also wieder an das Programm und nicht unübersetzt in den Chat.
+- Eine Nachricht, die ins Chatfeld zurückkommt, behält ihren Kanal. Aus einer Flüsternachricht konnte dabei vorher eine Nachricht im zuletzt benutzten Kanal werden.
+- Durch automatische Tests geprüft, im Spiel noch nicht bestätigt. Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
+
 ## 1.0.62 – Menü-Knopf neben dem Chat
 
 - Neben dem Chat gibt es jetzt den Knopf „Menü“. Er öffnet und schließt das Fenster mit allen Einstellungen. Bisher ging das nur mit `/pct`, über die Minikarte oder mit einem Rechtsklick auf die Symbole.
