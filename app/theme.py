@@ -230,8 +230,9 @@ def _list_colors() -> dict:
 
 def combo(parent: tk.Misc, variable: tk.StringVar, values, width: int = 30, **options) -> ttk.Combobox:
     """A list to choose from. The mouse wheel does not change the choice: it scrolls the page."""
+    ground = "Card." if "Card" in str(parent.cget("style")) else ""         # what shows behind the round corners
     box = ttk.Combobox(parent, textvariable=variable, values=list(values), state="readonly", width=width,
-                       style="TF.TCombobox", font=(BODY_FONT, 10), **options)
+                       style=f"TF.{ground}TCombobox", font=(BODY_FONT, 10), **options)
 
     def colors():
         listbox = box.tk.eval(f"ttk::combobox::PopdownWindow {box}") + ".f.l"
@@ -356,6 +357,11 @@ def _build(win: tk.Misc, style: ttk.Style) -> None:
     style.map("TF.TCombobox", foreground=[("disabled", c("dim"))], background=[],
               fieldbackground=[("disabled", c("win"))], selectbackground=[("readonly", c("rail"))],
               selectforeground=[("disabled", c("dim")), ("readonly", c("text"))])
+
+    for kind in ("TEntry", "TCombobox"):                 # the same on a chosen card
+        style.layout("TF.Card." + kind, style.layout("TF." + kind))
+        style.configure("TF.Card." + kind, background=c("raised"), fieldbackground=c("rail"), **inside)
+        style.map("TF.Card." + kind, **style.map("TF." + kind))
 
     # switches and choices
     w, h = px(42), px(24)

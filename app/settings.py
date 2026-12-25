@@ -222,7 +222,7 @@ def open_settings(app, page: str = "translator") -> None:
     def key_line(parent, variable: tk.StringVar):
         """An entry for a key that shows dots until "show" is pressed."""
         line = ttk.Frame(parent, style="TF.Card.TFrame" if "Card" in str(parent.cget("style")) else "TF.TFrame")
-        entry = ttk.Entry(line, textvariable=variable, show="•", style="TF.TEntry", font=(theme.BODY_FONT, 10))
+        entry = ttk.Entry(line, textvariable=variable, show="•", style=str(line.cget("style")).replace("TFrame", "TEntry"), font=(theme.BODY_FONT, 10))
         entry.pack(side="left", fill="x", expand=True)
 
         def toggle() -> None:
@@ -258,9 +258,9 @@ def open_settings(app, page: str = "translator") -> None:
     service_choice = tk.StringVar(value=last_online["label"])
     service_box = theme.combo(box, service_choice, online_services)
     add(tr("Servis"), service_box)
-    model_entry = ttk.Entry(box, textvariable=model, style="TF.TEntry", font=(theme.BODY_FONT, 10))
+    model_entry = ttk.Entry(box, textvariable=model, style="TF.Card.TEntry", font=(theme.BODY_FONT, 10))
     add(tr("Model"), model_entry)
-    url_entry = ttk.Entry(box, textvariable=base_url, style="TF.TEntry", font=(theme.BODY_FONT, 10))
+    url_entry = ttk.Entry(box, textvariable=base_url, style="TF.Card.TEntry", font=(theme.BODY_FONT, 10))
     add(tr("Adres"), url_entry)
     key_frame, _key_entry = key_line(box, api_key)
     add(tr("Key"), key_frame)

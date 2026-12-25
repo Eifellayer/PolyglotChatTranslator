@@ -62,12 +62,17 @@ jobs:
           $env:UI_SHOTS = "$env:RUNNER_TEMP/bilder"
           python tools/ui_smoke.py
 
+      - name: Bilder der Fenster auf einem Blatt
+        if: always()
+        shell: pwsh
+        run: python tools/picture_sheet.py "$env:RUNNER_TEMP/bilder" fenster.png
+
       - name: Bilder der Fenster
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
-          name: Bilder
-          path: ${{ runner.temp }}/bilder
+          path: fenster.png
+          archive: false
           if-no-files-found: ignore
 
       - name: Exe'yi derle
@@ -132,6 +137,14 @@ jobs:
             dist/*.zip
             dist/*.exe
             dist/SHA256SUMS.txt
+
+      # Fork: for trying out a build without a release: the setup alone, not inside a zip
+      - name: Setup einzeln
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/PolyglotChatTranslator-setup-*.exe
+          archive: false
 
       - name: Dosyaları sürüme yükle
         id: upload
