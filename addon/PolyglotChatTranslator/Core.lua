@@ -497,7 +497,7 @@ end
 function F.Welcome()
     if not DB or DB.welcomed then return end
     DB.welcomed = true
-    PrintChat(T("Welcome! Chat in other languages is translated by itself. Nothing to set up. Settings and a short guide: /pct settings"))
+    PrintChat(T("Welcome! Chat in other languages is translated by itself. Settings and help: /pct"))
     if F.Standalone() then
         PrintChat(T("The addon works on its own, with a built-in dictionary for game chat. For whole free sentences, more languages, roleplay and spelling there is a free Windows program: ")
             .. DOWNLOAD_URL .. "/releases/latest")
@@ -505,6 +505,15 @@ function F.Welcome()
 end
 
 TF.Welcome = F.Welcome
+
+-- Fork: the setup (Menu.lua) opens by itself for somebody new, never during a fight. It comes back until it was
+-- finished, skipped or closed. Whoever had the addon before is not asked.
+function F.OfferSetup()
+    if not (DB and DB.setupPending and TF.OpenSetup) then return end
+    if InCombatLockdown and InCombatLockdown() then return end      -- PLAYER_REGEN_ENABLED asks again
+    F.Log("setup: opens by itself")
+    TF.OpenSetup()
+end
 
 -- Fork: a while after login, when the Windows program has not answered. In plain words, with the link.
 -- Fork: the program is only called missing after it was asked and did not answer. Silence alone says
@@ -3087,6 +3096,8 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
         Toggle("chatBarLocked", T("Sohbet düğmeleri kilidi"))
     elseif cmd == "ayar" or cmd == "ayarlar" or cmd == "settings" or cmd == "options" then
         if TF.OpenOptions then TF.OpenOptions("start") end
+    elseif cmd == "setup" or cmd == "einrichtung" then
+        if TF.OpenSetup then TF.OpenSetup() end
     elseif cmd == "cark" or cmd == "çark" or cmd == "wheel" then
         if PolyglotChatTranslator_Wheel then PolyglotChatTranslator_Wheel("down") end
     elseif cmd == "ekle" or cmd == "add" then
@@ -3140,6 +3151,7 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
                 DB.offlineGame = DB.offlineMy == "en" and "de" or "en"
             end
             DB.languagesSet = true
+            DB.setupPending = true                       -- three questions, once (F.OfferSetup)
         end
         if not F.UI_LANGUAGES[DB.uiLanguage] then DB.uiLanguage = "en" end
         if DB.active == nil then DB.active = true end
@@ -3195,12 +3207,14 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
     elseif event == "PLAYER_REGEN_DISABLED" then
         F.PushClose()
         F.CancelUnasked("combat")                        -- fork: the keys belong to the fight
+        if TF.HideSetup then TF.HideSetup() end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if not F.pushBound then                          -- fork: could not be bound during a fight
             F.BindPush()
             if F.pushBound then SendLanguages() end      -- the program may ask before it types from now on
         end
         F.ReleaseLines()                                 -- fork: incoming lines kept during the fight
+        F.OfferSetup()
     elseif event == "PLAYER_ENTERING_WORLD" then
         self:UnregisterEvent("PLAYER_ENTERING_WORLD")
         C_Timer.After(3, function()
@@ -3213,7 +3227,10 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
             if F.Active() and DB.autoIn then F.EnsurePing() end
         end))
         C_Timer.After(1, Safe(FixChatFonts))             -- sonradan oluşturulan yazma kutuları için
-        C_Timer.After(8, Safe(function() F.Welcome() end))
+        C_Timer.After(8, Safe(function()
+            F.Welcome()
+            F.OfferSetup()
+        end))
         C_Timer.After(25, Safe(function() TF.ProgramCheck() end))
     else
         Layout()

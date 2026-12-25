@@ -16,14 +16,17 @@ Diese Anleitung gilt ab Version 1.0.58. Die Bilder zeigen die echten Fenster, ab
 ## 1. Loslegen mit dem Addon allein
 
 1. Installiere das Addon über die CurseForge-App oder von Hand (siehe [README](../README.md#installation)).
-2. Starte WoW ganz neu. Nach einem Update auf 1.0.58 reicht `/reload` nicht, weil neue Dateien dazugekommen sind.
-3. Fertig. Fremdsprachige Nachrichten werden jetzt von selbst übersetzt.
+2. Starte WoW ganz neu. Nach einem Update von 1.0.57 oder älter reicht `/reload` nicht, weil neue Dateien dazugekommen sind.
+3. Beim ersten Mal öffnet sich die Einrichtung. Sie fragt in drei Schritten nach deiner Sprache, der Sprache, in der du schreibst, und wer übersetzt.
+4. Fertig. Fremdsprachige Nachrichten werden jetzt von selbst übersetzt.
 
-Deine Sprache stellt sich nach der Sprache des Spiels ein. Mit `/pct` öffnest du das Menü und änderst sie auf der ersten Seite.
+![Einrichtung, Schritt 1: Welche Sprache sprichst du?](screenshots/menue-einrichtung-de.png)
 
-![Startseite des Menüs: Sprachen, wer übersetzt, Kanäle](screenshots/menue-start-de.png)
+Du kannst die Einrichtung überspringen, dann gilt die Sprache des Spiels. Noch einmal starten kannst du sie mit `/pct setup` oder auf der Seite „Hilfe“. Einzeln änderst du die Sprachen mit `/pct` auf der ersten Seite.
 
-Die Übersetzungen erscheinen in einem eigenen kleinen Fenster. Es blendet sich nach 20 Sekunden ohne neue Übersetzung aus und kommt mit der nächsten wieder. Du kannst es verschieben, in der Größe ändern und mit dem Mausrad zurückblättern. Willst du die Übersetzungen lieber zwischen den Chatzeilen lesen, schalte „Übersetzungen im Extra-Fenster zeigen“ aus.
+![Startseite des Menüs: Sprachen, wer übersetzt, fremde Nachrichten](screenshots/menue-start-de.png)
+
+Die Übersetzungen erscheinen in einem eigenen kleinen Fenster. Es blendet sich nach 20 Sekunden ohne neue Übersetzung aus und kommt mit der nächsten wieder. Du kannst es verschieben, in der Größe ändern und mit dem Mausrad zurückblättern. Willst du die Übersetzungen lieber zwischen den Chatzeilen lesen, schalte auf der Seite „Fremde Nachrichten“ „Übersetzungen im Extra-Fenster zeigen“ aus.
 
 ## 2. Was das Wörterbuch kann und was nicht
 
@@ -79,7 +82,7 @@ So richtest du es ein:
 
 Das Addon findet das Programm von selbst und stellt um. Zurück zum Wörterbuch geht es im Menü mit „Nur das Addon“ oder mit `/pct solo`. Alles, was das Programm braucht, ist dann ausgegraut. Deine Einstellungen bleiben gespeichert.
 
-Die öffentlichen Kanäle (Handel, Allgemein, Gruppensuche) und Schreien sind beim Addon allein eingeschaltet, mit dem Programm zunächst aus. Dort kommen sehr viele Zeilen. Du kannst jeden Kanal auf der Startseite anhaken.
+Die öffentlichen Kanäle (Handel, Allgemein, Gruppensuche) und Schreien sind beim Addon allein eingeschaltet, mit dem Programm zunächst aus. Dort kommen sehr viele Zeilen. Auf der Seite „Fremde Nachrichten“ kannst du jeden Kanal einzeln anhaken.
 
 ## 4. Selbst schreiben
 
@@ -103,14 +106,15 @@ Kennt das Wörterbuch ohne Programm zu wenig von deinem Satz, geht er so raus, w
 
 | Seite | Was du dort findest |
 | --- | --- |
-| Start | deine Sprache, die Sprache deiner Nachrichten, wer übersetzt, Kanäle, Extra-Fenster |
+| Start | deine Sprache, die Sprache deiner Nachrichten, wer übersetzt |
+| Fremde Nachrichten | Kanäle, englische Nachrichten, Extra-Fenster |
 | Eigene Nachrichten | wann übersetzt wird, erst lesen, Rechtschreibung, Rollenspiel |
 | Schnellnachrichten | kurze Sätze für einen Klick und das Auswahlrad |
 | Quests | Quests übersetzen (mit Windows-Programm) |
 | Text übersetzen | eigenen Text übersetzen und in den Chat setzen |
 | Wörterbuch | nachschlagen; gemerkte Übersetzungen ins Wörterbuch übernehmen |
 | Aussehen | Farbe, Sprache und Größe des Fensters, Knöpfe am Chat |
-| Hilfe | Verbindung testen, Debug-Protokoll, Fehler melden |
+| Hilfe | Einrichtung noch einmal starten, Verbindung testen, Debug-Protokoll, Fehler melden |
 
 Auf der Seite „Aussehen“ wählst du zwischen Nachtblau und Dunkelgrau mit Gold.
 
@@ -143,6 +147,7 @@ Die übrigen Seiten: „Sprachen“, „Eigene Nachrichten“ (eigenes Modell un
 | Befehl | Wirkung |
 | --- | --- |
 | `/pct` | Menü öffnen |
+| `/pct setup` | Einrichtung noch einmal starten |
 | `/pct on`, `/pct off` | Übersetzer an oder aus |
 | `/pct to en` | in dieser Sprache schreiben |
 | `/pct incoming` | Fremdes von selbst übersetzen an oder aus |
@@ -163,7 +168,7 @@ Die übrigen Seiten: „Sprachen“, „Eigene Nachrichten“ (eigenes Modell un
 
 ## 8. Wenn etwas nicht klappt
 
-**Es wird nichts übersetzt.** Prüfe auf der Startseite, ob der Übersetzer an und der Kanal angehakt ist. In Schlachtfeldern, Bosskämpfen und Mythisch+ verbirgt das Spiel den Chat vor Addons, dort geht es nie.
+**Es wird nichts übersetzt.** Prüfe auf der Startseite, ob der Übersetzer an ist, und auf der Seite „Fremde Nachrichten“, ob der Kanal angehakt ist. In Schlachtfeldern, Bosskämpfen und Mythisch+ verbirgt das Spiel den Chat vor Addons, dort geht es nie.
 
 **Nur einzelne Wörter statt ganzer Sätze.** Das ist das Wörterbuch. Ganze Sätze gibt es mit dem Windows-Programm.
 

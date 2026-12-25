@@ -1,8 +1,9 @@
 -- Fork: everything in one window (/pct, /pct settings, minimap button). It replaces the original's window and its
 -- separate settings page: a list of pages on the left, the most important things on the first page.
 --
--- Rule for the two colors of the speech bubbles, the same in the Windows program: parchment is always the
--- player's own language, blue is always the other one.
+-- Rule for the two colors of the small speech bubbles, the same in the Windows program: parchment is always the
+-- player's own language, blue is always the other one. A bubble is only a mark: what can be chosen looks like a
+-- field with an arrow.
 
 local TF = _G.PolyglotChatTranslator
 local ui, style, F = TF.ui, TF.style, TF.F
@@ -19,6 +20,7 @@ local RefreshReplies, RefreshQuests, RefreshBridge
 -- The pages, in the order of the list. Older names of the settings page's tabs still work (TF.OpenOptions).
 local PAGES = {
     { key = "start", title = "Start" },
+    { key = "others", title = "Messages from others" },
     { key = "own", title = "My messages" },
     { key = "replies", title = "Hazır mesajlar" },
     { key = "quests", title = "Görevler" },
@@ -27,7 +29,7 @@ local PAGES = {
     { key = "look", title = "Appearance" },
     { key = "help", title = "Help" },
 }
-local OLD_NAMES = { auto = "start", chat = "look" }
+local OLD_NAMES = { auto = "others", chat = "look" }
 
 --------------------------------------------------------------------------------------------
 -- Building blocks
@@ -104,31 +106,84 @@ local function Card(page, title, note, width, height, onClick)
     return card
 end
 
--- Speech bubble that opens the list of languages. role: "mine" or "foreign".
-local function Bubble(page, role, title, which)
-    local bubble = CreateFrame("Button", nil, page)
-    bubble:SetSize(W / 2 + 6, 88)
-    if role == "foreign" then style.Fill(bubble, 16, "win", 0, -3) end      -- a gap where the two overlap
-    style.Fill(bubble, 16, role, 1)
-    local tail = style.Shape(bubble, "Tail", 11, role)
-    if role == "mine" then
-        tail:SetPoint("TOPLEFT", bubble, "BOTTOMLEFT", 26, 0)
-    else
-        tail:SetTexCoord(1, 0, 0, 1)
-        tail:SetPoint("TOPRIGHT", bubble, "BOTTOMRIGHT", -26, 0)
+-- The same choice without a card around it, one line below the other. Its state (option.state) stands on the right.
+local function Option(page, title, note, y, onClick)
+    local option = CreateFrame("Button", nil, page)
+    option:SetSize(W, 42)
+    option:SetPoint("TOPLEFT", 0, y)
+    local ring = style.Shape(option, "Round", 20, "dim", "BORDER")
+    ring:SetPoint("TOPLEFT", 0, -3)
+    local hole = style.Shape(option, "Round", 16, "win", "ARTWORK")
+    hole:SetPoint("CENTER", ring, "CENTER")
+    local dot = style.Shape(option, "Round", 10, "gold", "OVERLAY")
+    dot:SetPoint("CENTER", ring, "CENTER")
+    local name = style.Text(option, title, BODY)
+    name:SetPoint("TOPLEFT", 32, -4)
+    style.Text(option, note, SMALL, "dim"):SetPoint("TOPLEFT", 32, -23)
+    option.chosen, option.over = false, false
+    function option:Look()
+        ring:SetRole(self.chosen and "gold" or self.over and "text" or "dim")
+        name:SetRole((self.chosen or self.over) and "text" or "dim")
+        if self.chosen then dot:Show() else dot:Hide() end
     end
-    local ink = role .. "Ink"
-    style.Text(bubble, title, SMALL, ink):SetPoint("TOPLEFT", 18, -11)
-    bubble.language = style.Text(bubble, "", 28, ink, "head")
-    bubble.language:SetPoint("TOPLEFT", 18, -26)
-    local caret = style.Shape(bubble, "Caret", 16, ink)
-    caret:SetPoint("LEFT", bubble.language, "RIGHT", 8, -1)
-    bubble.note = style.Text(bubble, "", SMALL, ink)
-    bubble.note:SetPoint("TOPLEFT", 18, -62)
-    bubble:SetScript("OnClick", TF.Safe(function(self) ui.OpenLanguages(self, which) end))
-    ui.AddTip(bubble, { title, T("Click to choose from 35 languages. The Windows program follows by itself."),
+    function option:Choose(on)
+        self.chosen = on and true or false
+        self:Look()
+    end
+    option:SetScript("OnEnter", function(self) self.over = true self:Look() end)
+    option:SetScript("OnLeave", function(self) self.over = false self:Look() end)
+    option:SetScript("OnClick", TF.Safe(onClick))
+    option:Look()
+    return option
+end
+
+-- A small speech bubble with a language code. role: "mine" or "foreign". mark:SetCode("de").
+local function Mark(parent, role)
+    local mark = CreateFrame("Frame", nil, parent)
+    mark:SetSize(34, 22)
+    style.Fill(mark, 7, role, 2)
+    local tail = style.Shape(mark, "Tail", 7, role)
+    tail:SetPoint("TOPLEFT", mark, "BOTTOMLEFT", 7, 0)
+    local code = style.Text(mark, "", SMALL, role .. "Ink")
+    code:SetPoint("CENTER")
+    function mark:SetCode(text) code:SetText(text:match("^%a+"):upper()) end
+    return mark
+end
+
+-- Field to choose a language: a name above it, the chosen language inside, an arrow in its own part on the right.
+-- A click opens the list of languages below it.
+local FIELD_W = (W - 20) / 2
+local function LanguageField(page, role, title, which, x)
+    style.Text(page, title, 15):SetPoint("TOPLEFT", x, 0)
+    local field = CreateFrame("Button", nil, page)
+    field:SetSize(FIELD_W, 42)
+    field:SetPoint("TOPLEFT", x, -25)
+    local box = style.Box(field, 8, "raise", "edge")
+    field.mark = Mark(field, role)
+    field.mark:SetPoint("LEFT", 11, 2)
+    field.language = style.Text(field, "", 16)
+    field.language:SetPoint("LEFT", 54, 0)
+    field.language:SetPoint("RIGHT", -43, 0)
+    field.language:SetWordWrap(false)
+    local split = field:CreateTexture(nil, "ARTWORK")
+    split:SetTexture("Interface\\Buttons\\WHITE8X8")
+    split:SetWidth(1)
+    split:SetPoint("TOPRIGHT", -40, -1)
+    split:SetPoint("BOTTOMRIGHT", -40, 1)
+    style.Paint(function() split:SetVertexColor(style.Color("edge")) end)
+    style.Shape(field, "Caret", 16, "text"):SetPoint("CENTER", field, "RIGHT", -20, -1)
+    field.note = style.Text(page, "", SMALL, "dim")
+    field.note:SetPoint("TOPLEFT", x, -75)
+    field:HookScript("OnEnter", function() box:Set("raise", "text") end)
+    field:HookScript("OnLeave", function() box:Set("raise", "edge") end)
+    field:SetScript("OnClick", TF.Safe(function(self) ui.OpenLanguages(self, which) end))
+    ui.AddTip(field, { title, T("Click to choose from 35 languages. The Windows program follows by itself."),
         T("The built-in dictionary knows eight of them.") })
-    return bubble
+    function field:SetLanguage(code)
+        self.mark:SetCode(code)
+        self.language:SetText(TF.LanguageName(code))
+    end
+    return field
 end
 
 -- One channel to tick, with the channel's chat color.
@@ -206,6 +261,12 @@ local function HideText()
     return seconds == 0 and T("stays open") or T("%d seconds"):format(seconds)
 end
 
+-- With the Windows program, as soon as it answers.
+local function UseProgram()
+    if TF.GetSetting("solo") then F.SetSolo(false) end
+    TF.SetSetting("offlineAlways", false)
+end
+
 local function BuildStart(page)
     local master = style.Toggle(page, function() return TF.GetSetting("active") ~= false end, TF.SetActive)
     master:SetPoint("TOPRIGHT", page, "TOPRIGHT", -36, 42)
@@ -213,40 +274,41 @@ local function BuildStart(page)
     frame.master = style.Text(page, "", 15)
     frame.master:SetPoint("RIGHT", master, "LEFT", -10, 0)
 
-    frame.myLanguage = Bubble(page, "mine", T("My language"), "offlineMy")
-    frame.myLanguage:SetPoint("TOPLEFT", 0, 0)
+    frame.myLanguage = LanguageField(page, "mine", T("My language"), "offlineMy", 0)
     frame.myLanguage.note:SetText(T("How you read messages from others."))
-    frame.gameLanguage = Bubble(page, "foreign", T("I write in"), "offlineGame")
-    frame.gameLanguage:SetPoint("TOPRIGHT", 0, -16)
-    frame.gameLanguage:SetFrameLevel((tonumber(frame.myLanguage:GetFrameLevel()) or 5) + 3)
+    frame.gameLanguage = LanguageField(page, "foreign", T("I write in"), "offlineGame", W - FIELD_W)
 
-    Heading(page, T("Who translates?"), -130)
-    frame.withProgram = Card(page, T("With the Windows program"), T("Whole sentences in 35 languages"), W / 2 - 5, 74, function()
-        if TF.GetSetting("solo") then F.SetSolo(false) end
-        TF.SetSetting("offlineAlways", false)
+    Heading(page, T("Who translates?"), -132)
+    frame.withProgram = Option(page, T("With the Windows program"), T("Whole sentences in 35 languages"), -166, function()
+        UseProgram()
         if F.Standalone() then                           -- nothing to switch to yet
             TF.Print(T("Download the free Windows program, install and start it. Polyglot then finds it by itself: ")
                 .. TF.DOWNLOAD_URL .. "/releases/latest")
         end
     end)
-    frame.withProgram:SetPoint("TOPLEFT", 0, -158)
-    frame.programDot = style.Shape(frame.withProgram, "Round", 9, "dim")
-    frame.programDot:SetPoint("TOPLEFT", 44, -53)
     frame.programState = style.Text(frame.withProgram, "", SMALL)
-    frame.programState:SetPoint("LEFT", frame.programDot, "RIGHT", 7, 0)
-    frame.addonOnly = Card(page, T("Only the addon"), T("Simple sentences in 8 languages"), W / 2 - 5, 74, function()
+    frame.programState:SetPoint("TOPRIGHT", 0, -6)
+    frame.programDot = style.Shape(frame.withProgram, "Round", 9, "dim")
+    frame.programDot:SetPoint("RIGHT", frame.programState, "LEFT", -7, 0)
+    frame.addonOnly = Option(page, T("Only the addon"), T("Simple sentences in 8 languages"), -214, function()
         F.SetSolo(true)
     end)
-    frame.addonOnly:SetPoint("TOPRIGHT", 0, -158)
-    style.Text(frame.addonOnly, T("Built-in dictionary"), SMALL, "dim"):SetPoint("TOPLEFT", 44, -50)
 
-    Heading(page, T("Translate messages from others by itself"), -250)
-    local auto = style.Toggle(page, Setting("autoIn"))
-    auto:SetPoint("TOPRIGHT", 0, -249)
-    frame.toggles[#frame.toggles + 1] = auto
+    local y = Row(page, -282, T("Translate messages from others by itself"), " ", "autoIn")
+    frame.channelCount = style.Text(page, "", SMALL, "dim")
+    frame.channelCount:SetPoint("TOPLEFT", 0, -309)
+    frame.chooseChannels = style.Button(page, T("Choose channels"), 160, function() TF.OpenOptions("others") end)
+    frame.chooseChannels:SetPoint("TOPLEFT", 0, y - 4)
+end
+
+--------------------------------------------------------------------------------------------
+-- Messages from others
+--------------------------------------------------------------------------------------------
+local function BuildOthers(page)
+    local y = Row(page, 0, T("Translate messages from others by itself"), T("In the channels ticked below."), "autoIn")
     frame.chips = {}
     for i, key in ipairs(F.CHANNELS) do frame.chips[i] = Chip(page, key) end
-    local y = Flow(frame.chips, -282, 8) - 14
+    y = Flow(frame.chips, y - 2, 8) - 18
 
     y = Row(page, y, T("English messages too"), T("Switch this off if you read English well."), "autoInEnglish")
     y = Row(page, y, T("Show translations in an extra window"),
@@ -723,10 +785,12 @@ end
 -- Help
 --------------------------------------------------------------------------------------------
 local function BuildHelp(page)
-    Heading(page, T("First steps"), 0)
-    local steps = Note(page, T("1. Choose your language on the page Start.\n2. That is all: messages in other languages are translated by itself.\n3. For whole sentences and more languages, start the free Windows program and leave it running next to the game."), -28)
+    Heading(page, T("Setup"), 0)
+    Note(page, T("Asks for your languages and who translates, in three short steps."), -28)
+    frame.startSetup = style.Button(page, T("Start the setup"), 170, function() TF.OpenSetup() end)
+    frame.startSetup:SetPoint("TOPLEFT", 0, -52)
 
-    local y = -28 - math.max(66, steps:GetStringHeight() or 66) - 18
+    local y = -104
     Heading(page, T("Masaüstü programı"), y)
     frame.status = style.Text(page, "", SMALL, "dim")
     frame.status:SetPoint("TOPRIGHT", 0, y - 6)
@@ -741,12 +805,170 @@ local function BuildHelp(page)
     frame.programButtons = { show, open }
 
     Heading(page, T("If nothing is translated"), y - 80)
-    local note = Note(page, T("Is the translator on, and is the channel ticked on the page Start?\nWith the Windows program: is it running, and is the game the window in front?\nIn battlegrounds, boss fights and Mythic+ the game hides the chat from addons. Nothing can be translated there."), y - 108)
+    local note = Note(page, T("Is the translator on, and is the channel ticked on the page \"Messages from others\"?\nWith the Windows program: is it running, and is the game the window in front?\nIn battlegrounds, boss fights and Mythic+ the game hides the chat from addons. Nothing can be translated there."), y - 108)
     y = y - 108 - math.max(48, note:GetStringHeight() or 48) - 16
     y = Row(page, y, T("Keep a debug log"),
         T("Notes what happens to each line. Saved on logout or /reload. /pct debug show prints the last entries."), "debug")
     style.Rule(page, y)
     style.Button(page, T("Report a bug or suggest an improvement"), 330, function() TF.Report() end):SetPoint("TOPLEFT", 0, y - 14)
+end
+
+--------------------------------------------------------------------------------------------
+-- Setup: three questions, one at a time. It opens by itself only for somebody new (F.OfferSetup in Core.lua) and
+-- can be started again on the page Help. The questions about the AI belong to the Windows program's own setup.
+--------------------------------------------------------------------------------------------
+local SETUP = {
+    { name = "My language", title = "Which is your language?", note = "Messages from others appear in this language." },
+    { name = "I write in", title = "In which language do you write?",
+      note = "Shift+Enter sends your message in this language, Enter sends it as typed." },
+    { name = "Who translates?", title = "Who translates?", note = "You can change this at any time." },
+}
+local GRID_ROWS, GRID_H = 12, 28
+
+-- One language to click. The chosen one has a frame, those outside the dictionary are dim.
+local function LanguageCell(parent, i, pick)
+    local cell = CreateFrame("Button", nil, parent)
+    cell:SetSize(W / 3 - 8, GRID_H - 2)
+    cell:SetPoint("TOPLEFT", math.floor((i - 1) / GRID_ROWS) * (W / 3), -((i - 1) % GRID_ROWS) * GRID_H)
+    local box = style.Box(cell, 6, "win", "win")
+    local label = style.Text(cell, "", BODY)
+    label:SetPoint("LEFT", 10, 0)
+    cell.chosen, cell.over, cell.known = false, false, false
+    function cell:Look()
+        box:Set(self.chosen and "raise" or "win", self.chosen and "gold" or self.over and "edge" or "win")
+        label:SetRole((self.chosen or self.over or self.known) and "text" or "dim")
+    end
+    function cell:Fill(code, current)
+        self.code, self.chosen = code, code == current
+        self.known = TF.Offline and TF.Offline.IS_LANG[code] and true or false
+        label:SetText(TF.LanguageName(code))
+        self:Look()
+    end
+    cell:SetScript("OnEnter", function(self) self.over = true self:Look() end)
+    cell:SetScript("OnLeave", function(self) self.over = false self:Look() end)
+    cell:SetScript("OnClick", TF.Safe(function(self) pick(self.code) end))
+    return cell
+end
+
+local function BuildSetup()
+    local setup = CreateFrame("Frame", nil, frame)
+    setup:SetPoint("TOPLEFT", RAIL + PAD, -64)
+    setup:SetSize(W, HEIGHT - 64 - 16)
+    frame.setup = setup
+    setup.step, setup.program, setup.waiting, setup.steps = 1, false, false, {}
+    setup.about = Note(setup, " ", 0)
+
+    -- steps 1 and 2: all languages in one view, nothing to open first
+    local grid = CreateFrame("Frame", nil, setup)
+    grid:SetPoint("TOPLEFT", 0, -34)
+    grid:SetSize(W, GRID_ROWS * GRID_H)
+    setup.cells = {}
+    for i = 1, #TF.LANGUAGES do
+        setup.cells[i] = LanguageCell(grid, i, function(code)
+            if setup.step == 1 then
+                local other = TF.GetSetting("offlineGame")
+                if other == code then other = code == "en" and "de" or "en" end
+                TF.SetLanguages(code, other)
+            else
+                TF.SetLanguages(nil, code)
+            end
+        end)
+    end
+    local grey = Note(grid, T("The languages in grey need the free Windows program."), -GRID_ROWS * GRID_H - 10)
+
+    -- step 3
+    local who = CreateFrame("Frame", nil, setup)
+    who:SetPoint("TOPLEFT", 0, -34)
+    who:SetSize(W, 340)
+    setup.addonOnly = Card(who, T("Only the addon"), T("Simple sentences in 8 languages. Nothing to install."), W, 60, function()
+        setup.program = false
+        F.SetSolo(true)
+    end)
+    setup.addonOnly:SetPoint("TOPLEFT", 0, 0)
+    setup.withProgram = Card(who, T("With the Windows program"),
+        T("Whole sentences in 35 languages, roleplay and spelling. Free of charge."), W, 60, function()
+        setup.program = true
+        UseProgram()
+        setup:Refresh()
+    end)
+    setup.withProgram:SetPoint("TOPLEFT", 0, -70)
+    setup.missing = Note(who, " ", -146, W, "warn")
+    local get = CreateFrame("Frame", nil, who)
+    get:SetPoint("TOPLEFT", 0, -146)
+    get:SetSize(W, 170)
+    setup.get = get
+    setup.how = Note(get, " ", 0, W, "text")
+    setup.url = style.EditBox(get, W, 13)
+    setup.url:SetPoint("TOPLEFT", 0, -44)
+    local address = TF.DOWNLOAD_URL .. "/releases/latest"
+    setup.url:SetText(address)
+    setup.url:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    setup.url:SetScript("OnTextChanged", function(self, typed)      -- only there to be copied
+        if typed then self:SetText(address) self:HighlightText() end
+    end)
+    setup.url:SetScript("OnEscapePressed", setup.url.ClearFocus)
+    setup.asks = Note(get, T("Who translates there, the program asks when it starts for the first time. Later: Settings > Help > Setup."), -84)
+
+    local bottom = -(HEIGHT - 64 - 16 - 34)
+    setup.skip = style.Button(setup, T("Skip the setup"), 200, function() setup:Finish("skipped") end)
+    setup.skip:SetPoint("TOPLEFT", 0, bottom)
+    setup.next = style.Button(setup, T("Next"), 130, function()
+        if setup.step == #SETUP then setup:Finish("done") else setup:Go(setup.step + 1) end
+    end)
+    setup.next:SetPoint("TOPRIGHT", 0, bottom)
+    setup.next:SetSelected(true)
+    setup.back = style.Button(setup, T("Back"), 110, function() setup:Go(setup.step - 1) end)
+    setup.back:SetPoint("RIGHT", setup.next, "LEFT", -8, 0)
+
+    function setup:Refresh()
+        if not self:IsShown() then return end
+        local my, other, last = TF.GetSetting("offlineMy"), TF.GetSetting("offlineGame"), self.step == #SETUP
+        self.about:SetText(T(SETUP[self.step].note))
+        if self.step == 2 and TF.GetSetting("auto") then self.about:SetText(T("Enter sends your message in this language, Shift+Enter sends it as typed.")) end
+        if last then self.skip:Hide() else self.skip:Show() end
+        if last then grid:Hide() who:Show() else grid:Show() who:Hide() end
+        if self.step == 1 then self.back:Hide() else self.back:Show() end
+        self.next:SetText(last and T("Done") or T("Next"))
+        for _, step in ipairs(self.steps) do step:Look() end
+        if not last then
+            local i = 0
+            for _, code in ipairs(TF.LANGUAGES) do
+                if self.step == 1 or code ~= my then     -- nobody needs a translation into the own language
+                    i = i + 1
+                    self.cells[i]:Fill(code, self.step == 1 and my or other)
+                    self.cells[i]:Show()
+                end
+            end
+            for rest = i + 1, #self.cells do self.cells[rest]:Hide() end
+            if F.Standalone() then grey:Show() else grey:Hide() end
+            return
+        end
+        local program = self.program or not F.NoProgram()
+        self.withProgram:Choose(program)
+        self.addonOnly:Choose(not program)
+        local known, unknown = TF.Offline and TF.Offline.IS_LANG or {}, nil
+        if not known[my] then unknown = my elseif not known[other] then unknown = other end
+        self.missing:SetText(not program and unknown
+            and T("The addon alone does not know this language: %s. It needs the Windows program."):format(TF.LanguageName(unknown)) or "")
+        if program then self.get:Show() else self.get:Hide() end
+        self.how:SetText(F.Standalone() and T("Copy this address with Ctrl+C, open it in your browser, install the program and start it. Polyglot then finds it by itself.")
+            or T("Leave the program running next to the game. The newest version is always here:"))
+    end
+
+    function setup:Go(step)
+        self.step = step
+        frame.title:SetText(T(SETUP[step].title))
+        self:Refresh()
+    end
+
+    -- how: "done", "skipped" or "closed" (the window's cross, Esc). It does not come by itself again.
+    function setup:Finish(how)
+        TF.SetSetting("setupPending", nil)
+        TF.Log("setup: %s at step %d (%s > %s, %s)", how, self.step, tostring(TF.GetSetting("offlineMy")),
+            tostring(TF.GetSetting("offlineGame")), F.NoProgram() and "addon" or "program")
+        frame.SelectTab("start")
+    end
+    setup:Hide()
 end
 
 --------------------------------------------------------------------------------------------
@@ -783,13 +1005,17 @@ local function Refresh()
     for _, chip in ipairs(frame.chips) do chip:Update() end
     for name, card in pairs(frame.themes) do card:Choose(style.Theme() == name) end
     frame.master:SetText(TF.GetSetting("active") ~= false and T("Translator on") or T("Translator off"))
-    frame.myLanguage.language:SetText(TF.LanguageName(TF.GetSetting("offlineMy")))
-    frame.gameLanguage.language:SetText(TF.LanguageName(TF.GetSetting("offlineGame")))
+    frame.myLanguage:SetLanguage(TF.GetSetting("offlineMy"))
+    frame.gameLanguage:SetLanguage(TF.GetSetting("offlineGame"))
+    local ticked = 0
+    for _, key in ipairs(F.CHANNELS) do ticked = ticked + (F.ChannelOn(key) and 1 or 0) end
+    frame.channelCount:SetText(T("On in %d of %d channels."):format(ticked, #F.CHANNELS))
     frame.gameLanguage.note:SetText(TF.GetSetting("auto") and T("How your messages are sent.") or T("With Shift+Enter. Enter sends as typed."))
     frame.hideAfter:SetText(HideText())
     frame.hideAfter:SetOn(TF.GetSetting("showWindow"))
     frame.hideLabel:SetAlpha(TF.GetSetting("showWindow") and 1 or 0.45)
     RefreshBridge()
+    frame.setup:Refresh()
     frame.RefreshPages()
 end
 
@@ -806,8 +1032,11 @@ local function SelectPage(key)
     key = OLD_NAMES[key] or key
     if not frame.pages[key] then key = "start" end
     frame.selected = key
+    frame.setup:Hide()
+    for _, step in ipairs(frame.setup.steps) do step:Hide() end
     for name, page in pairs(frame.pages) do
         if name == key then page:Show() else page:Hide() end
+        frame.tabs[name]:Show()
         frame.tabs[name]:Look()
     end
     for _, def in ipairs(PAGES) do
@@ -818,7 +1047,8 @@ local function SelectPage(key)
     if key == "quests" then RefreshQuests() end
 end
 
-local function NavItem(def, index)
+-- One line of the list on the left. isOn(): whether it is the page (or the step of the setup) in view.
+local function NavItem(title, index, isOn, onClick)
     local item = CreateFrame("Button", nil, frame)
     item:SetSize(RAIL - 1, 38)
     item:SetPoint("TOPLEFT", 1, -84 - (index - 1) * 38)
@@ -831,20 +1061,20 @@ local function NavItem(def, index)
     mark:SetPoint("TOPLEFT")
     mark:SetPoint("BOTTOMRIGHT", item, "BOTTOMLEFT", 3, 0)
     style.Paint(function() mark:SetVertexColor(style.Color("gold")) end)
-    local label = style.Text(item, T(def.title), 15, "dim")
+    local label = style.Text(item, title, 15, "dim")
     label:SetPoint("LEFT", 20, 0)
     function item:Look()
-        local on = frame.selected == def.key
+        local on = isOn()
         if on then ground:Show() mark:Show() else ground:Hide() mark:Hide() end
         label:SetRole((on or self.over) and "text" or "dim")
     end
     item:SetScript("OnEnter", function(self) self.over = true self:Look() end)
     item:SetScript("OnLeave", function(self) self.over = false self:Look() end)
-    item:SetScript("OnClick", TF.Safe(function() SelectPage(def.key) end))
+    item:SetScript("OnClick", TF.Safe(onClick))
     return item
 end
 
-local BUILD = { start = BuildStart, own = BuildOwn, replies = BuildReplies, quests = BuildQuests,
+local BUILD = { start = BuildStart, others = BuildOthers, own = BuildOwn, replies = BuildReplies, quests = BuildQuests,
                 translate = BuildTranslate, dictionary = BuildDictionary, look = BuildLook, help = BuildHelp }
 
 local function Build()
@@ -884,14 +1114,21 @@ local function Build()
         page:SetSize(W, HEIGHT - 64 - 16)
         frame.pages[def.key] = page
         BUILD[def.key](page)
-        frame.tabs[def.key] = NavItem(def, i)
+        frame.tabs[def.key] = NavItem(T(def.title), i, function() return frame.selected == def.key end,
+            function() SelectPage(def.key) end)
+    end
+    BuildSetup()
+    for i, def in ipairs(SETUP) do
+        frame.setup.steps[i] = NavItem(i .. "   " .. T(def.name), i, function() return frame.setup.step == i end,
+            function() frame.setup:Go(i) end)
     end
     frame.SelectTab = SelectPage
     frame:HookScript("OnShow", TF.Safe(function() Refresh() end))
-    frame:HookScript("OnHide", function()
+    frame:HookScript("OnHide", TF.Safe(function()
         ui.CloseLanguages()
         if picker then picker:Hide() end
-    end)
+        if frame.setup:IsShown() and not frame.setup.waiting then frame.setup:Finish("closed") end
+    end))
     SelectPage("start")
     frame:Hide()
 end
@@ -905,10 +1142,34 @@ function TF.ToggleWindow()
     if frame:IsShown() then frame:Hide() else frame:Show() end
 end
 
--- Opens the window on a page ("start", "own", "replies", "quests", "translate", "dictionary", "look", "help").
+-- Opens the window on a page ("start", "others", "own", "replies", "quests", "translate", "dictionary", "look", "help").
 function TF.OpenOptions(page)
     if not (frame and frame:IsShown()) then TF.ToggleWindow() end
     if type(page) == "string" and page ~= "" then SelectPage(page) end
+end
+
+-- Shows the setup instead of the pages. TF.HideSetup puts it away when a fight begins, F.OfferSetup brings it back
+-- afterwards at the same step.
+function TF.OpenSetup()
+    if not (frame and frame:IsShown()) then TF.ToggleWindow() end
+    local setup = frame.setup
+    for name, page in pairs(frame.pages) do
+        page:Hide()
+        frame.tabs[name]:Hide()
+    end
+    for _, step in ipairs(setup.steps) do step:Show() end
+    setup:Show()
+    if not setup.waiting then setup.step, setup.program = 1, false end
+    setup:Go(setup.step)
+    setup.waiting = false
+    ui.CloseLanguages()
+    if picker then picker:Hide() end
+end
+
+function TF.HideSetup()
+    if not (frame and frame:IsShown() and frame.setup:IsShown() and TF.GetSetting("setupPending")) then return end
+    frame.setup.waiting = true
+    frame:Hide()
 end
 
 TF.On("replies", function() RefreshReplies() end)
