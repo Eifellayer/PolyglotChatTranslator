@@ -411,6 +411,7 @@ local appDownAt             -- uygulamanın yanıt vermediği an; APP_RETRY boyu
 -- Masaüstü köprüsü (PolyglotChatTranslator.exe) çalışmıyorsa eklenti çeviri yapamaz ve sohbete yazamaz.
 -- Bunu kullanıcıya açıkça söyleriz: ilk seferde (ve NOTICE_GAP'te bir) indirme adresiyle birlikte.
 local DOWNLOAD_URL = "github.com/Eifellayer/PolyglotChatTranslator"
+TF.DOWNLOAD_URL = DOWNLOAD_URL
 local NOTICE_GAP = 300
 local noticeAt
 
@@ -534,6 +535,24 @@ TF.ProgramCheck = F.ProgramCheck
 local function OfflineAlways() return DB and (DB.offlineAlways or F.Standalone()) and true or false end
 local function UseOffline() return OfflineAlways() or BridgeKnownDown() end
 TF.UseOffline = UseOffline
+
+-- Fork: roleplay, spelling, typing for the player, the program's window and languages outside the dictionary are
+-- the program's work. While only the addon translates they are shown grey and do nothing; what the player had
+-- chosen is kept and counts again as soon as the program is used.
+F.NoProgram = OfflineAlways
+function F.LanguageReady(code)
+    return not OfflineAlways() or code == DB.offlineMy or (TF.Offline and TF.Offline.IS_LANG[code]) and true or false
+end
+-- Says so when something was clicked that needs the program. True: the click is dealt with.
+function F.ForProgram(name)
+    if not OfflineAlways() then return false end
+    if DB.programSeen then
+        Print(T("%s works only with the Windows program. Choose \"With the Windows program\" in the settings: /pct settings"):format(name))
+    else
+        Print(T("%s works only with the free Windows program: "):format(name) .. DOWNLOAD_URL .. "/releases/latest")
+    end
+    return true
+end
 
 -- Köprü bu oturumda yanıt verdi ve şu an kapalı bilinmiyor. Kullanıcının tıklamadığı (kendiliğinden) istekler
 -- yalnızca o zaman gönderilir: programı kullanmayan oyuncu boşuna bekletilmez, uyarı da görmez.
@@ -1328,7 +1347,7 @@ function F.SameText(a, b)
     return plain(a) == plain(b)
 end
 
-local function Remember(lineID, event, msg, author, channelName, foreign)
+local function Remember(lineID, event, msg, author, channelName, foreign, zone)
     local kind = event:sub(10)                       -- "CHAT_MSG_" sonrası
     local label = LABELS[kind] or kind
     if kind == "CHANNEL" and type(channelName) == "string" and channelName ~= "" then
@@ -1340,6 +1359,7 @@ local function Remember(lineID, event, msg, author, channelName, foreign)
         text = Utf8Cut(Clean(msg), 255),
         foreign = foreign,
         kind = kind,
+        channel = F.ChannelKey(kind, zone, channelName),
     }
     order[#order + 1] = lineID
     if #order > STORE_LIMIT then store[table.remove(order, 1)] = nil end
@@ -1373,7 +1393,7 @@ local function MessageFilter(chatFrame, event, msg, author, ...)
     if guid ~= nil and guid == playerGUID then return false end
     if OnlyLinks(msg) then return false end           -- yalnızca bağlantı: çevrilecek metin yok
     if not store[lineID] then
-        local m = Remember(lineID, event, msg, author, channelName, UnknownLanguage(language, languageID))
+        local m = Remember(lineID, event, msg, author, channelName, UnknownLanguage(language, languageID), (select(5, ...)))
         TF.AutoIncoming(lineID, m, chatFrame)
     end
     return false, msg .. MARKER:format(lineID, F.LineTag(store[lineID])), author, ...
@@ -1454,7 +1474,47 @@ F.AUTO_KINDS = {
     INSTANCE_CHAT = true, INSTANCE_CHAT_LEADER = true, GUILD = true, OFFICER = true, WHISPER = true,
     BN_WHISPER = true,
 }
-F.PUBLIC_KINDS = { YELL = true, CHANNEL = true, EMOTE = true }     -- only with "also public channels"
+F.PUBLIC_KINDS = { YELL = true, CHANNEL = true, EMOTE = true }     -- not translated on their own unless chosen
+
+-- The channels to choose from in the window, in its order. DB.channels holds what the player has chosen; a
+-- channel that was never touched follows the default: public ones (true here) like DB.autoInPublic, others on.
+F.CHANNELS = { "whisper", "party", "raid", "guild", "say", "yell", "trade", "general", "lfg", "emote", "other" }
+F.PUBLIC_CHANNELS = { yell = true, trade = true, general = true, lfg = true, emote = true, other = true }
+F.CHANNEL_OF_KIND = {
+    SAY = "say", YELL = "yell", EMOTE = "emote", WHISPER = "whisper", BN_WHISPER = "whisper",
+    PARTY = "party", PARTY_LEADER = "party", INSTANCE_CHAT = "party", INSTANCE_CHAT_LEADER = "party",
+    RAID = "raid", RAID_LEADER = "raid", RAID_WARNING = "raid", GUILD = "guild", OFFICER = "guild",
+}
+-- Numbered channels: the game's own number is the same in every client language; the name is for clients
+-- that do not give one.
+F.CHANNEL_OF_ZONE = { [1] = "general", [2] = "trade", [24] = "lfg", [26] = "lfg" }
+F.CHANNEL_OF_NAME = {
+    { "general", "general" }, { "allgemein", "general" }, { "trade", "trade" }, { "handel", "trade" },
+    { "lookingforgroup", "lfg" }, { "suchenachgruppe", "lfg" }, { "lfg", "lfg" },
+}
+function F.ChannelKey(kind, zone, name)
+    if kind ~= "CHANNEL" then return F.CHANNEL_OF_KIND[kind] end
+    if type(zone) == "number" and not IsSecret(zone) and F.CHANNEL_OF_ZONE[zone] then return F.CHANNEL_OF_ZONE[zone] end
+    if type(name) == "string" and not IsSecret(name) then
+        local plain = name:gsub("^%d+%.%s*", ""):gsub("[A-Z]", string.lower)
+        for _, entry in ipairs(F.CHANNEL_OF_NAME) do
+            if plain:sub(1, #entry[1]) == entry[1] then return entry[2] end
+        end
+    end
+    return "other"
+end
+function F.ChannelOn(key)
+    if not (DB and key) then return false end
+    local chosen
+    if type(DB.channels) == "table" then chosen = DB.channels[key] end
+    if type(chosen) == "boolean" then return chosen end
+    return not F.PUBLIC_CHANNELS[key] or DB.autoInPublic == true
+end
+function F.SetChannel(key, on)
+    if type(DB.channels) ~= "table" then DB.channels = {} end
+    DB.channels[key] = on and true or false
+    Fire("settings")
+end
 F.autoQueue, F.autoBusy, F.autoTimer, F.autoSame = {}, false, false, {}
 F.autoSameCount = 0
 
@@ -1701,7 +1761,7 @@ function TF.AutoIncoming(lineID, m, chatFrame)
             sure and " sure" or "", why, Utf8Cut(m.text, 40))
     end
     if not (F.Active() and DB.autoIn) then return skip("automatic translation off") end
-    if not (F.AUTO_KINDS[m.kind] or (DB.autoInPublic and F.PUBLIC_KINDS[m.kind])) then return skip("channel not chosen") end
+    if not ((F.AUTO_KINDS[m.kind] or F.PUBLIC_KINDS[m.kind]) and F.ChannelOn(m.channel or F.ChannelKey(m.kind, nil, m.label))) then return skip("channel not chosen") end
     if lang == DB.offlineMy then return skip("my language") end
     if lang == "en" and not DB.autoInEnglish then return skip("English is off") end
     -- Short lines: the language the author wrote before counts too ("ty all" from someone who writes
@@ -1951,7 +2011,8 @@ end
 -- Tanınmayan sözcüğü olmayan (yalnızca ad, sayı, bağlantı) ya da zaten oyun dilinde yazılmış
 -- mesaj bildirilmez.
 local alwaysHintShown              -- "her zaman çevrimdışı" hatırlatması oturumda bir kez
-local function OfflineSend(box, text, target)          -- target: fork, the whisper recipient's language
+-- Fork: target: the whisper recipient's language; prefix: the channel, for "read first, then send".
+local function OfflineSend(box, text, target, prefix)
     local IS_LANG = TF.Offline.IS_LANG
     target = target or DB.offlineGame
     local missing = (not IS_LANG[DB.offlineMy] and DB.offlineMy) or (not IS_LANG[target] and target)
@@ -1962,6 +2023,7 @@ local function OfflineSend(box, text, target)          -- target: fork, the whis
     local result, coverage, _, unknown, loose = TF.Offline.Translate(text, DB.offlineMy, target)
     if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then
         F.LogDictionary("own", target, text, result)
+        if F.ReviewWanted() and prefix then F.Review(box, prefix, result) return end
         box:SetText(result)                           -- oyun kutudakini gönderir
     elseif (unknown or 0) > 0 and TF.Offline.Detect(text, DB.offlineMy) ~= target then
         F.LogDictionary("own, not known", target, text, result)
@@ -2331,7 +2393,7 @@ local function OnPreSendText(_, box)
 
     if UseOffline() then                              -- köprü yok ya da çevrimdışı seçili: sözlükle
         if not OfflineAlways() then BridgeNotice() end
-        OfflineSend(box, text, target)
+        OfflineSend(box, text, target, prefix)
         return
     end
     local known = not target and OutgoingShortcut(text)
@@ -2899,7 +2961,9 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     end
     if cmd == "to" or cmd == "nach" then               -- /tf to da: the language your messages go out in
         local code = TF.LanguageCode((msg or ""):match("^%s*%S+%s+([%a%-]+)"))
-        if code and TF.SetWriteLanguage(code) then
+        if code and not F.LanguageReady(code) then
+            F.ForProgram(TF.LanguageName(code))
+        elseif code and TF.SetWriteLanguage(code) then
             Print(T("You now write in: ") .. TF.LanguageName(code))
         else
             Print(T("Usage: |cffffffff/tf to en|r  (de, en, da, ru, fr, es, pl ...)"))
@@ -2933,7 +2997,7 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
         return
     end
     if cmd == "rp" then                                 -- /pct rp: roleplay mode on / off
-        Toggle("rpMode", T("RP mode"))
+        if not F.ForProgram(T("RP mode")) then Toggle("rpMode", T("RP mode")) end
         return
     end
     if cmd == "window" or cmd == "fenster" then          -- /pct window: show or hide the translation window
@@ -2986,7 +3050,9 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
     elseif cmd == "auto" or cmd == "oto" then
         Toggle("auto", T("Her mesajı çevir (kapalıyken yalnızca Shift+Enter çevirir)"))
     elseif cmd == "gonder" or cmd == "gönder" or cmd == "keys" then
-        Toggle("autosend", T("Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"))
+        if not F.ForProgram(T("Let the Windows program send")) then
+            Toggle("autosend", T("Tuş gönderimi (çeviriyi oyuna yaz / otomatik gönder)"))
+        end
     elseif cmd == "etiket" or cmd == "tr" or cmd == "marker" then
         Toggle("marker", T("Mesajlardaki dil bağlantısı ([TR], [RU]...)"))
     elseif cmd == "offline" or cmd == "cevrimdisi" or cmd == "çevrimdışı" then
@@ -3012,14 +3078,15 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
         SendToApp(KIND_PING, "ping", 5)
         Print(T("Tanılama karesi 5 saniye sol üst köşede."))
     elseif cmd == "uygulama" or cmd == "app" then
-        TF.ToggleApp()
+        if not (F.Standalone() and F.ForProgram(T("Masaüstü penceresi"))) then TF.ToggleApp() end
     elseif cmd == "servis" or cmd == "service" then
+        if F.Standalone() and F.ForProgram(T("Masaüstü penceresi")) then return end
         TF.ToggleApp("settings")
         Print(T("Çeviri servisinin ayarları masaüstünde açıldı (Alt+Tab): servis ve anahtar. Diller oyunda seçilir: /tf ayar."))
     elseif cmd == "kilit" or cmd == "lock" then
         Toggle("chatBarLocked", T("Sohbet düğmeleri kilidi"))
     elseif cmd == "ayar" or cmd == "ayarlar" or cmd == "settings" or cmd == "options" then
-        if TF.OpenOptions then TF.OpenOptions() end
+        if TF.OpenOptions then TF.OpenOptions("start") end
     elseif cmd == "cark" or cmd == "çark" or cmd == "wheel" then
         if PolyglotChatTranslator_Wheel then PolyglotChatTranslator_Wheel("down") end
     elseif cmd == "ekle" or cmd == "add" then
@@ -3081,6 +3148,9 @@ events:SetScript("OnEvent", Safe(function(self, event, arg1)
         if DB.autoInPublic == nil then DB.autoInPublic = false end  -- ... but not public channels and yells
         if DB.programSeen == nil and (DB.bridgeFork ~= nil or DB.pushProgram or DB.bridgeMy) then DB.programSeen = true end
         F.AlonePublic()                               -- without a program: public channels too
+        if not DB.windowDefault then                     -- once, also after an update: translations in their own window
+            DB.windowDefault, DB.showWindow = 1, true
+        end
         if DB.autoInCombat == nil then DB.autoInCombat = false end  -- in combat: show in the desktop window
         if DB.perPlayer == nil then DB.perPlayer = true end         -- whispers go out in the recipient's language
         if DB.spellcheck == nil then DB.spellcheck = true end       -- messages in my language: spelling corrected

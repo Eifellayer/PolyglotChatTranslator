@@ -245,7 +245,7 @@ def boot(toast=False, translate_all=True, language="tr", strip=False, secrets=Fa
     if language:
         # forkDefaults: the fork's one-time switch to German is already done; autoIn off: the older tests
         # were written for lines that are only translated on a click.
-        fork = "" if "forkDefaults" in saved else "forkDefaults = 1, autoIn = false, "
+        fork = "" if "forkDefaults" in saved else "forkDefaults = 1, autoIn = false, windowDefault = 1, "
         # programSeen: the Windows program answered before; without it the addon works on its own
         seen = "" if "programSeen" in saved else "programSeen = true, "
         lua.execute('PolyglotChatTranslatorDB = { uiLanguage = "%s", %s%s%s }' % (language, seen, fork, saved))
@@ -977,16 +977,15 @@ def test_offline_mode_translates_without_the_bridge():
 
 def test_offline_languages_can_be_changed_in_the_options():
     _, g = boot()
-    panel = g.PolyglotChatTranslatorOptions
-    panel.scripts.OnShow(panel)
-    buttons = [f for f in g.FRAMES.values() if isinstance(f.text, str) and f.text.startswith("Benim dilim: ")]
-    assert len(buttons) == 1 and buttons[0].text == "Benim dilim: Türkçe"
-    buttons[0].scripts.OnClick(buttons[0], "LeftButton")         # dil listesi açılır
+    slash(g, "ayar")
+    bubble = g.PolyglotChatTranslatorFrame.myLanguage
+    assert bubble.language.text == "Türkçe"
+    bubble.scripts.OnClick(bubble, "LeftButton")                 # dil listesi açılır
     items = {f.code: f for f in g.FRAMES.values() if isinstance(f.code, str)}
     assert len(items) == 35 and items["tr"].label.text.endswith("Türkçe|r"), "seçili dil işaretli"
     assert "8c8c8c" in items["ja"].label.text and "8c8c8c" not in items["pt"].label.text, "sözlükte olmayan gri"
     items["pt"].scripts.OnClick(items["pt"], "LeftButton")
-    assert g.PolyglotChatTranslator.GetSetting("offlineMy") == "pt" and buttons[0].text == "Benim dilim: Portekizce"
+    assert g.PolyglotChatTranslator.GetSetting("offlineMy") == "pt" and bubble.language.text == "Portekizce"
     assert bridge.decode(screen(g)) == bridge.Frame(bridge.KIND_LANGS, 1, "pt\nen\n25\n4\n60\n1"), "masaüstü programına gider"
 
 
@@ -1763,13 +1762,15 @@ def test_replies_can_be_edited_reordered_and_given_icons():
 def test_options_page_is_registered_and_edits_the_wheel():
     lua, g = boot()
     assert g.REGISTERED_CATEGORY == "Polyglot Chat Translator", "Options > AddOns listesine kaydolmalı"
+    signpost = g.PolyglotChatTranslatorOptions
+    signpost.scripts.OnShow(signpost)                # fork: the game's page only leads to the addon's window
+    signpost.open.scripts.OnClick(signpost.open, "LeftButton")
+    window = g.PolyglotChatTranslatorFrame
+    assert window.shown and window.selected == "start"
     slash(g, "ayar")
-    assert g.OPENED_CATEGORY == 7
+    assert window.shown and g.OPENED_CATEGORY is None, "stays open, and nothing opens in a second place"
 
-    panel = g.PolyglotChatTranslatorOptions
-    panel.scripts.OnShow(panel)                      # sayfa ilk açılışta kurulur
-    rows = lua.eval("function() local t = {} for _, f in ipairs(FRAMES) do if rawget(f, 'saved') then t[#t + 1] = f end end return t end")()
-    boxes = list(rows.values())                      # sırayla: 1. satır yazı, 1. satır mesaj, 2. satır yazı, ...
+    boxes = [box for row in window.replyRows.values() for box in (row.label, row.text)]
     assert boxes[0].text == "Selam" and boxes[1].text == "Hello!" and boxes[2].text == "Hazırım"
 
     boxes[0].text = "  Selamlar  "                   # yazıyı değiştirip Enter
@@ -1987,6 +1988,8 @@ def test_english_interface_has_no_untranslated_text():
     slash(g, "")                                     # pencere
     panel = g.PolyglotChatTranslatorOptions
     panel.scripts.OnShow(panel)                      # ayar sayfası
+    for page in list(g.PolyglotChatTranslatorFrame.pages):
+        tf.OpenOptions(page)
     g.PolyglotChatTranslator_Wheel("down", "click")        # çark
     g.PolyglotChatTranslatorWheel.scripts.OnMouseUp(g.PolyglotChatTranslatorWheel, "RightButton")
     for frame in list(g.FRAMES.values()):
@@ -2734,21 +2737,26 @@ def test_missing_quest_pack_is_recommended_once():
     assert len([n for n in lines(g.NOTES) if "TranslateQuest Forever" in n]) == 1, "oturumda bir kez"
 
 
+def _toggle(window, name):
+    """The switch with this name in the addon's window."""
+    found = [t for t in window.toggles.values() if t.name == name]
+    assert len(found) == 1, name
+    return found[0]
+
+
 def test_window_has_the_quest_option_and_opens_the_quest_settings():
     lua, g = boot()
     tf = g.PolyglotChatTranslator
     tf.ToggleWindow()
-    check = [f for f in g.FRAMES.values() if f.key == "questAuto"]
-    assert len(check) == 1 and check[0].checked, "pencerede, varsayılan açık"
-    check[0].checked = False
-    check[0].scripts.OnClick(check[0])
-    assert g.PolyglotChatTranslatorDB.questAuto is False
+    window = g.PolyglotChatTranslatorFrame
+    toggle = _toggle(window, "Görevleri kendiliğinden çevir")
+    assert toggle.value is True, "pencerede, varsayılan açık"
+    toggle.scripts.OnClick(toggle)
+    assert g.PolyglotChatTranslatorDB.questAuto is False and toggle.value is False
     tf.SetSetting("questAuto", True)                     # görev penceresindeki düğme de aynı ayarı değiştirir
-    assert check[0].checked is True
-    button = [f for f in g.FRAMES.values() if f.text == "Görev ayarları"]
-    assert len(button) == 1
-    button[0].scripts.OnClick(button[0], "LeftButton")
-    assert g.OPENED_CATEGORY == 7
+    assert toggle.value is True
+    tf.OpenOptions("quests")
+    assert window.selected == "quests" and window.pages.quests.shown and not window.pages.start.shown
 
 
 def test_offline_quest_pack_respects_user_library_and_retail_guard():
@@ -2798,7 +2806,7 @@ def test_offline_quest_pack_respects_user_library_and_retail_guard():
 
 
 # ---- fork: German default, recognised languages, automatic translation, reply languages -----------
-FORK = 'forkDefaults = 1, offlineMy = "de", offlineGame = "en", languagesSet = true'
+FORK = 'forkDefaults = 1, windowDefault = 1, offlineMy = "de", offlineGame = "en", languagesSet = true'
 
 
 def _alive(g):
@@ -3020,17 +3028,197 @@ def test_fork_program_delivers_translations_on_its_own_also_while_moving():
         g.RunTimers()
         assert not g.ReceiverFocused()
 
-def test_fork_options_open_on_everyday_settings_and_have_a_help_tab():
+def _texts(g):
+    return " | ".join(str(f.text) for f in list(g.FONTSTRINGS.values()) + list(g.FRAMES.values()) if f.text)
+
+
+def test_fork_everything_is_in_one_window_and_opens_on_everyday_settings():
     lua, g = _fork_boot()
-    panel = g.PolyglotChatTranslatorOptions
-    panel.scripts.OnShow(panel)
-    texts = [f.text for f in g.FRAMES.values() if f.text]
-    labels = [t for t in lines(g.LABELS)] if g.LABELS else []
-    shown = " | ".join(str(t) for t in texts + labels)
-    for word in ("Übersetzen", "Hilfe", "Schnellnachrichten"):
-        assert word in shown, (word, shown[:400])
-    g.PolyglotChatTranslator.SelectOptionsTab("help")
-    g.PolyglotChatTranslator.SelectOptionsTab("auto")
+    tf = g.PolyglotChatTranslator
+    slash(g, "settings")
+    window = g.PolyglotChatTranslatorFrame
+    assert window.shown and window.selected == "start" and window.title.text == "Start"
+    shown = _texts(g)
+    for word in ("Meine Sprache", "Wer übersetzt?", "Schnellnachrichten", "Hilfe", "Aussehen"):
+        assert word in shown, (word, shown[:600])
+    for page in window.pages:                            # every page of the list can be opened
+        window.tabs[page].scripts.OnClick(window.tabs[page], "LeftButton")
+        assert [p for p in window.pages if window.pages[p].shown] == [page]
+    tf.OpenOptions("chat")                               # a tab name of the former settings page
+    assert window.selected == "look"
+    tf.OpenOptions("no such page")
+    assert window.selected == "start"
+
+
+def test_fork_each_channel_can_be_chosen():
+    lua, g = _fork_boot(", autoIn = true")
+    f, db = lua.eval("PolyglotChatTranslator.F"), g.PolyglotChatTranslatorDB
+    # the game's channel number is the same in every language, otherwise the name decides
+    assert f.ChannelKey("CHANNEL", 2, "2. Handel - Stadt") == "trade" and f.ChannelKey("CHANNEL", 1, "x") == "general"
+    assert f.ChannelKey("CHANNEL", 0, "4. LookingForGroup") == "lfg" and f.ChannelKey("CHANNEL", 0, "5. MyFriends") == "other"
+    assert f.ChannelKey("CHANNEL", None, "1. Allgemein - Elwynn") == "general"
+    assert f.ChannelKey("RAID_LEADER") == "raid" and f.ChannelKey("OFFICER") == "guild"
+    # never touched: people close by are on, public channels follow the setting of earlier versions
+    assert db.channels is None and f.ChannelOn("party") and f.ChannelOn("say") and not f.ChannelOn("trade")
+    db.autoInPublic = True
+    assert f.ChannelOn("trade") and f.ChannelOn("yell")
+    db.autoInPublic = False
+    assert not f.ChannelOn(None)
+
+    slash(g, "settings")
+    chips = {c.key: c for c in g.PolyglotChatTranslatorFrame.chips.values()}
+    assert set(chips) == set(f.CHANNELS.values()) and chips["party"].value and not chips["trade"].value
+    for key in ("party", "trade"):
+        chips[key].scripts.OnClick(chips[key], "LeftButton")
+    assert not chips["party"].value and chips["trade"].value and dict(db.channels.items()) == {"party": False, "trade": True}
+
+    _alive(g)
+    g.Filter("CHAT_MSG_PARTY", "can you wait for me at the entrance", "Bob", 20, "Player-1-OTHER")
+    drain(g)
+    g.RunTimers()
+    assert not _frames_of(g, bridge.KIND_PREFETCH), "party is switched off"
+    g.Filter("CHAT_MSG_CHANNEL", "where do we meet after the dungeon", "Bob", 21, "Player-1-OTHER")
+    frame = _fetch_after_prefetch(lua, g)
+    assert "where do we meet" in frame.text, "trade is switched on"
+    f.ProgramFound()                                     # changes the default only, not what was chosen
+    assert f.ChannelOn("trade") and not f.ChannelOn("party")
+
+
+def test_fork_window_colors_can_be_changed_at_once():
+    lua, g = _fork_boot()
+    slash(g, "settings")
+    style, window = g.PolyglotChatTranslator.style, g.PolyglotChatTranslatorFrame
+    seen = lua.eval("""function()
+        local parts, r = PolyglotChatTranslatorFrame.skin.fill.parts, nil
+        for _, part in ipairs(parts) do part.SetVertexColor = function(self, red) self.red = red end end
+        return parts[1]
+    end""")()
+    assert style.Theme() == "night" and window.themes.night.chosen and not window.themes.graphite.chosen
+    window.themes.graphite.scripts.OnClick(window.themes.graphite, "LeftButton")
+    assert style.Theme() == "graphite" and window.themes.graphite.chosen and not window.themes.night.chosen
+    assert abs(seen.red - 0x26 / 255) < 1e-9, "repainted without a reload"
+    window.themes.night.scripts.OnClick(window.themes.night, "LeftButton")
+    assert abs(seen.red - 0x18 / 255) < 1e-9
+    g.PolyglotChatTranslatorDB.theme = "unknown"
+    assert style.Theme() == "night"
+    roles = lua.eval("function(t) local n = {} for k in pairs(t) do n[#n + 1] = k end table.sort(n) return table.concat(n, ' ') end")
+    assert roles(style.THEMES.night) == roles(style.THEMES.graphite)
+
+
+def test_fork_start_page_chooses_between_program_and_addon():
+    lua, g = _fork_boot()
+    _alive(g)
+    slash(g, "settings")
+    window, db = g.PolyglotChatTranslatorFrame, g.PolyglotChatTranslatorDB
+    assert window.withProgram.chosen and window.programState.text == "Verbunden", window.programState.text
+    window.addonOnly.scripts.OnClick(window.addonOnly, "LeftButton")
+    assert db.solo and window.addonOnly.chosen and not window.withProgram.chosen
+    window.withProgram.scripts.OnClick(window.withProgram, "LeftButton")
+    assert not db.solo and window.withProgram.chosen
+    db.offlineAlways = True                              # chosen in an earlier version
+    window.withProgram.scripts.OnClick(window.withProgram, "LeftButton")
+    assert not db.offlineAlways and window.withProgram.chosen
+
+
+def test_fork_what_needs_the_program_is_off_while_only_the_addon_translates():
+    lua, g = _fork_boot(", autoIn = true, rpMode = true, spellcheck = true, bridgeFork = true, auto = true, replyLanguages = { \"en\", \"da\" }")
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    f = lua.eval("PolyglotChatTranslator.F")
+    _alive(g)
+    slash(g, "settings")
+    window, bar = g.PolyglotChatTranslatorFrame, g.PolyglotChatTranslatorChatBar
+    names = ("Rollenspiel", "Rechtschreibung prüfen", "Das Windows-Programm senden lassen")
+    assert all(_toggle(window, name).value for name in names)
+    window.addonOnly.scripts.OnClick(window.addonOnly, "LeftButton")
+    for name in names:
+        toggle = _toggle(window, name)
+        assert toggle.value is False, name
+        before = len(lines(g.NOTES))
+        toggle.scripts.OnClick(toggle)
+        assert len(lines(g.NOTES)) == before + 1 and "geht nur mit dem Windows-Programm" in lines(g.NOTES)[-1]
+    assert _toggle(window, "Erst lesen, dann senden").locked is False, "works with the dictionary too"
+    assert db.rpMode and db.spellcheck and db.autosend, "what was chosen is kept"
+    for command in ("rp", "keys", "app", "service", "to da"):
+        before = len(lines(g.NOTES))
+        slash(g, command)
+        assert len(lines(g.NOTES)) == before + 1 and "geht nur mit" in lines(g.NOTES)[-1], command
+    bar.rp.scripts.OnClick(bar.rp, "LeftButton")
+    tf.ui.ChooseWrite("da")
+    assert db.rpMode and db.autosend and db.offlineGame == "en"
+    tf.ui.ChooseWrite("ru")
+    assert db.offlineGame == "ru", "a language of the dictionary"
+    tf.ui.ChooseWrite("en")
+    drain(g)
+
+    # nothing goes to the program, the dictionary translates, "read first" holds its translation back
+    box = g.NewEditBox("SAY")
+    box.text = "hallo zusammen"
+    g.PreSend(box)
+    assert box.text and box.text != "hallo zusammen" and bridge.decode(screen(g)) is None, box.text
+    db.review = True
+    box.text = "hallo zusammen"
+    g.PreSend(box)
+    assert box.text == ""
+    g.RunTimers()
+    db.review = False
+
+    window.withProgram.scripts.OnClick(window.withProgram, "LeftButton")
+    assert all(_toggle(window, name).value for name in names), "counts again with the program"
+    assert not f.ForProgram("x") and f.LanguageReady("da")
+
+
+def test_fork_start_page_shows_the_addon_alone_until_a_program_answers():
+    lua, g = _fork_boot(ALONE)
+    slash(g, "settings")
+    window = g.PolyglotChatTranslatorFrame
+    assert window.addonOnly.chosen and window.programState.text == "Noch nicht gefunden"
+    window.withProgram.scripts.OnClick(window.withProgram, "LeftButton")
+    assert window.addonOnly.chosen and "Lade das kostenlose Windows-Programm" in lines(g.NOTES)[-1]
+    lua.eval("PolyglotChatTranslator.F").HandlePush("[[TFP:0:hello]]")
+    assert window.withProgram.chosen and not window.addonOnly.chosen
+
+
+def test_fork_extra_window_is_the_default_and_hides_by_itself():
+    lua, g = boot(language="de", translate_all=False, saved='forkDefaults = 1, offlineMy = "de", offlineGame = "en", languagesSet = true')
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    assert db.showWindow is True and db.windowDefault, "switched on once, also for players of earlier versions"
+    w = tf.Window
+    w.Add("eins")
+    frame = w.frame
+    alpha = lua.eval("function(f) f.SetAlpha = function(self, a) self.alpha = a end end")
+    alpha(frame)
+    tick = lambda seconds: frame.scripts.OnUpdate(frame, seconds)
+    assert frame.shown and w.HideAfter() == 20
+    tick(19)
+    frame.mouseOver = True
+    tick(10)                                             # while the mouse is over it the time starts again
+    frame.mouseOver = False
+    tick(19)
+    assert frame.shown and frame.alpha == 1
+    tick(1.75)
+    assert frame.shown and 0 < frame.alpha < 1, "fades"
+    w.Add("zwei")
+    assert frame.alpha == 1, "a new line in the middle of it brings it back"
+    tick(22)
+    assert not frame.shown and lines(w.history) == ["eins", "zwei"], "hidden, so it catches no clicks; the lines are kept"
+    w.Add("drei")
+    assert frame.shown and frame.alpha == 1
+    slash(g, "settings")
+    button = g.PolyglotChatTranslatorFrame.hideAfter
+    chosen = []
+    for _ in range(5):
+        button.scripts.OnClick(button, "LeftButton")
+        chosen.append(db.windowHide)
+    assert chosen == [40, 60, 0, 10, 20]
+    db.windowHide = 0
+    tick(1000)
+    assert frame.shown, "0: it stays"
+
+
+def test_fork_extra_window_stays_off_when_switched_off():
+    lua, g = boot(language="de", translate_all=False, saved=FORK + ", showWindow = false")
+    assert g.PolyglotChatTranslatorDB.showWindow is False
+
 
 def test_fork_bug_report_address_is_one_command_away():
     lua, g = _fork_boot()

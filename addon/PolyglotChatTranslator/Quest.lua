@@ -989,6 +989,14 @@ local function Toggle(name)
         Note(source, table.concat(parts, "\n\n"))
     elseif not (waiting and waiting.key == key) then
         if translated and inPlace then Apply(source, items, translated, key, true) end
+        if TF.F.Standalone() then                        -- fork: only the addon: there is nobody to ask
+            if not translated then
+                PackHint()
+                Note(source, T("There is no ready translation of this quest. A quest pack or the free Windows program translates it."), GREY)
+            end
+            UpdateButtons()
+            return
+        end
         PackHint()                                       -- paket kurulu olsaydı köprüye gerek kalmazdı
         asked[key] = "click"
         Request(source, items, text, key, inPlace, translated)

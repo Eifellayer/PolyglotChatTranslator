@@ -22,7 +22,7 @@ Das Addon kann nicht selbst ins Internet. Übersetzt wird deshalb vom Windows-Pr
 
 Ohne Internet übersetzen: Im Programm die Einstellungen öffnen, „Eingebaute lokale KI“ wählen, ein Modell aussuchen und auf „Lokale KI einrichten“ klicken. Das lädt einmalig das Sprachmodell.
 
-Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
+Die Kurzanleitung steht auch im Spiel: `/pct settings`, Seite „Hilfe“.
 
 ## Funktionen
 
@@ -35,7 +35,8 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 - **Lokale KI ohne Internet.** Ein Knopf in den Einstellungen des Programms lädt einmalig ein Sprachmodell und das Programm llama.cpp. Zur Wahl stehen mehrere Modelle von etwa 3 bis 19 GB Arbeitsspeicher (Gemma 4 und Gemma 3). Gerechnet wird auf dem Prozessor oder, wenn gewünscht, auf der Grafikkarte; den Grafikspeicher teilt das Programm von selbst ein oder du legst ihn fest. „Modelle vergleichen“ misst, welches Modell auf deinem PC schnell genug ist.
 - **Online-Dienste.** Google Übersetzer ohne Schlüssel, oder mit eigenem Schlüssel unter anderem Claude und ChatGPT. Eigene Nachrichten können über einen anderen Dienst laufen als die der anderen.
 - **Erst lesen, dann senden** (Knopf „Prüfen“ am Chat oder `/pct review`): Die Übersetzung deiner Nachricht wartet im Chatfeld, bis du sie mit Enter abschickst.
-- **Eigenes Fenster für Übersetzungen** (`/pct window`), damit ein schneller Chat lesbar bleibt.
+- **Eigenes Fenster für Übersetzungen**, damit ein schneller Chat lesbar bleibt. Es blendet sich aus, wenn nichts Neues kommt, und erscheint mit der nächsten Übersetzung wieder. Abschaltbar, die Dauer ist einstellbar (`/pct window` zeigt es sofort).
+- **Alle Einstellungen in einem Fenster** (`/pct`), in zwei Farben: Nachtblau oder Dunkelgrau mit Gold. Jeder Chatkanal lässt sich einzeln an- und ausschalten.
 - **RP-Modus** (Knopf „RP“ am Chat oder `/pct rp`): Du schreibst normal, und die Nachricht geht so raus, wie deine Figur es sagen würde, auch in der Sprache der anderen. Den Charakter übernimmt er aus Total RP 3, oder du beschreibst ihn selbst. Braucht einen KI-Dienst, etwa die lokale KI.
 - **Im Kampf ist Ruhe.** Eingehende Zeilen werden gesammelt und nach dem Kampf übersetzt (die letzten 30). Eigene Nachrichten werden auch im Kampf übersetzt.
 - **Verträgt sich mit anderen Addons.** Flüstern aus den Fenstern von WIM wird mit übersetzt. Meldungen von Addons wie DBM, BigWigs oder Details! bleiben stehen, wie sie sind.
@@ -52,7 +53,7 @@ Die Kurzanleitung steht auch im Spiel: `/pct settings`, Reiter „Hilfe“.
 | Antwortsprache wählen | Sprachknopf anklicken, oder `/pct to ru` |
 | Einzelne Zeile übersetzen | auf den Link am Zeilenende klicken (`[EN>DE]`) |
 | Ausnahmsweise wie getippt senden | Umschalt+Enter, oder Nachricht mit `!` beginnen |
-| Einstellungen | `/pct settings`, Reiter „Automatik“ |
+| Einstellungen | `/pct` oder `/pct settings` |
 | Verbindung zum Windows-Programm prüfen | `/pct test` |
 | Debug-Protokoll an / aus, anzeigen, leeren | `/pct debug`, `/pct debug show`, `/pct debug clear` |
 
@@ -104,7 +105,7 @@ Wer der fertigen Exe nicht trauen möchte, braucht sie nicht: Mit installiertem 
 
 ## Fehler melden, Verbesserungen vorschlagen
 
-Am einfachsten über die [Meldeseite](https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose): „Fehler melden“ oder „Verbesserung vorschlagen“ wählen, ein Satz genügt, Deutsch oder Englisch. Dorthin führen auch `/pct bug` im Spiel (zeigt die Adresse zum Kopieren), der Knopf im Reiter „Hilfe“ und das Rechtsklick-Menü des Windows-Programms. Hilfreich bei Fehlern: die Version und die Ausgabe von `/pct debug show`. Bitte keine Zugangsdaten oder API-Schlüssel anhängen.
+Am einfachsten über die [Meldeseite](https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose): „Fehler melden“ oder „Verbesserung vorschlagen“ wählen, ein Satz genügt, Deutsch oder Englisch. Dorthin führen auch `/pct bug` im Spiel (zeigt die Adresse zum Kopieren), der Knopf auf der Seite „Hilfe“ und das Rechtsklick-Menü des Windows-Programms. Hilfreich bei Fehlern: die Version und die Ausgabe von `/pct debug show`. Bitte keine Zugangsdaten oder API-Schlüssel anhängen.
 
 Found a bug or have an idea? Use the [report page](https://github.com/Eifellayer/PolyglotChatTranslator/issues/new/choose); German or English are both fine.
 
