@@ -45,7 +45,8 @@ Copyright (C) 1997-2026 Jordan Russell, portions Copyright (C) 2000-2026
 Martijn Laan.
 
 The addon contains the fonts Alegreya and Metamorphous under the SIL Open Font
-License 1.1 (see Fonts/OFL.txt in the addon folder).
+License 1.1 (see Fonts/OFL.txt in the addon folder). The Windows program uses
+Alegreya, too (see licenses/Alegreya-OFL.txt in the program folder).
 
 Not part of this package, loaded only when the built-in local AI is set up:
 llama.cpp (MIT License) and one language model. Gemma 4 models are under the

@@ -5,6 +5,7 @@ Exit code 1 and the traceback when the window cannot be built.
 """
 import os
 import sys
+import time
 import tkinter as tk
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app"))
@@ -25,6 +26,31 @@ class App:
         self.picked.append(model)
 
 
+def descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from descendants(child)
+
+
+def picture(window, name: str) -> None:
+    """Saves a picture of a window when UI_SHOTS names a folder. A failure here never stops the build."""
+    folder = os.environ.get("UI_SHOTS")
+    if not folder:
+        return
+    try:
+        from PIL import ImageGrab
+        os.makedirs(folder, exist_ok=True)
+        window.lift()
+        for _ in range(5):
+            window.update()
+            time.sleep(0.05)
+        x, y = window.winfo_rootx(), window.winfo_rooty()
+        ImageGrab.grab((x, y, x + window.winfo_width(), y + window.winfo_height())).save(
+            os.path.join(folder, name + ".png"))
+    except Exception as exc:  # noqa: BLE001
+        print("no picture:", name, exc)
+
+
 def main() -> None:
     for language in ("de", "en", "tr"):
         i18n.set_language(language)
@@ -33,7 +59,7 @@ def main() -> None:
         welcome.open_welcome(app)
         root.update()
         win = app.welcome_window
-        buttons = [w for w in win.winfo_children()[0].winfo_children() if w.winfo_class() == "TButton"]
+        buttons = [w for w in descendants(win) if w.winfo_class() == "TButton"]
         assert len(buttons) == 2, buttons
         print(language, win.winfo_width(), "x", win.winfo_height(), [b.cget("text") for b in buttons])
         buttons[1].invoke()
@@ -71,18 +97,33 @@ def real_program() -> None:
     root.report_callback_exception = lambda kind, value, trace: errors.append(repr(value))
     root.update()
 
-    def descendants(widget):
-        for child in widget.winfo_children():
-            yield child
-            yield from descendants(child)
+    import theme
+    assert theme.HEAD_FONT == "Alegreya", "the heading font could not be loaded"
+    app.game_found = True
+    app._show_status()
+    app._clear()
+    app._show("need one more healer for this run", "brauchen noch einen Heiler für den Run", None,
+              "[Gruppe] Fremder Spieler", "incoming", None, "de")
+    app._show("bin dabei, muss nur kurz reparieren", "i'm in, just need to repair real quick", None,
+              "[Gruppe] du", "outgoing", "sent", "en")
+    app._show("привет, ты ещё здесь?", "hallo, bist du noch da?", None, "[Flüstern] Fremder Spieler",
+              "incoming", None, "de")
 
     for language in ("de", "en", "tr", "de"):
-        before = set(w for w in root.winfo_children() if isinstance(w, tk.Toplevel))
         i18n.set_language(language)                       # the window opens in it and Save keeps it
         app.open_settings()
         root.update()
-        wins = [w for w in root.winfo_children() if isinstance(w, tk.Toplevel) and w not in before]
-        assert len(wins) == 1, wins
+        wins = [app.settings_window]                      # the first-steps window may be open as well
+        pages = wins[0].settings_pages
+        for page in pages.pages:                         # every page, and once more in the other theme
+            pages.show(page)
+            if language == "de":
+                picture(wins[0], f"{theme.NAME}-{page}")
+        looks = [w for w in descendants(pages.pages["look"]) if w.winfo_class() == "TRadiobutton"]
+        before_look = theme.NAME
+        looks[1 - theme.ORDER.index(before_look)].invoke()
+        root.update()
+        assert theme.NAME != before_look, "a click on the other color must show it"
         saves = [w for w in descendants(wins[0])
                  if w.winfo_class() == "TButton" and str(w.cget("style")) == "TF.Accent.TButton"]
         assert len(saves) == 1, saves
@@ -90,7 +131,13 @@ def real_program() -> None:
         root.update()
         assert not errors, errors
         assert not wins[0].winfo_exists(), "Save must close the settings window"
-        print("settings saved and closed:", language)
+        assert program.read_config()["theme"] == theme.NAME, "the color must be saved"
+        picture(root, f"{theme.NAME}-window")
+        print("settings saved and closed:", language, theme.NAME)
+    app.toggle_collapse()
+    root.update()
+    app.toggle_collapse()
+    app.open_translate()
     app._apply_language()
     app.open_welcome()
     root.update()

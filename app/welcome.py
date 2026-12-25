@@ -31,20 +31,28 @@ def open_welcome(app) -> None:
     win.title(tr("First steps"))
     win.attributes("-topmost", True)
     win.resizable(False, False)
-    theme.apply(win)
-    win.configure(bg=theme.BORDER)
-    body = ttk.Frame(win, padding=18, style="TF.TFrame")
-    body.grid(padx=1, pady=1)
+    theme.dress(win)
+    px, wide = theme.px, theme.px(470)
+    head = ttk.Frame(win, style="TF.Rail.TFrame", padding=(px(20), px(14)))
+    head.pack(fill="x")
+    ttk.Label(head, image=theme.emblem(win, px(46)), style="TF.Rail.TLabel").pack(side="left", padx=(0, px(12)))
+    ttk.Label(head, text=tr("Welcome to Polyglot"), style="TF.Rail.Brand.TLabel").pack(side="left")
+    body = ttk.Frame(win, padding=(px(20), px(14), px(20), px(18)), style="TF.TFrame")
+    body.pack(fill="both", expand=True)
 
-    ttk.Label(body, text=tr("Welcome to Polyglot Chat Translator"), style="TF.TLabel",
-              font=("Segoe UI", 13, "bold")).grid(row=0, column=0, sticky="w")
-    for row, step in enumerate(STEPS, start=1):
-        ttk.Label(body, text=tr(step), wraplength=440, justify="left", style="TF.TLabel").grid(
-            row=row, column=0, sticky="w", pady=(8 if row == 1 else 3, 0))
+    for row, step in enumerate(STEPS):
+        number, text = tr(step).split(" ", 1)
+        line = ttk.Frame(body, style="TF.TFrame")
+        line.pack(fill="x", pady=(px(8) if row else 0, 0))
+        badge = ttk.Label(line, text=number.rstrip("."), compound="center", style="TF.TLabel")
+        badge.pack(side="left", anchor="n", padx=(0, px(10)))
+        size = px(24)
+        theme.paint(badge, lambda b=badge: b.configure(image=theme.dot(win, "gold", 24),
+                                                       foreground=theme.color("gold_ink")))
+        ttk.Label(line, text=text, wraplength=wide - size, justify="left", style="TF.TLabel").pack(side="left")
 
-    ttk.Separator(body, style="TF.TSeparator").grid(row=5, column=0, sticky="we", pady=12)
-    ttk.Label(body, text=tr("How do you want to translate?"), style="TF.TLabel",
-              font=("Segoe UI", 11, "bold")).grid(row=6, column=0, sticky="w")
+    ttk.Frame(body, height=1, style="TF.Line.TFrame").pack(fill="x", pady=px(16))
+    ttk.Label(body, text=tr("How do you want to translate?"), style="TF.Heading.TLabel").pack(anchor="w")
 
     def online() -> None:
         win.destroy()
@@ -58,21 +66,17 @@ def open_welcome(app) -> None:
     gigabytes = f"{megabytes / 1000:.1f}"
     if i18n.language() == "de":
         gigabytes = gigabytes.replace(".", ",")
-    ttk.Button(body, text=tr("Start right away (Google Translate, free)"), command=online,
-               style="TF.Accent.TButton").grid(row=7, column=0, sticky="we", pady=(10, 0))
-    ttk.Label(body, text=tr("Nothing to set up. Needs internet."), wraplength=440, justify="left",
-              style="TF.Hint.TLabel").grid(row=8, column=0, sticky="w")
-    ttk.Button(body, text=tr("Without internet (built-in AI, downloads about {} GB once)").format(gigabytes),
-               command=local, style="TF.TButton").grid(row=9, column=0, sticky="we", pady=(10, 0))
-    ttk.Label(body, text=tr("Better translations, nothing leaves your computer. Until the download is done, "
-                            "Google Translate is used. Needs about 6 GB of free memory."),
-              wraplength=440, justify="left", style="TF.Hint.TLabel").grid(row=10, column=0, sticky="w")
-    ttk.Label(body, text=tr("You can change this at any time: right-click this program, then Settings."),
-              wraplength=440, justify="left", style="TF.Hint.TLabel").grid(row=11, column=0, sticky="w", pady=(12, 0))
+    for text, hint, command, style in (
+            (tr("Start right away (Google Translate, free)"), tr("Nothing to set up. Needs internet."), online,
+             "TF.Accent.TButton"),
+            (tr("Without internet (built-in AI, downloads about {} GB once)").format(gigabytes),
+             tr("Better translations, nothing leaves your computer. Until the download is done, "
+                "Google Translate is used. Needs about 6 GB of free memory."), local, "TF.TButton")):
+        ttk.Button(body, text=text, command=command, style=style).pack(fill="x", pady=(px(12), px(4)))
+        ttk.Label(body, text=hint, wraplength=wide, justify="left", style="TF.Hint.TLabel").pack(anchor="w")
+    ttk.Label(body, text=tr("You can change this at any time in the settings."),
+              wraplength=wide, justify="left", style="TF.Hint.TLabel").pack(anchor="w", pady=(px(16), 0))
 
-    win.update_idletasks()
-    x = max(0, (win.winfo_screenwidth() - win.winfo_width()) // 2)
-    y = max(0, (win.winfo_screenheight() - win.winfo_height()) // 3)
-    win.geometry(f"+{x}+{y}")
+    theme.center(win)
     theme.paint_title_bar(win)
     win.focus_force()

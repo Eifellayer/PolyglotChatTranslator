@@ -1,6 +1,6 @@
 """Oyun dışı çevirinin küçük penceresi: seçilen metin, çevirisi ve Kopyala / Yerine yaz / Kapat.
 
-Fare imlecinin yanında açılır, oyunun koyu ve altın görünümündedir. Esc, ✕ ya da başka bir
+Fare imlecinin yanında açılır, programın renklerindedir. Esc, ✕ ya da başka bir
 pencereye tıklamak kapatır. Çeviri metni seçilip bir kısmı da kopyalanabilir.
 """
 from __future__ import annotations
@@ -49,45 +49,47 @@ def show(root: tk.Tk, original: str, result: str, error: str, on_copy, on_replac
     Yerine yaz düğmesi gösterilmez."""
     win = tk.Toplevel(root)
     win.withdraw()
-    win.overrideredirect(True)                       # oyun penceresi gibi kenarlıksız, bronz çerçeveli
+    win.overrideredirect(True)                       # kenarlıksız, ana pencerenin görünümünde
     win.attributes("-topmost", True)
-    win.configure(bg=theme.BORDER)
-    theme.apply(win)
-    body = tk.Frame(win, bg=theme.BG)
+    theme.dress(win)
+    win.configure(bg=theme.color("edge"))
+    px = theme.px
+    wide = px(WIDTH)
+    body = ttk.Frame(win, style="TF.TFrame")
     body.pack(fill="both", expand=True, padx=1, pady=1)
 
-    header = tk.Frame(body, bg=theme.PANEL)
+    header = ttk.Frame(body, style="TF.Rail.TFrame", padding=(px(12), px(5), px(6), px(5)))
     header.pack(fill="x")
-    tk.Label(header, text="Polyglot Chat Translator", bg=theme.PANEL, fg=theme.GOLD,
-             font=(theme.TITLE_FONT, 11, "bold")).pack(side="left", padx=8, pady=2)
-    close = tk.Label(header, text="✕", bg=theme.CLOSE_BG, fg=theme.GOLD, font=(theme.BODY_FONT, 10, "bold"),
-                     width=3, cursor="hand2")
-    close.pack(side="right", padx=4, pady=3)
+    ttk.Label(header, image=theme.emblem(win, px(24)), style="TF.Rail.TLabel").pack(side="left", padx=(0, px(8)))
+    ttk.Label(header, text="Polyglot", style="TF.Rail.Brand.TLabel").pack(side="left")
+    close = ttk.Button(header, style="TF.Close.TButton", takefocus=False)
+    close.pack(side="right")
 
     preview = " ".join(original.split())
     if len(preview) > ORIGINAL_PREVIEW:
         preview = preview[:ORIGINAL_PREVIEW] + "…"
-    tk.Label(body, text=preview, bg=theme.BG, fg=theme.DIM, font=(theme.BODY_FONT, 9), wraplength=WIDTH - 24,
-             justify="left", anchor="w").pack(fill="x", padx=12, pady=(8, 2))
+    ttk.Label(body, text=preview, style="TF.Hint.TLabel", wraplength=wide - px(28), justify="left").pack(
+        fill="x", padx=px(14), pady=(px(10), px(2)))
 
     shown = result if not error else tr("Çeviri yapılamadı: ") + error
     font = tkfont.Font(root=win, family=theme.BODY_FONT, size=11)
-    text = tk.Text(body, bg=theme.BG, fg=theme.RED if error else theme.FG, bd=0, wrap="word",
-                   font=font, height=_text_height(shown, font, WIDTH - 2 - 24 - 6), width=1,
-                   highlightthickness=0, padx=0, pady=0, insertbackground=theme.FG)
+    text = tk.Text(body, bg=theme.color("win"), fg=theme.color("bad" if error else "text"), bd=0, wrap="word",
+                   font=font, height=_text_height(shown, font, wide - 2 - px(28) - 6), width=1,
+                   highlightthickness=0, padx=0, pady=0, selectbackground=theme.color("edge"),
+                   selectforeground=theme.color("text"))
     text.insert("1.0", shown)
     text.configure(state="disabled")                 # okunur; fareyle seçilip kopyalanabilir
-    text.pack(fill="both", expand=True, padx=12, pady=(2, 6))
+    text.pack(fill="both", expand=True, padx=px(14), pady=(px(2), px(6)))
 
-    note = tk.Label(body, text="", bg=theme.BG, fg=theme.NOTE, font=(theme.BODY_FONT, 9), anchor="w")
-    note.pack(fill="x", padx=12)
+    note = ttk.Label(body, text="", style="TF.Result.TLabel")
+    note.pack(fill="x", padx=px(14))
 
     def close_popup(_event=None):
         if win.winfo_exists():
             win.destroy()
 
     buttons = ttk.Frame(body, style="TF.TFrame")
-    buttons.pack(fill="x", padx=12, pady=(4, 10))
+    buttons.pack(fill="x", padx=px(14), pady=(px(4), px(12)))
     ttk.Button(buttons, text=tr("Kapat"), command=close_popup, style="TF.TButton").pack(side="right")
     if not error:
         def replace():
@@ -100,12 +102,12 @@ def show(root: tk.Tk, original: str, result: str, error: str, on_copy, on_replac
             win.after(900, close_popup)
 
         if on_replace is not None:
-            ttk.Button(buttons, text=tr("Yerine yaz"), command=replace, style="TF.TButton").pack(side="right", padx=6)
+            ttk.Button(buttons, text=tr("Yerine yaz"), command=replace, style="TF.TButton").pack(side="right", padx=px(8))
         copy_button = ttk.Button(buttons, text=tr("Kopyala"), command=copy, style="TF.Accent.TButton")
-        copy_button.pack(side="right", padx=(0, 6) if on_replace is None else 0)
+        copy_button.pack(side="right", padx=(0, px(8)) if on_replace is None else 0)
         win.bind("<Return>", lambda _e: copy())
 
-    close.bind("<Button-1>", close_popup)
+    close.configure(command=close_popup)
     win.bind("<Escape>", close_popup)
 
     def focus_left(_event=None):
@@ -116,13 +118,47 @@ def show(root: tk.Tk, original: str, result: str, error: str, on_copy, on_replac
 
     # İmlecin sağ altında aç; ekrandan taşmasın.
     win.update_idletasks()
-    width, height = WIDTH, win.winfo_reqheight()
+    width, height = wide, win.winfo_reqheight()
     x, y = _cursor()
     screen_w, screen_h = win.winfo_screenwidth(), win.winfo_screenheight()
     x = min(max(0, x + 12), screen_w - width - 8)
     y = y + 18 if y + 18 + height < screen_h - 40 else max(0, y - height - 12)
     win.geometry(f"{width}x{height}+{x}+{y}")
+    theme.paint_title_bar(win, corners=True)
     win.deiconify()
     win.lift()
     win.focus_force()
     return win
+
+
+def ask(root: tk.Tk, title: str, question: str, value: str) -> str:
+    """Fork: asks for one line of text in the program's own look; "" when the window is closed without OK."""
+    win = tk.Toplevel(root)
+    win.withdraw()
+    win.title(title)
+    win.attributes("-topmost", True)
+    win.resizable(False, False)
+    theme.dress(win)
+    px, answer = theme.px, {"text": ""}
+    body = ttk.Frame(win, style="TF.TFrame", padding=px(18))
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text=question, style="TF.TLabel", wraplength=px(WIDTH), justify="left").pack(anchor="w")
+    entry = ttk.Entry(body, style="TF.TEntry", width=60, font=(theme.BODY_FONT, 10))
+    entry.insert(0, value)
+    entry.pack(fill="x", pady=(px(8), px(14)))
+
+    def done(_event=None) -> None:
+        answer["text"] = entry.get().strip()
+        win.destroy()
+    ttk.Button(body, text=tr("Kaydet"), command=done, style="TF.Accent.TButton").pack(side="right")
+    ttk.Button(body, text=tr("Vazgeç"), command=win.destroy, style="TF.TButton").pack(side="right", padx=px(8))
+    win.bind("<Return>", done)
+    win.bind("<Escape>", lambda _event: win.destroy())
+    theme.center(win)
+    theme.paint_title_bar(win)
+    win.deiconify()
+    win.grab_set()
+    entry.focus_force()
+    entry.selection_range(0, "end")
+    root.wait_window(win)
+    return answer["text"]

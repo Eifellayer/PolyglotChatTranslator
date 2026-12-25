@@ -52,16 +52,16 @@ def open_window(app) -> None:
         return
     win = app.translate_window = tk.Toplevel(app.root)
     win.title(tr("Translate text"))
-    theme.apply(win)
-    win.configure(bg=theme.BORDER)
-    body = ttk.Frame(win, padding=14, style="TF.TFrame")
-    body.pack(fill="both", expand=True, padx=1, pady=1)
+    theme.dress(win)
+    px = theme.px
+    body = ttk.Frame(win, padding=px(18), style="TF.TFrame")
+    body.pack(fill="both", expand=True)
     body.columnconfigure(0, weight=1)
     body.rowconfigure(1, weight=1)
     body.rowconfigure(4, weight=1)
 
     ttk.Label(body, text=tr("Text (any language):"), style="TF.TLabel").grid(row=0, column=0, sticky="w")
-    source = tk.Text(body, height=6, width=60, wrap="word", undo=True)
+    source = theme.paint_text(tk.Text(body, height=6, width=60, wrap="word", undo=True))
     source.grid(row=1, column=0, sticky="nsew", pady=(4, 8))
 
     row = ttk.Frame(body, style="TF.TFrame")
@@ -73,12 +73,12 @@ def open_window(app) -> None:
     name_of = {code: name for code, name in langs}
     start = app.config.get("translate_window_target") or app.config.get("my_language") or "de"
     target = tk.StringVar(value=name_of.get(start, names[0]))
-    box = ttk.Combobox(row, textvariable=target, values=names, state="readonly", width=26)
+    box = theme.combo(row, target, names, 26)
     box.pack(side="left", padx=(6, 10))
-    go = ttk.Button(row, text=tr("Translate"))
+    go = ttk.Button(row, text=tr("Translate"), style="TF.Accent.TButton")
     go.pack(side="left")
-    swap = ttk.Button(row, text=tr("Into my language"))
-    swap.pack(side="left", padx=(6, 0))
+    swap = ttk.Button(row, text=tr("Into my language"), style="TF.TButton")
+    swap.pack(side="left", padx=(px(8), 0))
 
     way = ttk.Frame(body, style="TF.TFrame")
     way.grid(row=6, column=0, sticky="w", pady=(10, 0))
@@ -87,13 +87,13 @@ def open_window(app) -> None:
     mode_of = {tr(label): key for key, label in MODES}
     mode_name = {key: tr(label) for key, label in MODES}
     mode = tk.StringVar(value=mode_name.get(app.config.get("translate_window_mode") or "local", mode_names[0]))
-    ttk.Combobox(way, textvariable=mode, values=mode_names, state="readonly", width=30).pack(side="left", padx=(6, 0))
+    theme.combo(way, mode, mode_names, 30).pack(side="left", padx=(px(8), 0))
 
-    state = ttk.Label(body, text=tr("Ctrl+Enter translates."), style="TF.TLabel")
+    state = ttk.Label(body, text=tr("Ctrl+Enter translates."), style="TF.Hint.TLabel")
     state.grid(row=3, column=0, sticky="w", pady=(8, 4))
-    result = tk.Text(body, height=6, width=60, wrap="word")
+    result = theme.paint_text(tk.Text(body, height=6, width=60, wrap="word"))
     result.grid(row=4, column=0, sticky="nsew")
-    copy = ttk.Button(body, text=tr("Copy translation"))
+    copy = ttk.Button(body, text=tr("Copy translation"), style="TF.TButton")
     copy.grid(row=5, column=0, sticky="e", pady=(8, 0))
 
     busy = {"on": False}
@@ -149,4 +149,5 @@ def open_window(app) -> None:
     copy.configure(command=copy_result)
     source.bind("<Control-Return>", translate)
     win.bind("<Escape>", lambda _e: win.destroy())
+    theme.paint_title_bar(win)
     source.focus_set()

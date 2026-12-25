@@ -19,6 +19,7 @@ import webbrowser
 import winsound
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
+from tkinter import ttk
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if getattr(sys, "frozen", False):                    # tek dosyalık .exe: ayarlar ve günlükler exe'nin yanında durur
@@ -47,6 +48,7 @@ else:
     DATA_DIR = ROOT_DIR
 
 import bridge  # noqa: E402
+import chatlog  # noqa: E402
 import hotkey  # noqa: E402
 import i18n  # noqa: E402
 import localai  # noqa: E402
@@ -55,6 +57,7 @@ import quicktranslate  # noqa: E402
 import tmemory  # noqa: E402
 import settings  # noqa: E402
 import shortcut  # noqa: E402
+import theme  # noqa: E402
 import translator  # noqa: E402
 import addoninstall  # noqa: E402
 import updates  # noqa: E402
@@ -100,6 +103,7 @@ DEFAULT_CONFIG = {
     "openai": {"base_url": "", "model": "", "api_key": "", "extra": {}},
     "sound": True,
     "opacity": 0.94,
+    "theme": theme.DEFAULT,                          # fork: colors of the program: night / graphite
     "font_size": 11,
     "game_window_title": "World of Warcraft",
     "window_auto_send": True,
@@ -113,13 +117,13 @@ DEFAULT_CONFIG = {
     "hotkey": hotkey.DEFAULT,                        # oyun dışı çeviri kısayolu; boşsa kapalı
     "update_check": True,                            # GitHub'da yeni sürüm çıkınca pencerede haber ver
     "intro_shown": False,                            # tanıtım notları gösterildi mi (yalnızca ilk açılışta)
-    "window": {"x": 40, "y": 420, "w": 480, "h": 260},
+    "window": {"x": 40, "y": 420, "w": 560, "h": 340},
 }
 # Ayar penceresinin ya da elle düzenlemenin değiştirdiği anahtarlar (yeniden okunurken bunlar alınır).
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
                  "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive", "out_service",
-                 "out_api_key", "rp_character", "rp_custom", "rp_from_trp3", "translation_db", "local_gpu_kind")
+                 "out_api_key", "rp_character", "rp_custom", "rp_from_trp3", "translation_db", "local_gpu_kind", "theme")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -157,10 +161,6 @@ RETRY_MARK = "↻ "                                # eklenti giden mesajın ya d
 CANCEL_KEEP_SECONDS = 30                             # fork: a given up request is remembered this long
 RETRY_KEEP_SECONDS = 15                              # yinelenen kare, aynı mesaj bu süre içinde alındıysa atlanır
 LINE_BREAK = "<br>"                                  # görev çevirisinde satır sonu (alıcı kutusu tek satırlıdır)
-
-# World of Warcraft arayüzünün renkleri (theme.py): koyu zemin, bronz kenar, altın başlık, parşömen yazı
-from theme import BG, BODY_FONT, BORDER, CLOSE_BG, DIM, FG, GOLD, GREEN, NOTE, PANEL, RED, TITLE_FONT  # noqa: E402,F401
-
 
 # Sağ tık menüsü; None ayraçtır. Dil değişince aynı sırayla yeniden adlandırılır.
 STARTUP_LABEL = "Windows açılınca başlat (oyun açılınca görünür)"
@@ -223,15 +223,23 @@ def set_startup(on: bool) -> None:
                 pass
 
 
-def placeholder() -> str:
-    return tr("Yazmak için tıkla · kendi dilinde yaz, Enter → soldaki kanala gider (ya da /p, /w İsim)")
+def placeholder(config: dict) -> str:
+    """Fork: says in the empty text field what Enter does with the languages and the channel chosen now."""
+    names = {code: i18n.language_name(code, turkish, english) for code, turkish, english in translator.LANGUAGES}
+    mine, other = names.get(config.get("my_language"), "?"), names.get(config.get("game_language"), "?")
+    if saved_channel(config) == ONLY_TRANSLATE:
+        return tr("Write or paste here, Enter translates and copies")
+    if not config.get("window_auto_send"):
+        return tr("Write in {} here, Enter copies it in {}").format(mine, other)
+    return tr("Write in {} here, Enter sends it in {}").format(mine, other)
 
 
 RAW_MARK = "[[TF>]]"                                 # eklenti bu işareti silip metni çevirmeden gönderir
 WHISPER_NAME_WORDS = {"/w": 1, "/whisper": 1, "/t": 1, "/tell": 1, "/cw": 2}
 GWL_EXSTYLE, WS_EX_NOACTIVATE, GA_ROOT, SW_HIDE, SW_SHOWNOACTIVATE = -20, 0x08000000, 2, 0, 4
 HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = -1, 0x0001, 0x0002, 0x0004, 0x0010
-MIN_WIDTH, MIN_HEIGHT = 340, 150
+MIN_WIDTH, MIN_HEIGHT = 360, 190
+WIDE_HEADER = 440                                    # fork: narrower windows show a sign instead of "Settings"
 
 
 trace = logging.getLogger("bridge-trace")
@@ -616,6 +624,7 @@ class App:
                 save_config(self.config)
             except OSError:
                 pass
+        self.data_dir = DATA_DIR                         # fork: opened from the settings (page Help)
         self.version = updates.current_version()         # pencere başlığında ve sürüm denetiminde kullanılır
         i18n.set_language(self.config.get("ui_language"))
         self.translator = Translator(self.config)
@@ -656,107 +665,92 @@ class App:
         # Fork: an error in a button or timer must not vanish (a windowed exe has no console): it goes to
         # the log file and, once the window is built, into the window.
         root.report_callback_exception = self._callback_error
-        root.title(f"Polyglot Chat Translator {self.version}".strip())
+        root.title(f"Polyglot Chat Translator {updates.version_text(self.version)}".strip())
         root.overrideredirect(True)
         root.attributes("-topmost", True)
         root.attributes("-alpha", float(self.config["opacity"]))
-        root.configure(bg=BORDER)
+        theme.use(self.config.get("theme"))
+        theme.dress(root)
+        theme.paint(root, lambda: root.configure(bg=theme.color("edge")))      # one pixel of edge
         w = self.config["window"]
         self.expanded_height = max(MIN_HEIGHT, int(w["h"]))
         self.expanded_width = max(MIN_WIDTH, int(w["w"]))
-        root.geometry(f"{max(MIN_WIDTH, int(w['w']))}x{self.expanded_height}+{w['x']}+{w['y']}")
+        root.geometry(f"{self.expanded_width}x{self.expanded_height}+{w['x']}+{w['y']}")
         root.update_idletasks()
         self.hwnd = _user32.GetAncestor(root.winfo_id(), GA_ROOT)
         self._set_activatable(False)                     # tıklanınca klavyeyi oyundan almaz
+        theme.paint_title_bar(root, corners=True)
 
-        size = int(self.config["font_size"])
-        font, small = (BODY_FONT, size), (BODY_FONT, max(size - 2, 8))
-
-        self.body = body = tk.Frame(root, bg=BG)
+        # Fork: the window in the program's own look (theme.py): head, conversation, text field.
+        px, size = theme.px, int(self.config["font_size"])
+        self.body = body = ttk.Frame(root, style="TF.TFrame")
         body.pack(fill="both", expand=True, padx=1, pady=1)
 
-        # Fork: two rows, so that nothing is cut off in a narrow window: title and buttons on top,
-        # connection state and version below.
-        self.header = header = tk.Frame(body, bg=PANEL)
+        self.header = header = ttk.Frame(body, style="TF.Rail.TFrame", padding=(px(14), px(7), px(10), px(8)))
         header.pack(fill="x")
-        top = tk.Frame(header, bg=PANEL)
-        top.pack(fill="x")
-        title = tk.Label(top, text="Polyglot Chat Translator", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
-        title.pack(side="left", padx=(8, 4), pady=(3, 0))
-        line = tk.Frame(header, bg=PANEL)
-        line.pack(fill="x")
-        self.status = tk.Label(line, text=tr("● oyun aranıyor"), bg=PANEL, fg=DIM, font=small)
-        self.status.pack(side="left", padx=(9, 0), pady=(0, 4))
-        version = tk.Label(line, text=self.version, bg=PANEL, fg=DIM, font=small)
-        version.pack(side="right", padx=(0, 10), pady=(0, 4))
-        close = tk.Label(top, text="✕", bg=CLOSE_BG, fg=GOLD, font=(BODY_FONT, size, "bold"), width=3, cursor="hand2")
-        close.pack(side="right", padx=(2, 4), pady=3)
-        close.bind("<Button-1>", lambda _e: self.hide())
-        self.collapse_button = tk.Label(top, text="—", bg=PANEL, fg=GOLD, font=(BODY_FONT, size, "bold"),
-                                        width=3, cursor="hand2")
-        self.collapse_button.pack(side="right", pady=3)
-        self.collapse_button.bind("<Button-1>", lambda _e: self.toggle_collapse())
-        self.gear = gear = tk.Label(top, text="⚙", bg=PANEL, fg=GOLD, font=(BODY_FONT, size + 1),
-                                    width=3, cursor="hand2")
-        gear.pack(side="right", pady=3)
-        gear.bind("<Button-1>", lambda _e: self.open_settings())
-        for widget in (header, top, line, title, version, self.status):
+        logo = ttk.Label(header, image=theme.emblem(root, px(36)), style="TF.Rail.TLabel")
+        logo.pack(side="left", padx=(0, px(10)))
+        ttk.Button(header, style="TF.Close.TButton", command=self.hide, takefocus=False).pack(side="right")
+        self.collapse_button = ttk.Button(header, style="TF.Shrink.TButton", command=self.toggle_collapse,
+                                          takefocus=False)
+        self.collapse_button.pack(side="right", padx=(px(8), px(4)))
+        self.gear = ttk.Button(header, style="TF.Rail.TButton", command=self.open_settings, takefocus=False)
+        self.gear.pack(side="right")
+        names = ttk.Frame(header, style="TF.Rail.TFrame")
+        names.pack(side="left", fill="x")
+        title = ttk.Label(names, text="Polyglot", style="TF.Rail.Brand.TLabel")
+        title.pack(anchor="w")
+        self.status = ttk.Label(names, compound="left", style="TF.Rail.Hint.TLabel")
+        self.status.pack(anchor="w")
+        header.bind("<Configure>", lambda _e: self._show_gear())
+        for widget in (header, names, logo, title, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
             widget.bind("<Double-Button-1>", lambda _e: self.toggle_collapse())
 
-        # Küçültülmüş hâl: yalnızca "TF ●" yazan küçük bir düğme. Tıklayınca açılır, sürükleyince taşınır.
-        self.mini = mini = tk.Frame(body, bg=PANEL, cursor="hand2")
-        mini_title = tk.Label(mini, text="TF", bg=PANEL, fg=GOLD, font=(TITLE_FONT, size + 1, "bold"))
-        mini_title.pack(side="left", padx=(8, 2), pady=3)
-        self.mini_dot = tk.Label(mini, text="●", bg=PANEL, fg=DIM, font=small)
-        self.mini_dot.pack(side="left", padx=(0, 8), pady=3)
+        # Küçültülmüş hâl: yalnızca küçük bir düğme (amblem ve ●). Tıklayınca açılır, sürükleyince taşınır.
+        self.mini = mini = ttk.Frame(body, style="TF.Rail.TFrame", cursor="hand2", padding=(px(6), px(5)))
+        mini_title = ttk.Label(mini, image=theme.emblem(root, px(28)), style="TF.Rail.TLabel")
+        mini_title.pack(side="left")
+        self.mini_dot = ttk.Label(mini, style="TF.Rail.TLabel")
+        self.mini_dot.pack(side="left", padx=(px(6), px(2)))
         for widget in (mini, mini_title, self.mini_dot):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
             widget.bind("<ButtonRelease-1>", self._mini_release)
 
-        self.bottom = bottom = tk.Frame(body, bg=PANEL)
+        self.bottom = bottom = ttk.Frame(body, style="TF.Rail.TFrame", padding=(px(14), px(10), px(14), px(10)))
         bottom.pack(fill="x", side="bottom")
-        grip = tk.Label(bottom, text="◢", bg=PANEL, fg=DIM, font=small, cursor="size_nw_se")
-        grip.pack(side="right", padx=(0, 2))
-        grip.bind("<ButtonPress-1>", self._drag_start)
-        grip.bind("<B1-Motion>", self._resize)
         # Kanal düğmesi: yazı kutusundan giden mesajın kanalını gösterir, tıklanınca seçtirir.
-        self.channel_button = tk.Label(bottom, bg=PANEL, fg=GOLD, font=small, cursor="hand2")
-        self.channel_button.pack(side="left", padx=(8, 0), pady=6)
-        self.channel_button.bind("<Button-1>", self._open_channel_menu)
-        self.channel_menu = tk.Menu(root, tearoff=0)
+        self.channel_button = ttk.Button(bottom, style="TF.Rail.TButton", takefocus=False)
+        self.channel_button.pack(side="left", padx=(0, px(10)))
+        self.channel_button.bind("<ButtonRelease-1>", self._open_channel_menu)
+        self.channel_menu = theme.paint_menu(tk.Menu(root, tearoff=0))
         self.channel_var = tk.StringVar(value=saved_channel(self.config))
-        self._show_channel()
-        self.entry = tk.Entry(bottom, bg=PANEL, fg=DIM, insertbackground=FG, bd=0, font=font, highlightthickness=0)
-        self.entry.pack(fill="x", padx=(6, 8), pady=6)
-        self.entry.insert(0, placeholder())
+        self.entry = ttk.Entry(bottom, style="TF.Rail.TEntry", font=(theme.BODY_FONT, size))
+        self.entry.pack(fill="x", expand=True)
+        # Fork: what to do here lies over the empty field and is never part of its text
+        self.hint = ttk.Label(bottom, style="TF.Rail.Hint.TLabel", cursor="xterm")
+        self.hint.bind("<Button-1>", self._start_typing)
         self.entry.bind("<Button-1>", self._start_typing)
         self.entry.bind("<FocusOut>", self._stop_typing)
         self.entry.bind("<Escape>", lambda _e: self._leave_typing())
         self.entry.bind("<Return>", self._entry_submit)
         self.entry.bind("<Control-Return>", self._entry_translate_only)
+        grip = ttk.Label(bottom, text="◢", style="TF.Grip.TLabel", cursor="size_nw_se")
+        grip.place(relx=1.0, rely=1.0, x=px(12), y=px(9), anchor="se")
+        grip.bind("<ButtonPress-1>", self._drag_start)
+        grip.bind("<B1-Motion>", self._resize)
 
-        self.log = tk.Text(body, bg=BG, fg=FG, bd=0, wrap="word", font=font, padx=10, pady=6,
-                           state="disabled", cursor="arrow", highlightthickness=0, spacing3=2)
+        self.log = chatlog.ChatLog(body, size)
         self.log.pack(fill="both", expand=True)
-        self.log.tag_configure("meta", foreground=GOLD, font=small, spacing1=6)
-        self.log.tag_configure("original", foreground=DIM)
-        self.log.tag_configure("incoming", foreground=FG, lmargin1=12, lmargin2=12)
-        self.log.tag_configure("outgoing", foreground=GREEN, lmargin1=12, lmargin2=12)
-        self.log.tag_configure("note", foreground=NOTE, font=small, lmargin1=12, lmargin2=12)
-        self.log.tag_configure("error", foreground=RED, lmargin1=12, lmargin2=12)
-        self.log.tag_configure("link", foreground=GOLD, font=small, underline=True, lmargin1=12, lmargin2=12)
-        self.log.tag_bind("link", "<Button-1>", lambda _e: webbrowser.open(updates.RELEASES_URL))
-        self.log.tag_bind("link", "<Enter>", lambda _e: self.log.configure(cursor="hand2"))
-        self.log.tag_bind("link", "<Leave>", lambda _e: self.log.configure(cursor="arrow"))
-        # Fork: one-click actions in the log (update the program, install the addon).
-        for tag, action in (("do_update", self.update_now), ("do_addon", self.install_addon)):
-            self.log.tag_configure(tag, foreground=GOLD, font=small, underline=True, lmargin1=12, lmargin2=12)
-            self.log.tag_bind(tag, "<Button-1>", lambda _e, run=action: run())
-            self.log.tag_bind(tag, "<Enter>", lambda _e: self.log.configure(cursor="hand2"))
-            self.log.tag_bind(tag, "<Leave>", lambda _e: self.log.configure(cursor="arrow"))
+        # Fork: one-click actions in the log (download page, update the program, install the addon).
+        self.log.on_click("link", lambda: webbrowser.open(updates.RELEASES_URL))
+        self.log.on_click("do_update", self.update_now)
+        self.log.on_click("do_addon", self.install_addon)
+        self._show_channel()
+        self._show_hint()
+        theme.paint(root, self._show_status)
 
         self.menu = tk.Menu(root, tearoff=0)
         self.menu.add_command(label=tr(MENU_LABELS[0]), command=self.open_settings)
@@ -781,8 +775,9 @@ class App:
         self.menu.add_command(label=tr(MENU_LABELS[15]), command=self._create_shortcuts)
         self.menu.add_command(label=tr(MENU_LABELS[16]), command=self.hide)
         self.menu.add_command(label=tr(MENU_LABELS[17]), command=self.quit)
-        for widget in (self.log, header, title, version, self.status, mini, mini_title, self.mini_dot):
+        for widget in (self.log.canvas, header, names, logo, title, self.status, mini, mini_title, self.mini_dot):
             widget.bind("<Button-3>", self._right_click)
+        theme.paint_menu(self.menu)
 
         first_start = not self.config.get("intro_shown")
         if first_start:                                  # tanıtım yalnızca ilk açılışta; sonra kalabalık etmez
@@ -858,7 +853,7 @@ class App:
             if x < screen:                               # ana ekrandaysa sağdan taşmasın
                 x = max(0, min(x, screen - self.expanded_width))
             self.root.geometry(f"{self.expanded_width}x{self.expanded_height}+{x}+{y}")
-            self.log.see("end")
+            self.log.to_end()
         else:
             self.expanded_width, self.expanded_height = self.root.winfo_width(), self.root.winfo_height()
             self.log.pack_forget()
@@ -944,6 +939,9 @@ class App:
         if latest == self._update_told and not asked:
             return
         self._update_told = latest
+        if updates.test_build():                         # fork: an update must not take the test version away unnoticed
+            self._write([(tr("This is a test version. An update replaces it and the test addon with the published "
+                             "version."), "note")])
         trace.info("yeni sürüm var: %s (bu: %s)", latest, self.version)
         if updates.installed_by_setup():                 # fork: one click downloads and installs it
             self._write([(tr("New version {} (you have {}). Your settings are kept.").format(latest, self.version), "note"),
@@ -1040,6 +1038,8 @@ class App:
         versions = [addoninstall.installed_version(f) for f in folders]
         have = [v for v in versions if v]
         if have and not any(updates.is_newer(latest, v) for v in have):
+            return
+        if have and updates.test_build() and not asked:  # fork: the addon on test here stays
             return
         state = "missing" if not have else "old:" + latest
         if state == self._addon_told and not asked:
@@ -1170,13 +1170,7 @@ class App:
 
     # ---- günlük --------------------------------------------------------------------
     def _write(self, parts):
-        self.log.configure(state="normal")
-        for text, tag in parts:
-            self.log.insert("end", text + "\n", tag)
-        if int(self.log.index("end-1c").split(".")[0]) > 400:
-            self.log.delete("1.0", "100.0")
-        self.log.configure(state="disabled")
-        self.log.see("end")
+        self.log.write(parts)
 
     # ---- fork: correct a translation by hand; the database keeps it for good ----------
     def _fixable_tags(self, text: str, result: str, target: str, tag: str):
@@ -1195,38 +1189,31 @@ class App:
 
     def _right_click(self, event):
         """Right-click: on a translated line "Correct translation…", elsewhere the window menu."""
-        if event.widget is self.log:
-            for name in self.log.tag_names(f"@{event.x},{event.y}"):
+        if event.widget is self.log.canvas:
+            for name in self.log.tags_at(event.x, event.y):
                 found = getattr(self, "_fixables", {}).get(name)
                 if found:
                     return self._fix_menu(event, *found)
         self.menu.tk_popup(event.x_root, event.y_root)
 
     def _fix_menu(self, event, text: str, result: str, target: str):
-        menu = tk.Menu(self.root, tearoff=0)
+        menu = theme.paint_menu(tk.Menu(self.root, tearoff=0))
         menu.add_command(label=tr("Correct translation…"), command=lambda: self._fix(text, result, target))
         menu.add_command(label=tr("Copy translation"), command=lambda: set_clipboard(result))
         menu.tk_popup(event.x_root, event.y_root)
         return "break"                                   # not the window menu as well
 
     def _fix(self, text: str, result: str, target: str):
-        from tkinter import simpledialog
-        self._set_activatable(True)                      # the box must take the keyboard
-        try:
-            better = simpledialog.askstring(tr("Correct translation"), tr("Original: {}\n\nYour translation (used from now on):").format(text),
-                                            initialvalue=result, parent=self.root)
-        finally:
-            self._set_activatable(False)
-        if not better or not better.strip() or better.strip() == result:
+        better = popup.ask(self.root, tr("Correct translation"),
+                           tr("Original: {}\n\nYour translation (used from now on):").format(text), result)
+        if not better or better == result:
             return
         if self.translator.db.fix(target, text, better):
             self.translator.clear_cache()
             self._write([(tr("✔ Saved. \"{}\" is translated as \"{}\" from now on.").format(text, better.strip()), "note")])
 
     def _clear(self):
-        self.log.configure(state="normal")
-        self.log.delete("1.0", "end")
-        self.log.configure(state="disabled")
+        self.log.clear()
 
     def _save_diagnostic(self):
         hwnd = bridge.find_game_window(self.config["game_window_title"])
@@ -1248,9 +1235,7 @@ class App:
                 kind, data = self.events.get_nowait()
                 if kind == "status":
                     self.game_found = bool(data)
-                    self.status.configure(text=tr("● oyun bağlı" if data else "● oyun aranıyor"),
-                                          fg=GREEN if data else DIM)
-                    self.mini_dot.configure(fg=GREEN if data else DIM)
+                    self._show_status()
                     self._follow_game(bool(data))
                 elif kind == "frame":
                     self._on_frame(data)
@@ -1313,20 +1298,39 @@ class App:
 
     def _apply_language(self):
         """Arayüz dili değişince sabit yazıları (başlık, menü, yazı kutusu) yeniler."""
-        old_placeholder = placeholder()
         i18n.set_language(self.config.get("ui_language"))
-
-        self.status.configure(text=tr("● oyun bağlı" if self.game_found else "● oyun aranıyor"))
+        self._show_status()
+        self._show_gear()
         for index, label in enumerate(MENU_LABELS):
             if label:
                 self.menu.entryconfigure(index, label=tr(label))
-        if self.entry.get() == old_placeholder:
-            self.entry.delete(0, "end")
-            self.entry.insert(0, placeholder())
         self._show_channel()                             # dil ya da "oyuna gönder" ayarı değişmiş olabilir
+        self._show_hint()
+        if theme.known(self.config.get("theme")) != theme.NAME:
+            theme.use(self.config.get("theme"), self.root)
 
-    def open_settings(self):
-        settings.open_settings(self)
+    # ---- fork: the parts of the window that change while it is open ------------------------
+    def _show_status(self):
+        state = theme.dot(self.root, "good" if self.game_found else "dim")
+        self.status.configure(image=state, text="  " + tr("Connected to the game" if self.game_found
+                                                         else "Looking for the game"))
+        self.mini_dot.configure(image=state)
+
+    def _show_gear(self):
+        """The settings button says so when there is room, else it shows a sign."""
+        wide = self.header.winfo_width() >= theme.px(WIDE_HEADER)
+        self.gear.configure(text=tr("Ayarlar") if wide else "⚙")
+
+    def _show_hint(self):
+        """What Enter does, shown over the empty text field while nobody types there."""
+        if self.entry.get() or self._asking_name or str(self.root.tk.call("focus")) == str(self.entry):
+            self.hint.place_forget()
+            return
+        self.hint.configure(text=placeholder(self.config))
+        self.hint.place(in_=self.entry, x=theme.px(10), rely=0.5, anchor="w", relwidth=1.0, width=-theme.px(20))
+
+    def open_settings(self, page: str = "translator"):
+        settings.open_settings(self, page)
 
     def config_saved(self):
         """Ayar penceresinden Kaydet'e basıldı: dosyaya yaz, önbelleği boşalt, durumu göster."""
@@ -1500,7 +1504,7 @@ class App:
     def _local_setup_done(self, error: str) -> None:
         if error:
             self._write([(tr("Setup failed: {}").format(tr(error)), "error"),
-                         (tr("Try again: Settings > Translation service > Set up local AI. The download continues where it stopped."), "note")])
+                         (tr("Try again: Settings > Translator > Set up local AI. The download continues where it stopped."), "note")])
             return
         self._write([(tr("✔ Local AI downloaded."), "note")])
         if self.config.get("local_pending"):
@@ -1511,7 +1515,7 @@ class App:
         if self.config.get("service") == "builtin" and self.config.get("provider") == "openai" and chosen == saved:
             self._start_local_ai()
         else:
-            self._write([(tr("To use it: Settings > Translation service > Built-in local AI, then Save."), "note")])
+            self._write([(tr("To use it: Settings > Translator > AI on this PC, then Save."), "note")])
 
     def _reload_config(self):
         """config.json elle düzenlenince köprüyü yeniden başlatmaya gerek kalmadan yeni ayarları alır."""
@@ -1615,7 +1619,7 @@ class App:
         text = self.entry.get().strip()
         if self._asking_name:                            # "Kime?" sorusunda Ctrl+Enter de adı kaydeder
             return self._recipient_entered(text)
-        if not text or text == placeholder():
+        if not text:
             return "break"
         self.entry.delete(0, "end")
         my, other = self.config["my_language"], self.config["game_language"]
@@ -1634,11 +1638,14 @@ class App:
                 error = str(exc)
             self.translator.last_fallback = ""
             copied = bool(result) and set_clipboard(result)
-            parts = [(tr("[çeviri] sen"), "meta"), (text, "original")]
+            # fork: without a chosen language the translator picks the direction and does not say which
+            kind = "typed" if not target and not rp else "outgoing" if (target or my) != my else \
+                "own" if rp else "incoming"
+            parts = [(tr("[çeviri] sen"), "meta"), (text, ("original", kind))]
             if error:
                 parts.append((tr("Çeviri yapılamadı: ") + error, "error"))
             else:
-                parts.append((result, "incoming"))
+                parts.append((result, kind))
                 if rp and not (self.config.get("rp_last_profile") or self.config.get("rp_custom")):
                     parts.append((tr("Your character is not known yet: write one RP message in the game, "
                                      "then it is remembered."), "note"))
@@ -1871,6 +1878,7 @@ class App:
         except OSError:
             logging.exception("Ayarlar kaydedilemedi")
         self._write([(tr("Diller oyundaki eklentiden alındı."), "note"), self._provider_note()])
+        self._show_hint()
         # Fork: a language was just chosen, so an own message is about to come: load the model for own
         # messages now and let it read its instruction, instead of when the message is already waiting.
         threading.Thread(target=self.translator.warm, args=(game,), daemon=True, name="warm").start()
@@ -1969,7 +1977,10 @@ class App:
             elif result and mode != "incoming":
                 delivery = self._deliver(result, "auto" if mode in ("fix-auto", "rp-auto") else mode, started, prefix)
             plain = target if mode not in ("quest", "fix-auto", "rp-auto") else ""   # fork: can be corrected
-            self.events.put(("done", lambda: self._show(text, result, error, meta, outgoing, delivery, plain)))
+            kind = "outgoing" if outgoing else "incoming"      # fork: which side is the player's own language
+            if mode in ("fix-auto", "rp-auto") and target == self.config["my_language"]:
+                kind = "own"
+            self.events.put(("done", lambda: self._show(text, result, error, meta, kind, delivery, plain)))
 
         self._submit(work)
 
@@ -2133,12 +2144,13 @@ class App:
             return "cancelled"
         return "returned" if returned else "overlay"
 
-    def _show(self, text, result, error, meta, outgoing, delivery, target=""):
-        parts = [(meta, "meta"), (text, "original")]
+    def _show(self, text, result, error, meta, kind, delivery, target=""):
+        """kind: incoming, outgoing or own (chatlog.SIDES)."""
+        parts = [(meta, "meta"), (text, ("original", kind))]
         if error:
             parts.append((tr("Çeviri yapılamadı: ") + error, "error"))
         else:
-            parts.append((result, self._fixable_tags(text, result, target, "outgoing" if outgoing else "incoming")))
+            parts.append((result, self._fixable_tags(text, result, target, kind)))
         if delivery == "sent":
             parts.append((tr("✔ gönderildi"), "note"))
         elif delivery == "returned":
@@ -2160,9 +2172,7 @@ class App:
         self._set_activatable(True)
         _user32.SetForegroundWindow(self.hwnd)
         self.entry.focus_force()
-        if self.entry.get() == placeholder():
-            self.entry.delete(0, "end")
-            self.entry.configure(fg=FG)
+        self.hint.place_forget()
 
     def _stop_typing(self, _event=None):
         self._set_activatable(False)
@@ -2170,9 +2180,7 @@ class App:
             self._asking_name = False
             self.entry.delete(0, "end")
             self._show_channel()
-        if not self.entry.get():
-            self.entry.insert(0, placeholder())
-            self.entry.configure(fg=DIM)
+        self.root.after_idle(self._show_hint)            # the field has lost the keyboard by then
 
     def _leave_typing(self):
         """Yazma modundan çıkar ve klavyeyi oyuna geri verir."""
@@ -2186,7 +2194,7 @@ class App:
             return self._recipient_entered(text)
         if saved_channel(self.config) == ONLY_TRANSLATE and not text.startswith("/"):
             return self._entry_translate_only(_event)    # fork: the box is a plain translator then
-        if text and text != placeholder():
+        if text:
             self.entry.delete(0, "end")
             typed, message = split_command(text)
             if whisper_name(typed):                      # elle yazılan fısıltı: son alıcılara girer
@@ -2206,11 +2214,11 @@ class App:
         """Kanal düğmesi seçili kanalı yazar. Pencereden yazılan oyuna gönderilmiyorsa (yalnızca pano)
         kanal kullanılmaz: düğme sönük görünür."""
         if self._asking_name:
-            text, color = tr("Kime?"), GOLD
+            text, used = tr("Kime?"), True
         else:
             text = channel_label(saved_channel(self.config), self.config)
-            color = GOLD if self.config.get("window_auto_send") or saved_channel(self.config) == ONLY_TRANSLATE else DIM
-        self.channel_button.configure(text=text, fg=color)
+            used = bool(self.config.get("window_auto_send") or saved_channel(self.config) == ONLY_TRANSLATE)
+        self.channel_button.configure(text=text, style="TF.Rail.TButton" if used else "TF.RailOff.TButton")
 
     def _open_channel_menu(self, event):
         menu = self.channel_menu
@@ -2233,7 +2241,7 @@ class App:
 
     def _add_translate_only_options(self, menu):
         """Fork: language and RP mode for "translate only", right below it in the channel menu."""
-        languages = tk.Menu(menu, tearoff=0)
+        languages = theme.paint_menu(tk.Menu(menu, tearoff=0))
         self.only_target_var = tk.StringVar(value=self.config.get("translate_only_target") or "")
         languages.add_radiobutton(label=tr("Automatic (my language ↔ game language)"), value="",
                                   variable=self.only_target_var, command=lambda: self._set_translate_only(target=""))
@@ -2259,6 +2267,7 @@ class App:
             self.config["recent_whispers"] = remember_recipient(self.config.get("recent_whispers"),
                                                                 whisper_name(prefix))
         self._show_channel()
+        self._show_hint()
         self._save_channel()
 
     def _ask_recipient(self):
@@ -2266,7 +2275,6 @@ class App:
         self._start_typing()
         self._asking_name = True
         self.entry.delete(0, "end")
-        self.entry.configure(fg=FG)
         self._show_channel()
 
     def _recipient_entered(self, text: str):
