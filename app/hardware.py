@@ -55,8 +55,9 @@ def cards() -> list[tuple[str, float]]:
                     break
                 try:
                     desc = _Desc()
-                    if _method(card, 10, ctypes.POINTER(_Desc))(card, ctypes.byref(desc)) == 0 and not desc.flags & 2:
-                        found.append((desc.name.strip(), desc.memory / 2 ** 30))      # flag 2: drawn in software
+                    if _method(card, 10, ctypes.POINTER(_Desc))(card, ctypes.byref(desc)) == 0 and not (
+                            desc.flags & 2 or "Basic Render" in desc.name):          # drawn in software, no card
+                        found.append((desc.name.strip(), desc.memory / 2 ** 30))
                 finally:
                     _method(card, 2)(card)               # Release
         finally:
