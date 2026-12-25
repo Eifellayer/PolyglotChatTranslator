@@ -424,6 +424,7 @@ local aliveAt                     -- köprünün en son yanıt verdiği an; yan�
 
 local function BridgeDown()
     F.Log("program: no answer, marked as down")
+    F.ownMissed = nil
     appDownAt = GetTime()
     aliveAt = nil                 -- yeniden yanıt verene kadar kendiliğinden istek gönderilmez (TF.BridgeAlive)
     Fire("bridge", false)
@@ -1116,16 +1117,18 @@ function F.PushClose()
     if not F.pushOpen then return end
     F.pushOpen = false
     ReleaseReceiver()
+    F.WimFocusBack()
 end
 
 function F.PushReady()
     if not DB or F.pushOpen then return end
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
-    if IsSecret(focus) or (focus ~= nil and focus ~= receiver) or pendingCount > 0 then
+    if IsSecret(focus) or (focus ~= nil and focus ~= receiver and not F.WimIdle(focus)) or pendingCount > 0 then
         F.Log("push: not now (a text box is open or an answer is awaited)")
         return
     end
     F.pushOpen = true
+    F.wimBack = focus ~= nil and focus ~= receiver and focus or nil
     receiver:SetText("")
     receiver:Show()
     receiver:SetFocus()
@@ -1210,11 +1213,58 @@ end))
 F.SEND_KEY, F.SEND_FRESH = "ALT-CTRL-SHIFT-F11", 2.0
 F.HOLD, F.HOLD_BEFORE, F.HOLD_MOST = 10, 5, 12      -- the wait grows by 10 s while the player types, 12 times
 
+-- WIM can keep the keyboard in its text box after a whisper was sent (its setting for resting areas does).
+-- The game runs no key bindings while a text box has the keyboard, so the program's keys never arrived: the
+-- finished translation was not typed and the message came back untranslated. That box now passes the two keys
+-- on itself. F.wimBox: the box the last whisper was typed in; F.wimBack: it gets the keyboard back.
+function F.WimIdle(focus)
+    if focus == nil or focus ~= F.wimBox then return false end
+    local ok, typed = pcall(focus.GetText, focus)
+    return ok and not IsSecret(typed) and not (type(typed) == "string" and typed:find("%S"))
+end
+
+function F.WimFocusBack()
+    local box = F.wimBack
+    F.wimBack = nil
+    if not box or not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() == nil) then return end
+    if box.IsVisible and not box:IsVisible() then return end
+    pcall(box.SetFocus, box)
+end
+
+F.wimHooks = {}
+function F.WimKeys(box)
+    if IsSecret(box) or type(box) ~= "table" or box == receiver or not box.HookScript then return end
+    F.wimBox = box
+    if F.wimHooks[box] then return end
+    F.wimHooks[box] = true
+    box:HookScript("OnKeyDown", Safe(function(_, key)
+        if key ~= "F11" and key ~= "F12" then return end
+        if not (IsControlKeyDown() and IsAltKeyDown() and IsShiftKeyDown()) then return end
+        F.wimKeySeen = true
+        if key == "F11" then F.SendReady() else F.PushReady() end
+    end))
+end
+
+-- Should the box not hear the keys: an empty one lets go of the keyboard, like the chat box does after Enter.
+F.WIM_LET_GO = 1.5
+function F.WimLetGo(box)
+    C_Timer.After(F.WIM_LET_GO, function()
+        if F.wimKeySeen or not F.OwnPending() then return end
+        if GetCurrentKeyBoardFocus() ~= box then return end
+        if F.WimIdle(box) then
+            F.Log("send: the empty WIM box lets go of the keyboard")
+            box:ClearFocus()
+        else
+            F.WimLetGo(box)                             -- the next message is being typed: look again
+        end
+    end)
+end
+
 -- Is the player using a text box? An open chat box without text does not count.
 function F.BoxBusy()
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if IsSecret(focus) then return true end
-    if focus == nil or focus == receiver then return false end
+    if focus == nil or focus == receiver or F.WimIdle(focus) then return false end
     local active = (ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow())
         or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
     if focus ~= active or type(focus) ~= "table" then return true end
@@ -1225,10 +1275,13 @@ end
 function F.SendReady()
     if not DB then return end
     F.sendSeen = true                                   -- this program asks before it types
+    DB.sendAsks = true                                  -- known after a /reload, too (F.Asks)
     if F.pushOpen or pendingCount > 0 or F.BoxBusy() then
         F.Log("send: not now (a text box is in use or an answer is awaited)")
         return
     end
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    F.wimBack = focus ~= nil and focus == F.wimBox and focus or nil
     TF.PutInChat("", true)
     F.sendOpenAt = GetTime()
     SendToApp(F.KIND_READY, "chat", nil, true)
@@ -1983,6 +2036,9 @@ local SLASH = {
 
 local passUntil         -- bu ana kadar gönderilen ilk mesaj beklenen çeviridir: dokunulmaz
 function F.OwnPending() return passUntil ~= nil end
+-- Does the program ask before it types? After a /reload its key has not been heard yet: while the player types
+-- in a text box it cannot arrive, and the program was taken for not running.
+function F.Asks() return F.sendSeen or (F.pushBound and DB.sendAsks) or false end
 local passSource        -- köprüye çevirmesi için gönderilen mesaj (gelen çeviriyle belleğe yazılır)
 local passText, passTextUntil   -- köprünün yazacağı hazır mesaj: birebir eşleşirse dokunulmaz
 local pasteBox          -- "Sohbete yaz" ile doldurulan kutu: içindeki mesaj dokunulmadan gider
@@ -1997,6 +2053,7 @@ end
 -- çeviri gitmez. Bekleme sırasında kutu açılıp kapandıysa (gönderimden sonraki ilk kapanış sayılmaz)
 -- köprü çalışıyordur: "yanıt vermiyor" denmez, mesaj kutuya geri konur.
 local passSentAt, passTouched
+F.ALIVE_LATELY = 120            -- fork: heard from this long before a message was sent: the program runs
 local TOUCH_AFTER = 0.2         -- gönderimin kendi kapanışından sonraki kapanışlar sayılır (sn)
 
 -- Kutunun kanalını seçen komut: "/p", "/1", "/w İsim". Bilinmiyorsa nil.
@@ -2113,12 +2170,18 @@ local function SendAuto(text, label, body, again, target)
         if passUntil ~= deadline then return end
         SendToApp(kind, head .. RETRY_MARK .. Utf8Cut(label, 60) .. "\n" .. body, OUT_HOLD)
     end)
-    local holds, expire = 0, nil
+    local holds, expire, sentAt = 0, nil, GetTime()
+    -- Fork: back into the chat box together with its channel ("/w Name"); without it a whisper typed in WIM
+    -- would have gone to the channel the chat box was last used for.
+    local function back(message)
+        local prefix = body:match("^(/[^\n]*)\n")
+        return prefix and prefix .. " " .. message or message
+    end
     -- Fork: while the player types, the program cannot deliver (F.SendReady). Shortly before the wait ends
     -- it is made longer and the program is told to keep the translation (F.KIND_HOLD).
     local function near()
         if passUntil ~= deadline then return end
-        if F.sendSeen and holds < F.HOLD_MOST and F.BoxBusy() then
+        if F.Asks() and holds < F.HOLD_MOST and F.BoxBusy() then
             holds = holds + 1
             deadline = GetTime() + F.HOLD_BEFORE + F.HOLD
             passUntil = deadline
@@ -2131,7 +2194,7 @@ local function SendAuto(text, label, body, again, target)
     expire = function(due)
         if due ~= deadline or passUntil ~= deadline then return end   -- çeviri geldi, yeni bir mesaj yazıldı ya da süre uzadı
         passUntil = nil
-        if F.sendSeen and F.BoxBusy() then              -- fork: never write over what the player types
+        if F.Asks() and F.BoxBusy() then                -- fork: never write over what the player types
             Print(T("This message of yours was not sent, because you were typing when its translation was ready: ") .. Escape(text))
             return
         end
@@ -2143,17 +2206,26 @@ local function SendAuto(text, label, body, again, target)
                 return
             end
             if free then
-                TF.PutInChat(text, true)              -- özgün mesaj; gönderilirken yine çevrilir
+                TF.PutInChat(back(text), true)        -- özgün mesaj; gönderilirken yine çevrilir
                 Print(T("Çeviri sohbete yazılırken Enter'a basıldı ve mesaj gitmedi; mesajınız sohbet kutusuna geri kondu, yeniden gönderin. Çeviri yazılırken tuşlara basmayın."))
             else                                      -- kutuda yeni bir yazı var: üstüne yazılmaz
                 Print(T("Çeviri sohbete yazılırken Enter'a basıldı ve şu mesaj gitmedi: ") .. Escape(text))
             end
             return
         end
+        -- Fork: the program was there a moment ago, only this one message did not arrive. It is not marked as
+        -- down (the next try went out by the dictionary, untranslated); Enter sends the message to it again.
+        if aliveAt and aliveAt > sentAt - F.ALIVE_LATELY and not F.ownMissed then
+            F.ownMissed = true
+            F.Log("send: no translation arrived, the message is back in the chat box")
+            TF.PutInChat(back(text), true)
+            Print(T("The translation did not reach the chat. Your message is back in the chat box: Enter tries again."))
+            return
+        end
         BridgeDown()
         -- kaybolmasın: çevrimdışı çevrilip kutuya konur (fork: a spelling check is never translated)
         local result = not (target and (target:find("^fix:") or target:find("^rp:"))) and OfflineSendable(text) or nil
-        TF.PutInChat(result or text)
+        TF.PutInChat(back(result or text))
         BridgeNotice(result
             and T("Masaüstü programı yanıt vermiyor; mesaj çevrimdışı çevrilip sohbet kutusuna kondu, kontrol edip Enter ile gönderin.")
             or T("Masaüstü programı yanıt vermiyor; mesajınız çevrilmeden sohbet kutusuna geri kondu."))
@@ -2318,6 +2390,8 @@ local function OnPreSendText(_, box)
         return
     end
 
+    if F.wimBack then C_Timer.After(0.1, F.WimFocusBack) end   -- fork: the chat box is done, WIM's goes on
+
     if text:sub(1, #RAW_MARK) == RAW_MARK then        -- masaüstü penceresinden yazılıp çevrilmiş mesaj
         box:SetText(text:sub(#RAW_MARK + 1))
         passUntil, pasteBox = nil, nil
@@ -2354,6 +2428,7 @@ local function OnPreSendText(_, box)
         passUntil, passSource, F.passMixed = nil, nil, false
         if mixed then source = nil end                -- which of the two messages this is, is not known
         if onTime then
+            F.ownMissed = nil
             BridgeUp()
             if source and source:find("|H", 1, true) then   -- çeviride düz ad olarak dönen bağlantılar
                 local restored = RestoreLinks(text, source)
@@ -2475,7 +2550,14 @@ function F.HookWIM()
             local box = F.WimBox(msg, to)
             local ok = pcall(OnPreSendText, nil, box)
             if ok then msg = box.text end
-            if not msg:find("%S") then return end         -- taken over: the translation follows
+            if not msg:find("%S") then                    -- taken over: the translation follows
+                local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+                if focus ~= nil and not IsSecret(focus) then
+                    F.WimKeys(focus)
+                    F.WimLetGo(focus)
+                end
+                return
+            end
         end
         return original(priority, header, msg, channel, extra, to, ...)
     end

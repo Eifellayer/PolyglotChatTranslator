@@ -656,10 +656,11 @@ def test_missing_bridge_gives_back_the_outgoing_message():
     g.PreSend(box)
     assert box.text == ""
     g.RunTimers()                                    # köprü çeviriyi yazmadı
-    assert g.OPENED.text == "again hello", "mesaj kaybolmamalı: sözlükle çevrilip kutuya konur"
+    # fork: with the channel in front (a whisper must not end up in the channel used last)
+    assert g.OPENED.text == "/p again hello", "mesaj kaybolmamalı: sözlükle çevrilip kutuya konur"
     assert "github.com" in lines(g.NOTES)[-1]
     g.PreSend(g.OPENED)                              # Enter: kutudaki çeviri olduğu gibi gider
-    assert g.OPENED.text == "again hello"
+    assert g.OPENED.text == "/p again hello"
 
     drain(g)
     box.text = "tekrar"                              # köprü az önce yanıt vermedi: beklemeden sözlükle
@@ -688,7 +689,7 @@ def test_missing_bridge_gives_back_the_outgoing_message():
     box.text = "qwzx"
     none.PreSend(box)
     none.RunTimers()
-    assert none.OPENED.text == "qwzx"
+    assert none.OPENED.text == "/p qwzx"
     assert "Masaüstü programı yanıt vermiyor" in lines(none.NOTES)[-1]
 
     _, ok = boot()                                   # köprü zamanında yazdıysa geri konmaz
@@ -735,7 +736,7 @@ def test_enter_pressed_while_the_bridge_types_sends_again_then_puts_it_back():
     lua.execute("NOW = NOW + 1")                     # ikinci yazmada da Enter'a basıldı
     g.FocusLost(box)
     g.RunTimers()
-    assert g.OPENED.text == text, "özgün mesaj kutuya geri konmalı"
+    assert g.OPENED.text == "/g " + text, "özgün mesaj kutuya geri konmalı"
     assert "Enter'a basıldı" in lines(g.NOTES)[-1]
     assert "yanıt vermiyor" not in "".join(lines(g.NOTES)), "köprü çalışıyor: uyarı yok"
     assert not g.PolyglotChatTranslator.BridgeKnownDown(), "çevrimdışına geçilmemeli"
@@ -5831,6 +5832,98 @@ def test_fork_whispers_from_wim_are_translated_too():
     g2.PolyglotChatTranslator.F.HookWIM()
     g2.WIM.SendSplitMessage("ALERT", "WIM", "!so wie getippt", "WHISPER", None, "Thrall")
     assert list(g2.SENT.values()) == ["WHISPER|Thrall|so wie getippt"], list(g2.SENT.values())
+
+
+def _wim_box(lua, g):
+    """A WIM window whose text box keeps the keyboard after Enter (WIM does that in resting areas)."""
+    lua.execute("SENT = {}; WIM = { SendSplitMessage = function(p, h, msg, channel, extra, to) "
+                "table.insert(SENT, channel .. '|' .. tostring(to) .. '|' .. msg) end }")
+    g.PolyglotChatTranslator.F.HookWIM()
+    return lua.eval('CreateFrame("EditBox")')
+
+
+def _wim_send(lua, g, box, text, to="Thrall Doomhammer"):
+    g.FOCUS = box
+    g.WIM.SendSplitMessage("ALERT", "WIM", text, "WHISPER", None, to)
+    box.text = ""
+
+
+def _wim_ready(extra=""):
+    lua, g = _fork_boot(", bridgeFork = true, pushProgram = true, autosend = true, spellcheck = false, debug = true" + extra)
+    slash(g, "to en")
+    g.ReceiverPaste("[[TF:0L:de>en@fork]]ok")
+    slash(g, "test")
+    g.ReceiverPaste("[[TF:1L:de>en@fork]]ok")
+    drain(g)
+    g.RunTimers()
+    drain(g)
+    return lua, g
+
+
+def test_fork_whisper_from_wim_arrives_while_wim_keeps_the_keyboard():
+    """No key binding runs while WIM's text box has the keyboard, so the program's key never arrived and the
+    whisper came back untranslated. The box hands the two keys on and gets the keyboard back afterwards."""
+    lua, g = _wim_ready()
+    box = _wim_box(lua, g)
+    _wim_send(lua, g, box, "ich bin gleich wieder da")
+    assert not list(g.SENT.values())
+    drain(g)
+    key = box.hooks.OnKeyDown
+    key(box, "F11")
+    assert g.OPENED is None, "only together with Ctrl, Alt and Shift"
+    lua.execute("function IsControlKeyDown() return true end; IsAltKeyDown = IsControlKeyDown; IsShiftKeyDown = IsControlKeyDown")
+    box.text = "und dann"                                # the next message is being typed: nothing is opened
+    key(box, "F11")
+    assert g.OPENED is None and bridge.decode(screen(g)) is None
+    box.text = ""
+    key(box, "F11")
+    frame = bridge.decode(screen(g))
+    assert frame and (frame.kind, frame.text) == (bridge.KIND_READY, "chat"), frame
+    g.FOCUS = None                                       # the program typed the line, the chat box closed
+    g.OPENED.text = "/cw Thrall Doomhammer I'll be right back"
+    g.PreSend(g.OPENED)
+    assert not g.PolyglotChatTranslator.ChatPending()
+    g.RunTimers()
+    assert box.HasFocus(box), "WIM's box has the keyboard again"
+    assert not g.PolyglotChatTranslator.BridgeKnownDown()
+
+    # an incoming translation is taken the same way
+    drain(g)
+    key(box, "F12")
+    frame = bridge.decode(screen(g))
+    assert frame and frame.kind == bridge.KIND_READY and g.PolyglotChatTranslator.F.pushOpen is True, frame
+    g.PolyglotChatTranslator.F.HandlePush("[[TFP:999:en]]hallo")
+    assert box.HasFocus(box)
+
+
+def test_fork_empty_wim_box_lets_go_when_it_does_not_hear_the_key():
+    lua, g = _wim_ready()
+    box = _wim_box(lua, g)
+    _wim_send(lua, g, box, "ich bin gleich wieder da")
+    list(g.TIMERS.values())[-1]()                        # 1.5 s later: the translation is still awaited
+    assert g.FOCUS is None, "the keyboard goes back to the game, its key binding works"
+
+
+def test_fork_message_that_did_not_arrive_is_tried_again_and_stays_a_whisper():
+    """The program ran, only this one message was not typed: it is not taken for "not running" (the next try
+    then went out by the dictionary, untranslated), and the whisper comes back as a whisper."""
+    lua, g = _wim_ready()
+    tf = g.PolyglotChatTranslator
+    box = _wim_box(lua, g)
+    _wim_send(lua, g, box, "Fluffige Eichhörnchen jonglieren Weltraumkäse")
+    g.FOCUS = None
+    g.RunTimers()
+    assert g.OPENED.text == "/cw Thrall Doomhammer Fluffige Eichhörnchen jonglieren Weltraumkäse", g.OPENED.text
+    assert not tf.BridgeKnownDown()
+    assert "Enter versucht es noch einmal" in lines(g.NOTES)[-1], lines(g.NOTES)
+    drain(g)
+    # tried again; without an answer this time too the program counts as not running
+    again = g.NewEditBox("PARTY")
+    again.text = "Fluffige Eichhörnchen jonglieren Weltraumkäse"
+    g.PreSend(again)
+    assert again.text == "", "goes to the program again"
+    g.RunTimers()
+    assert tf.BridgeKnownDown()
 
 
 def test_fork_rp_mode_goes_on_in_combat():
