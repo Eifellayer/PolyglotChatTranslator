@@ -169,7 +169,7 @@ UPDATE_LABEL = "Yeni sürüm çıkınca haber ver"
 SHORTCUT_KEY = "shortcut_for"                        # config.json: kısayolların yazıldığı exe
 ADDON_LABEL = "Install or update the game addon..."
 CHECK_LABEL = "Check for a new version now"
-MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "Translate text...", "First steps...", ADDON_LABEL, CHECK_LABEL, None,
+MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "Translate text...", "Setup...", ADDON_LABEL, CHECK_LABEL, None,
                "Temizle", "Tanılama görüntüsü kaydet",
                "Ayar dosyasını aç", None, "Report a bug...", "Suggest an improvement...", None, STARTUP_LABEL, UPDATE_LABEL, SHORTCUT_LABEL, "Gizle (arka planda çalışır)",
                "Tamamen kapat")
@@ -798,7 +798,7 @@ class App:
         self.popup = None
         self._start_hotkey(announce=first_start)
         if first_start:
-            root.after(800, self.open_welcome)           # fork: three steps and one question
+            root.after(800, lambda: self.open_welcome(True))   # fork: the setup, only at the very first start
             self.config["intro_shown"] = True
             try:
                 save_config(self.config)
@@ -1329,8 +1329,8 @@ class App:
         self.hint.configure(text=placeholder(self.config))
         self.hint.place(in_=self.entry, x=theme.px(10), rely=0.5, anchor="w", relwidth=1.0, width=-theme.px(20))
 
-    def open_settings(self, page: str = "translator"):
-        settings.open_settings(self, page)
+    def open_settings(self, page: str = "translator", way: str = ""):
+        settings.open_settings(self, page, way)
 
     def config_saved(self):
         """Ayar penceresinden Kaydet'e basıldı: dosyaya yaz, önbelleği boşalt, durumu göster."""
@@ -1445,22 +1445,41 @@ class App:
         except Exception:  # noqa: BLE001 - a broken window must never stop the program
             logging.exception("translate window")
 
-    def open_welcome(self):
+    def open_welcome(self, first: bool = False):
         try:
-            welcome.open_welcome(self)
+            welcome.open_welcome(self, first)
         except Exception:  # noqa: BLE001 - a broken welcome window must never stop the program
             logging.exception("welcome window")
 
     def choose_online(self) -> None:
-        """Fork, first start: Google Translate, which is the default and needs nothing."""
+        """Fork, setup: Google Translate, which is the default and needs nothing."""
+        if self.config.get("provider") != "google" or self.config.get("local_pending"):
+            # the same as choosing it in the settings: the choices for own messages belong to the local AI
+            self.config.update(service="google", provider="google", offline=False, local_pending=False,
+                               local_model_out="", out_service="", openai_out=None)
+            try:
+                save_config(self.config)
+                self._config_mtime = config_mtime()
+            except OSError:
+                logging.exception("Ayarlar kaydedilemedi")
+            self.translator.clear_cache()
+            self._start_local_ai()                       # stops it
         self._write([(tr("All set. Start World of Warcraft; translations appear in the game chat."), "note")])
 
     def choose_local(self, model: str) -> None:
-        """Fork, first start: download the local AI in the background and switch to it when it is there."""
+        """Fork, setup: download the local AI in the background and switch to it when it is there. Where the
+        local AI is in use already, only the model changes; graphics memory and own messages stay."""
         self.config["local_model"] = model
-        self.config["local_gpu_gb"] = DEFAULT_CONFIG["local_gpu_gb"]
-        self.config["local_model_out"] = ""
-        self.config["local_pending"] = True
+        if self.config.get("service") == "builtin" and self.config.get("provider") == "openai":
+            self._local_choice()
+            self.config["openai"] = localai.settings()
+            if localai.OUT_KEY:
+                self.config["openai_out"] = localai.settings(True)
+            self.translator.clear_cache()
+        else:
+            self.config["local_gpu_gb"] = DEFAULT_CONFIG["local_gpu_gb"]
+            self.config["local_model_out"] = ""
+            self.config["local_pending"] = True
         try:
             save_config(self.config)
             self._config_mtime = config_mtime()
@@ -1468,10 +1487,30 @@ class App:
             logging.exception("Ayarlar kaydedilemedi")
         self._start_local_ai()
 
+    def test_models(self, keys: list, on_progress, on_done) -> None:
+        """Fork: measures downloaded models in the background (setup and settings). on_progress(number,
+        title) and on_done(results) are called in the window's thread; then the chosen model comes back."""
+        def later(action):
+            self.events.put(("done", action))
+
+        def work():
+            results = []
+            try:
+                results = localai.benchmark(translator.system_prompt("en"), keys=keys, progress=lambda number, title:
+                                            later(lambda: on_progress(number, title)))
+            except Exception as exc:  # noqa: BLE001 - said in the window instead of waiting forever
+                logging.exception("speed test")
+                results = [{"key": key, "title": localai.MODELS[key]["title"], "seconds": None, "per_second": None,
+                            "error": str(exc) or type(exc).__name__} for key in keys]
+            finally:
+                later(self._start_local_ai)
+                later(lambda: on_done(results))
+        threading.Thread(target=work, daemon=True, name="local-ai-bench").start()
+
     def _use_local(self) -> None:
         """Switches the translation service to the downloaded local AI."""
         self.config.update(service="builtin", provider="openai", openai=localai.settings(), openai_out=None,
-                           local_pending=False)
+                           offline=True, local_pending=False)   # as in the settings: nothing goes to Google then
         try:
             save_config(self.config)
             self._config_mtime = config_mtime()

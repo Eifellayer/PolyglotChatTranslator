@@ -3053,6 +3053,108 @@ def test_fork_everything_is_in_one_window_and_opens_on_everyday_settings():
     assert window.selected == "start"
 
 
+def _click(widget):
+    widget.scripts.OnClick(widget, "LeftButton")
+
+
+def test_fork_start_page_leads_to_the_channels():
+    lua, g = _fork_boot(", autoIn = true")
+    slash(g, "settings")
+    window = g.PolyglotChatTranslatorFrame
+    assert window.myLanguage.language.text == "Deutsch" and window.gameLanguage.language.text == "Englisch"
+    assert window.channelCount.text == "In 5 von 11 Kanälen an.", window.channelCount.text
+    _click(window.chooseChannels)
+    assert window.selected == "others" and window.title.text == "Fremde Nachrichten"
+    _click(next(c for c in window.chips.values() if c.key == "party"))
+    assert window.channelCount.text == "In 4 von 11 Kanälen an."
+
+
+def _new_player(lua_before=""):
+    """First start of somebody who never had the addon, up to the moment when the setup may open."""
+    lua, g = boot(language="de", translate_all=False, saved="forkDefaults = false")
+    lua.execute("function GetLocale() return 'deDE' end PolyglotChatTranslatorDB = nil " + lua_before)
+    g.FireEvent("ADDON_LOADED", "PolyglotChatTranslator")
+    g.FireEvent("PLAYER_ENTERING_WORLD")
+    g.RunTimers()
+    return lua, g
+
+
+def test_fork_setup_asks_somebody_new_three_questions_once():
+    lua, g = _new_player()
+    window, db = g.PolyglotChatTranslatorFrame, g.PolyglotChatTranslatorDB
+    setup = window.setup
+    assert window.shown and setup.shown and setup.step == 1 and window.title.text == "Welche Sprache sprichst du?"
+    assert not any(page.shown for page in window.pages.values()) and not any(tab.shown for tab in window.tabs.values())
+    cells = lambda: {c.code: c for c in setup.cells.values() if c.shown}
+    assert len(cells()) == 35 and cells()["de"].chosen, "the language of the game is already chosen"
+    _click(cells()["en"])                                # the language to write in must be another one
+    assert (db.offlineMy, db.offlineGame) == ("en", "de") and cells()["en"].chosen and not cells()["de"].chosen
+    _click(cells()["de"])
+    assert (db.offlineMy, db.offlineGame) == ("de", "en")
+    _click(setup.next)
+    assert setup.step == 2 and "de" not in cells() and len(cells()) == 34 and cells()["en"].chosen
+    _click(cells()["ja"])                                # not in the dictionary: may be chosen, the last step says so
+    _click(setup.next)
+    assert setup.step == 3 and setup.next.text == "Fertig" and setup.addonOnly.chosen and "Japanisch" in setup.missing.text
+    assert not setup.get.shown
+    _click(setup.withProgram)
+    assert setup.withProgram.chosen and not setup.addonOnly.chosen and setup.get.shown and setup.missing.text == ""
+    assert "releases/latest" in setup.url.text and "Strg+C" in setup.how.text
+    _click(setup.back)
+    _click({c.code: c for c in setup.cells.values() if c.shown}["fr"])
+    _click(setup.next)
+    _click(setup.addonOnly)
+    assert db.solo and setup.addonOnly.chosen and setup.missing.text == ""
+    _click(setup.next)
+    assert not setup.shown and window.selected == "start" and window.pages.start.shown and window.tabs.start.shown
+    assert db.setupPending is None and (db.offlineMy, db.offlineGame) == ("de", "fr")
+    window.Hide(window)
+    lua.eval("PolyglotChatTranslator.F").OfferSetup()
+    assert not window.shown, "only once"
+    slash(g, "setup")                                    # and again whenever the player wants it
+    assert window.shown and setup.shown and setup.step == 1
+    slash(g, "settings")
+    assert not setup.shown and window.pages.start.shown
+    window.SelectTab("help")
+    _click(window.startSetup)
+    assert setup.shown and not window.pages.help.shown
+
+
+def test_fork_setup_can_be_skipped():
+    lua, g = _new_player()
+    window, db = g.PolyglotChatTranslatorFrame, g.PolyglotChatTranslatorDB
+    _click(window.setup.skip)
+    assert db.setupPending is None and window.selected == "start" and not window.setup.shown
+    assert (db.offlineMy, db.offlineGame) == ("de", "en") and not db.solo
+
+
+def test_fork_setup_stays_away_from_fights_and_from_players_who_had_the_addon():
+    lua, g = _fork_boot(", autoIn = true")
+    g.FireEvent("PLAYER_ENTERING_WORLD")
+    g.RunTimers()
+    assert not g.PolyglotChatTranslatorDB.setupPending and not (g.PolyglotChatTranslatorFrame and g.PolyglotChatTranslatorFrame.shown)
+
+    lua, g = _new_player("function InCombatLockdown() return true end")
+    db = g.PolyglotChatTranslatorDB
+    assert db.setupPending and not (g.PolyglotChatTranslatorFrame and g.PolyglotChatTranslatorFrame.shown), "not in a fight"
+    lua.execute("function InCombatLockdown() return false end")
+    g.FireEvent("PLAYER_REGEN_ENABLED")
+    window = g.PolyglotChatTranslatorFrame
+    assert window.shown and window.setup.shown
+    _click(window.setup.next)
+    lua.execute("function InCombatLockdown() return true end")
+    g.FireEvent("PLAYER_REGEN_DISABLED")                 # a fight begins: out of the way, back at the same step
+    window.hooks.OnHide(window)
+    assert not window.shown and db.setupPending
+    lua.execute("function InCombatLockdown() return false end")
+    g.FireEvent("PLAYER_REGEN_ENABLED")
+    assert window.shown and window.setup.shown and window.setup.step == 2
+    window.Hide(window)                                  # closed by the player: does not come back by itself
+    window.hooks.OnHide(window)
+    g.FireEvent("PLAYER_REGEN_ENABLED")
+    assert not window.shown and db.setupPending is None
+
+
 def test_fork_each_channel_can_be_chosen():
     lua, g = _fork_boot(", autoIn = true")
     f, db = lua.eval("PolyglotChatTranslator.F"), g.PolyglotChatTranslatorDB
@@ -4048,6 +4150,7 @@ def test_fork_first_start_choices_and_local_ai_switch():
                 break
             _t.sleep(0.02)
         assert app.config["service"] == "builtin" and app.config["provider"] == "openai"
+        assert app.config["offline"] is True, "what is written stays on this computer, as the setup says"
         assert app.config["local_pending"] is False and saved[-1]["service"] == "builtin"
         assert started, "the local AI is started without another click"
         # a failed download leaves Google in place and says how to go on
@@ -4060,11 +4163,86 @@ def test_fork_first_start_choices_and_local_ai_switch():
         (main.save_config, main.config_mtime, la.installed_all, la.setup_start, la.start, la.stop, la.missing_mb) = real
     i18n = sys.modules.get("i18n") or __import__("i18n")
     welcome = __import__("welcome")
-    for text in welcome.STEPS + ("How do you want to translate?", "First steps",
-                                 "Start right away (Google Translate, free)",
-                                 "Without internet (built-in AI, downloads about {} GB once)"):
+    for text in welcome.STEPS + welcome.PAGES + tuple(welcome.VERDICTS.values()) + ("Setup", "Setup..."):
         assert text in i18n.DE, text
-    assert welcome.LOCAL_MODEL in la.MODELS
+
+
+def test_fork_setup_suggests_a_model_that_fits_the_computer():
+    """The setup looks at graphics card, memory and processor. The result is only an estimate, but it must
+    never suggest a model that cannot run, and say plainly when an online service is the better choice."""
+    _bridge_main()
+    hardware = __import__("hardware")
+
+    def pc(gpu, ram, threads=16, disk=500):
+        return {"card": "x", "gpu_gb": gpu, "ram_gb": ram, "threads": threads, "disk_gb": disk}
+    assert hardware.suggest(pc(7.8, 32)) == "g4-e4b" and hardware.verdict("g4-e4b", pc(7.8, 32)) == "fast"
+    assert hardware.suggest(pc(11.8, 32)) == "g4-12b", "enough graphics memory: the model that translates better"
+    assert hardware.suggest(pc(0.1, 32)) == "g4-e4b", "no graphics card, but a strong processor"
+    assert hardware.suggest(pc(0.1, 16, 4)) == "" and hardware.suggest(pc(0.1, 8)) == "", "Google is better here"
+    assert hardware.verdict("g4-26b", pc(7.8, 16)) == "big" and hardware.verdict("g4-12b", pc(7.8, 32)) == "slow"
+    unknown = {"card": "", "gpu_gb": None, "ram_gb": None, "threads": 4, "disk_gb": None}
+    assert hardware.suggest(unknown) == "" and hardware.room("g4-26b", unknown)
+    assert not hardware.room("g4-e4b", pc(8, 32, disk=6)) and hardware.room("g4-e4b", pc(8, 32, disk=8))
+    assert hardware.smaller("g4-12b") == "g4-e4b" and hardware.smaller("g4-e2b") == ""
+    assert hardware.look()["threads"] >= 1, "the check itself never fails, also where nothing can be read"
+
+
+def test_fork_setup_opened_again_keeps_the_other_choices():
+    """Who already uses the local AI changes only the model; Google switches the local AI off."""
+    from types import SimpleNamespace
+    main = _bridge_main()
+    la = main.localai
+    started = []
+    config = json.loads(json.dumps(main.DEFAULT_CONFIG))
+    config.update(service="builtin", provider="openai", local_model="g4-e4b", local_gpu_gb=3, out_service="claude",
+                  out_api_key="k", openai_out={"model": "c"})
+    app = SimpleNamespace(config=config, _write=lambda parts: None, translator=SimpleNamespace(clear_cache=lambda: None),
+                          _start_local_ai=lambda: started.append(1))
+    for name in ("choose_local", "choose_online", "_local_choice"):
+        setattr(app, name, getattr(main.App, name).__get__(app))
+    real = (main.save_config, main.config_mtime)
+    main.save_config, main.config_mtime = (lambda config: None), (lambda: 0)
+    try:
+        app.choose_local("g4-12b")
+        assert config["local_model"] == "g4-12b" and config["local_gpu_gb"] == 3 and not config["local_pending"]
+        assert config["out_service"] == "claude" and config["openai_out"] == {"model": "c"}
+        assert config["openai"]["model"] == la.MODEL_NAME and "12b" in la.MODEL_NAME, "the new model is asked for"
+        app.choose_online()
+        assert config["provider"] == "google" and config["out_service"] == "" and config["out_api_key"] == "k"
+        assert len(started) == 2
+        app.choose_online()
+        assert len(started) == 2, "nothing changes where Google translates already"
+    finally:
+        (main.save_config, main.config_mtime) = real
+        la.select(la.DEFAULT_MODEL)
+
+
+def test_fork_speed_test_always_answers_and_brings_the_model_back():
+    """Setup and settings wait for the answer of the speed test: it must come after an error as well."""
+    import time as _t
+    from types import SimpleNamespace
+    main = _bridge_main()
+    la = main.localai
+    said, back = [], []
+    app = SimpleNamespace(events=SimpleNamespace(put=lambda item: item[1]()), _start_local_ai=lambda: back.append(1))
+    real = la.benchmark
+
+    def broken(system, root=None, progress=None, keys=None):
+        progress(0, "Gemma 4 E4B")
+        raise RuntimeError("no card")
+    for run, expected in ((lambda system, root=None, progress=None, keys=None: [{"key": keys[0], "seconds": 1.0}], ""),
+                          (broken, "no card")):
+        la.benchmark, results = run, []
+        try:
+            main.App.test_models(app, ["g4-e4b"], lambda number, title: said.append((number, title)), results.append)
+            for _ in range(100):
+                if results:
+                    break
+                _t.sleep(0.02)
+        finally:
+            la.benchmark = real
+        assert results and results[0][0]["key"] == "g4-e4b" and results[0][0].get("error", "") == expected, results
+    assert said == [(0, "Gemma 4 E4B")] and len(back) == 2
 
 
 def test_fork_addon_welcomes_once_and_says_plainly_when_the_program_is_missing():
