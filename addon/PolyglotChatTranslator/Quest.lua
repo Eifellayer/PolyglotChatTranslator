@@ -16,6 +16,7 @@
 local TF = _G.PolyglotChatTranslator
 local T = TF.T
 local ui = TF.ui
+if not ui then return end                              -- fork: UI.lua waits for a restart of the game
 
 local PANEL_WIDTH, PANEL_HEIGHT = 340, 420
 local TEXT_SIZE = 14
