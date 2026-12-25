@@ -1,4 +1,4 @@
-"""Cuts the round emblem of the Windows program out of the project's own logo: app/assets/emblem.png
+"""Draws the round emblem of the Windows program (make_emblem.py): app/assets/emblem.png
 
 The program reduces it to the size it needs (app/shapes.py). Run: python docs/logo/make_program_art.py
 """
@@ -9,14 +9,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(ROOT, "app")]
 
-import make_menu_art  # noqa: E402
+import make_emblem  # noqa: E402
 import shapes  # noqa: E402
 
 SIZE = 184
 
 
 def main():
-    image = make_menu_art.emblem(SIZE)
+    image = make_emblem.emblem(SIZE)
     data, line = image.tobytes(), SIZE * 4
     os.makedirs(os.path.join(ROOT, "app", "assets"), exist_ok=True)
     with open(os.path.join(ROOT, "app", "assets", "emblem.png"), "wb") as f:
