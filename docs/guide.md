@@ -1,3 +1,5 @@
+<p align="center"><img src="logo/projektlogo.png" width="220" alt="Polyglot Chat Translator logo"></p>
+
 # Guide
 
 [Deutsche Fassung](anleitung.md) · [Back to the overview (German)](../README.md)
