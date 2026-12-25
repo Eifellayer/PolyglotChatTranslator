@@ -575,9 +575,16 @@ end
 -- kendi mesajınızdaki bilinmeyen sözcük çoğunlukla bir ad değil, sözlükte olmayan bir sözcüktür
 -- ("kılıç satan var mı" -> "anyone selling kılıç" gönderilmez, mesaj yazıldığı gibi gider).
 local OUTGOING_FULL = 0.8
+-- Fork: the language an own message is written in. It is "my language", unless that is also the language to
+-- write in (someone who reads German chat in English types German all the same): then the text itself decides.
+function F.OwnSource(text, target)
+    if DB.offlineMy ~= target then return DB.offlineMy end
+    return TF.Offline.Detect(text, target) or target
+end
+
 local function OfflineToGame(text)
     if not (TF.Offline and DB) then return nil, 0 end
-    return TF.Offline.Translate(text, DB.offlineMy, DB.offlineGame)
+    return TF.Offline.Translate(text, F.OwnSource(text, DB.offlineGame), DB.offlineGame)
 end
 TF.OfflineToGame = OfflineToGame
 
@@ -2029,7 +2036,9 @@ local function OfflineSend(box, text, target, prefix)
         Print(TF.LanguageName(missing) .. T(" çevrimdışı sözlükte yok; mesajınız yazıldığı gibi gönderildi."))
         return
     end
-    local result, coverage, _, unknown, loose = TF.Offline.Translate(text, DB.offlineMy, target)
+    local from = F.OwnSource(text, target)
+    if from == target then return end                 -- Fork: already in that language, goes out as typed
+    local result, coverage, _, unknown, loose = TF.Offline.Translate(text, from, target)
     if result and coverage >= OUTGOING_FULL and TF.Offline.Whole(loose) then
         F.LogDictionary("own", target, text, result)
         if F.ReviewWanted() and prefix then F.Review(box, prefix, result) return end

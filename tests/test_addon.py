@@ -6226,6 +6226,31 @@ def test_fork_addon_alone_translates_with_the_dictionary():
     assert not f.Standalone() and g.PolyglotChatTranslatorDB.autoInPublic is False
 
 
+def test_fork_own_german_is_translated_while_reading_in_english():
+    """Reading and writing are both English: what is typed in German still goes out in English."""
+    lua, g = _fork_boot(ALONE + ', offlineMy = "en", offlineGame = "en"')
+    tf = g.PolyglotChatTranslator
+    db = g.PolyglotChatTranslatorDB
+    db.offlineMy, db.offlineGame = "en", "en"
+    first = lambda text: lua.eval("function(f, t) return (f(t)) end")(tf.OfflineToGame, text)
+    assert first("können ja, wollen nein") == "can do, but don't want to"
+    assert first("suche tank für kloster") == "need tank for scarlet monastery"
+    assert first("wait for me") == "wait for me", "already English"
+    assert tf.F.OwnSource("thanks guys", "en") == "en"
+    db.offlineMy = "de"
+    assert tf.F.OwnSource("ok", "en") == "de", "a language that was chosen stays"
+
+
+def test_fork_dictionary_does_not_bend_common_words():
+    lua, g = _fork_boot(ALONE)
+    offline = g.PolyglotChatTranslator.Offline
+    run = lua.eval("function(f, t) local r, _, _, _, l = f(t, 'de', 'en') return { r, l } end")
+    assert "cook" not in run(offline.Translate, "vor zwei wochen")[1].lower()
+    assert "linen" not in run(offline.Translate, "ich habe keinen")[1].lower()
+    assert offline.Whole(run(offline.Translate, "der Bettler ist ein Verbrecher")[2]) is False, "nouns are not names"
+    assert offline.Whole(run(offline.Translate, "hallo Anna")[2]) is True
+
+
 def test_fork_solo_switch_plays_without_the_program():
     lua, g = _fork_boot("")
     f = lua.eval("PolyglotChatTranslator.F")

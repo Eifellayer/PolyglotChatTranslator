@@ -354,6 +354,7 @@ end
 local function Fuzzy(lang, word)
     local length = CharCount(word)
     if length < 6 then return nil end
+    local head = word:match("^" .. UTF8_CHAR)            -- Fork: "wochen" is not "kochen", "keinen" not "leinen"
     local tries = { word }
     local last = word:match(UTF8_CHAR .. "$")
     if STEM_VOWELS[last] then tries[2] = word:sub(1, #word - #last) end
@@ -362,7 +363,7 @@ local function Fuzzy(lang, word)
         local tryLength = CharCount(try)
         for variant, concept in pairs(stems[lang]) do
             local variantLength = CharCount(variant)
-            if variantLength >= 6 then
+            if variantLength >= 6 and variant:sub(1, #head) == head then
                 local limit = math.min(tryLength, variantLength) >= 8 and 2 or 1
                 local d = Distance(try, variant, limit)
                 if d <= limit and (not bestDistance or d < bestDistance
@@ -608,6 +609,8 @@ local function Render(tokens, seps, a, b, from, to, templates, stats, slot)
                 -- Kalıbın %s'si dışındaki bilinmeyen sözcük cümlenin anlamını bozar ("bu mob hits zor");
                 -- %s'deki çoğunlukla bir yer ya da eşya adıdır ("crossroads tarafına git").
                 if not slot then stats.loose = stats.loose + 1 end
+            elseif name and not (token.p or token.num or slot) then
+                stats.names = stats.names + 1
             end
             i = i + 1
         end
@@ -633,9 +636,11 @@ function Offline.Translate(text, from, to)
     local protected, saved = Protect(text)
     local tokens, seps = Tokenize(protected)
     if #tokens == 0 then return nil, 0, {} end
-    local stats = { known = 0, unknown = 0, loose = 0, glosses = {}, pieces = 0, joins = 0 }
+    local stats = { known = 0, unknown = 0, loose = 0, glosses = {}, pieces = 0, joins = 0, names = 0 }
     local body = Render(tokens, seps, 1, #tokens, from, to, true, stats)
     if stats.known == 0 then return nil, 0, {}, stats.unknown, stats.loose, false end
+    -- Fork: German writes every noun with a capital letter, so several unknown ones are hardly all names
+    if from == "de" and stats.names >= 2 then stats.loose = stats.loose + stats.names end
     local result = Restore(seps[1] .. body .. seps[#tokens + 1], saved)
     for _, pair in ipairs(stats.glosses) do pair[1] = Restore(pair[1], saved) end
     local phrase = stats.unknown == 0 and stats.loose == 0 and stats.joins == 0 and #tokens <= PHRASE_WORDS
@@ -670,7 +675,7 @@ function Offline.Detect(text, prefer)
     local best, bestScore, tied = nil, 0, {}
     for _, lang in ipairs(Offline.LANGS) do
         if (lang == "ru") == cyrillic then
-            local stats = { known = 0, unknown = 0, loose = 0, glosses = {}, pieces = 0, joins = 0 }
+            local stats = { known = 0, unknown = 0, loose = 0, glosses = {}, pieces = 0, joins = 0, names = 0 }
             Render(tokens, seps, 1, #tokens, lang, lang, true, stats)
             local score = stats.known
             for _, letter in ipairs(HINTS[lang] or {}) do

@@ -2,6 +2,14 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.61 – Mehr Stadtchat im Wörterbuch
+
+- Wer Lesen und Schreiben auf dieselbe Sprache gestellt hat, zum Beispiel beides Englisch, aber auf Deutsch tippt, bekommt die eigene Nachricht vom Wörterbuch jetzt trotzdem übersetzt. Bisher ging sie ohne Hinweis so raus, wie sie getippt war.
+- Rund 50 neue Einträge in acht Sprachen für Verzauberer, Schließkassetten, Wasser vom Magier, Grüße und Geplauder im Stadtchat.
+- Die Suche nach Tippfehlern verbiegt weniger gewöhnliche Wörter: Aus „Wochen“ wird nicht mehr „kochen“, aus „keinen“ nicht mehr „Leinen“.
+- Deutsche Zeilen mit mehreren unbekannten Hauptwörtern gelten nicht mehr als fertig übersetzt. Dann stehen die bekannten Wörter da statt eines halben Satzes.
+- Die Änderungen betreffen nur das Addon und das Wörterbuch. Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
+
 ## 1.0.60 – Extra-Fenster nur unter der Maus
 
 - Neuer Schalter auf der Seite „Fremde Nachrichten“: „Extra-Fenster nur unter der Maus zeigen“. Ist er an, öffnen neue Übersetzungen das Fenster nicht mehr. Es erscheint, wenn die Maus kurz auf seiner Stelle ruht, und blendet sich aus, sobald sie weg ist. Die Übersetzungen werden solange gesammelt, und Klicks gehen durch die leere Stelle hindurch ins Spiel. Beim Drehen der Kamera geht es nicht auf. Ohne den Schalter bleibt alles wie bisher.
