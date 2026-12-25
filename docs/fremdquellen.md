@@ -46,7 +46,16 @@ Das Programm wird mit PyInstaller gebaut und bringt deshalb die Python-Laufzeit 
 | [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python) (`anthropic`, für Claude) | Apache-2.0 | Weitergabe erlaubt, Hinweis in THIRD-PARTY-NOTICES.txt |
 | Pakete des SDK: annotated-types, anyio, docstring_parser, h11, jiter, pydantic, pydantic_core, truststore, typing-inspection (MIT); httpcore2, httpx2, idna (BSD-3-Clause); sniffio (MIT oder Apache-2.0); opentelemetry-api (Apache-2.0); typing_extensions (PSF-2.0) | siehe links | Alle erlauben die Weitergabe, keine GPL |
 
-Das Logo und die Symbole sind mit `docs/logo/*.py` selbst gezeichnet; es sind keine fremden Bilder enthalten. Das runde Emblem des Programms (`app/assets/emblem.png`) ist ein Ausschnitt des eigenen Logos (`docs/logo/make_program_art.py`), die Formen der Fenster rechnet `app/shapes.py` selbst aus.
+Das Logo im Programm und die Symbole sind mit `docs/logo/*.py` selbst gezeichnet; Addon und Programm enthalten keine fremden Bilder. Das runde Emblem des Programms (`app/assets/emblem.png`) ist ein Ausschnitt des eigenen Logos (`docs/logo/make_program_art.py`), die Formen der Fenster rechnet `app/shapes.py` selbst aus.
+
+## Bilder für die Projektseiten
+
+Nur in der Dokumentation und auf den Projektseiten, nicht im Addon und nicht im Programm.
+
+| Bild | Herkunft |
+| --- | --- |
+| Projektlogo (`docs/logo/projektlogo.png`) | Vom Projektinhaber mit ChatGPT (OpenAI) erzeugt, nur verkleinert |
+| Titelbild (`docs/logo/titelbild.jpg`) | Vom Projektinhaber mit ChatGPT (OpenAI) erzeugt; Emblem und Schriftzug aus dem Projektlogo eingesetzt |
 
 ## Zur Laufzeit geladen (nicht im Repository, nicht im Setup)
 

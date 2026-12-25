@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo/polyglot-logo.png" width="180" alt="Logo von Polyglot Chat Translator"></p>
+<p align="center"><img src="docs/logo/titelbild.jpg" alt="Polyglot Chat Translator: Eine Elfe sagt am Lagerfeuer „Hallo!“, ihr Gegenüber „Hello!“"></p>
 
 # Polyglot Chat Translator
 

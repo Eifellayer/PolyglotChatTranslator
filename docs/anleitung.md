@@ -1,3 +1,5 @@
+<p align="center"><img src="logo/projektlogo.png" width="220" alt="Logo von Polyglot Chat Translator"></p>
+
 # Anleitung
 
 [English version](guide.md) · [Zurück zur Übersicht](../README.md)
