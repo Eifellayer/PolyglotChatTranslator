@@ -2,6 +2,11 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.60 – Extra-Fenster nur unter der Maus
+
+- Neuer Schalter auf der Seite „Fremde Nachrichten“: „Extra-Fenster nur unter der Maus zeigen“. Ist er an, öffnen neue Übersetzungen das Fenster nicht mehr. Es erscheint, wenn die Maus kurz auf seiner Stelle ruht, und blendet sich aus, sobald sie weg ist. Die Übersetzungen werden solange gesammelt, und Klicks gehen durch die leere Stelle hindurch ins Spiel. Beim Drehen der Kamera geht es nicht auf. Ohne den Schalter bleibt alles wie bisher.
+- Nach dem Update von 1.0.58 oder 1.0.59 reicht `/reload`.
+
 ## 1.0.59 – Einrichtung beim ersten Start, ruhigere Startseite
 
 ### Addon

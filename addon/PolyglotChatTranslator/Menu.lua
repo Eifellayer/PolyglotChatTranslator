@@ -325,6 +325,10 @@ local function BuildOthers(page)
     end)
     frame.hideAfter:SetPoint("LEFT", frame.hideLabel, "RIGHT", 10, 0)
     ui.AddTip(frame.hideAfter, { T("How long the extra window stays"), T("Click to change. While the mouse is over it, it does not hide.") })
+    frame.hover = select(2, Row(page, y - 42, T("Show the extra window only under the mouse"),
+        T("To read the translations, move the mouse to its place."), "windowHover"))
+    frame.hover.locked, frame.hover.refuse = function() return not TF.GetSetting("showWindow") end, function() end
+    frame.hover.words = function() end
 end
 
 --------------------------------------------------------------------------------------------
@@ -1012,8 +1016,9 @@ local function Refresh()
     frame.channelCount:SetText(T("On in %d of %d channels."):format(ticked, #F.CHANNELS))
     frame.gameLanguage.note:SetText(TF.GetSetting("auto") and T("How your messages are sent.") or T("With Shift+Enter. Enter sends as typed."))
     frame.hideAfter:SetText(HideText())
-    frame.hideAfter:SetOn(TF.GetSetting("showWindow"))
-    frame.hideLabel:SetAlpha(TF.GetSetting("showWindow") and 1 or 0.45)
+    local timed = TF.GetSetting("showWindow") and not TF.Window.HoverOnly()
+    frame.hideAfter:SetOn(timed)
+    frame.hideLabel:SetAlpha(timed and 1 or 0.45)
     RefreshBridge()
     frame.setup:Refresh()
     frame.RefreshPages()

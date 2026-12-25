@@ -81,6 +81,13 @@ function W.Build()
         SavePlace(frame)
     end)
     frame:SetScript("OnUpdate", W.Tick)
+    -- Same place and size as the window, always there, without a picture and without the mouse: clicks go through
+    -- it to the game. It only looks where the pointer is.
+    local zone = CreateFrame("Frame", nil, UIParent)
+    zone:SetAllPoints(frame)
+    zone:EnableMouse(false)
+    zone:SetScript("OnUpdate", W.Watch)
+    W.zone = zone
     W.history = W.history or {}
     frame:Hide()                                         -- the first translation or /pct window shows it
     return frame
@@ -89,10 +96,19 @@ end
 -- The window hides by itself some seconds after the last translation (DB.windowHide, 0: it stays) and comes back
 -- with the next one. Hidden means really hidden: it catches no clicks, and its lines are kept. While the mouse
 -- is over it, the time starts again.
+--
+-- "Only under the mouse" (DB.windowHover): new translations are collected without opening the window. It appears
+-- when the pointer rests on its place and hides soon after the pointer has left.
 W.HIDE_DEFAULT, W.FADE = 20, 1.5
+W.REST, W.LEAVE = 0.2, 1                                 -- seconds: pointer on the place, pointer gone
+W.PEEK = 5                                               -- ... opened with /pct window
 function W.HideAfter()
     local seconds = TF.GetSetting("windowHide")
     return type(seconds) == "number" and seconds or W.HIDE_DEFAULT
+end
+
+function W.HoverOnly()
+    return TF.GetSetting("showWindow") and TF.GetSetting("windowHover") and true or false
 end
 
 function W.Touch()
@@ -101,7 +117,7 @@ function W.Touch()
 end
 
 function W.Tick(frame, elapsed)
-    local after = W.HideAfter()
+    local after = W.HoverOnly() and W.LEAVE or W.HideAfter()
     if after == 0 or frame:IsMouseOver() then return W.Touch() end
     W.idle = (W.idle or 0) + elapsed
     if W.idle >= after + W.FADE then
@@ -112,12 +128,36 @@ function W.Tick(frame, elapsed)
     end
 end
 
--- Adds one translated line; opens the window if it was closed. Returns true when shown here.
+-- Runs all the time, so it does next to nothing unless the window waits for the pointer. Turning the camera or
+-- dragging something across does not open it, and after the cross was clicked the pointer has to leave first.
+function W.Watch(zone, elapsed)
+    if W.frame:IsShown() or not W.HoverOnly() then
+        W.rest, W.left = 0, false
+        return
+    end
+    if not zone:IsMouseOver() then
+        W.rest, W.left = 0, true
+        return
+    end
+    if not W.left then return end
+    if (IsMouselooking and IsMouselooking()) or (IsMouseButtonDown and IsMouseButtonDown()) then
+        W.rest = 0
+        return
+    end
+    W.rest = (W.rest or 0) + elapsed
+    if W.rest >= W.REST then
+        W.Touch()
+        W.frame:Show()
+    end
+end
+
+-- Adds one translated line; opens the window if it was closed. Returns true when it was taken.
 function W.Add(text)
     local frame = W.Build()
     W.history[#W.history + 1] = text
     if #W.history > W.MAX_LINES then table.remove(W.history, 1) end
     W.lines:AddMessage(text)
+    if W.HoverOnly() then return true end                -- waits for the pointer
     W.Touch()
     if not frame:IsShown() then frame:Show() end
     return true
@@ -126,5 +166,6 @@ end
 function W.Toggle()
     local frame = W.Build()
     W.Touch()
+    if W.HoverOnly() then W.idle = -W.PEEK end           -- time to get there with the pointer
     if frame:IsShown() then frame:Hide() else frame:Show() end
 end

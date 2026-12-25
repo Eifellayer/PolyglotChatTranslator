@@ -3341,6 +3341,72 @@ def test_fork_extra_window_is_the_default_and_hides_by_itself():
     assert frame.shown, "0: it stays"
 
 
+def test_fork_extra_window_can_wait_for_the_mouse():
+    lua, g = boot(language="de", translate_all=False, saved=FORK + ", showWindow = true, windowHover = true")
+    db, w = g.PolyglotChatTranslatorDB, g.PolyglotChatTranslator.Window
+    assert w.Add("eins")
+    frame, zone = w.frame, w.zone
+    look = lambda seconds: zone.scripts.OnUpdate(zone, seconds)
+    tick = lambda seconds: frame.scripts.OnUpdate(frame, seconds)
+    look(1)
+    assert not frame.shown and lines(w.history) == ["eins"], "collected, not opened"
+    zone.mouseOver = True
+    look(0.1)
+    assert not frame.shown, "the pointer only passes by"
+    lua.execute("function IsMouselooking() return true end")
+    look(5)
+    assert not frame.shown, "the camera is being turned"
+    lua.execute("function IsMouselooking() return false end")
+    look(0.25)
+    assert frame.shown
+    frame.mouseOver = True
+    tick(60)
+    w.Add("zwei")
+    assert frame.shown and len(lines(w.history)) == 2
+    frame.mouseOver = zone.mouseOver = False
+    w.idle = 0
+    tick(0.9)
+    w.Add("drei")                                        # does not keep it open
+    tick(1.7)
+    assert not frame.shown
+    look(0.1)
+    zone.mouseOver = True
+    look(0.25)
+    assert frame.shown
+    look(0.1)
+    frame.Hide(frame)                                    # the cross: the pointer is still there
+    look(5)
+    assert not frame.shown
+    zone.mouseOver = False
+    look(0.1)
+    zone.mouseOver = True
+    look(0.25)
+    assert frame.shown
+    frame.Hide(frame)
+    zone.mouseOver = False
+    slash(g, "window")                                   # opened by command: stays long enough to get there
+    tick(5)
+    assert frame.shown
+    tick(3)
+    assert not frame.shown
+
+    slash(g, "settings")
+    menu = g.PolyglotChatTranslatorFrame
+    assert menu.hover.value and not menu.hideAfter.on
+    _click(menu.hover)
+    assert not db.windowHover and menu.hideAfter.on
+    w.Add("vier")
+    assert frame.shown, "switched off: opens with a new translation as before"
+    frame.Hide(frame)
+    look(0.1)
+    zone.mouseOver = True
+    look(5)
+    assert not frame.shown
+    db.showWindow = False
+    _click(menu.hover)
+    assert not db.windowHover, "without the window there is nothing to switch"
+
+
 def test_fork_extra_window_stays_off_when_switched_off():
     lua, g = boot(language="de", translate_all=False, saved=FORK + ", showWindow = false")
     assert g.PolyglotChatTranslatorDB.showWindow is False
