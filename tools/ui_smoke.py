@@ -72,6 +72,34 @@ def main() -> None:
     os._exit(0)                                           # background threads of the program do not hold us
 
 
+def speed(app) -> None:
+    """How long the settings take to open, change pages and redraw. Shown as a note of the build."""
+    root, found = app.root, []
+
+    def took(name: str, action, times: int = 1) -> None:
+        start = time.perf_counter()
+        for _ in range(times):
+            action()
+            root.update()
+        found.append(f"{name} {(time.perf_counter() - start) * 1000 / times:.0f}")
+    took("open", app.open_settings)
+    pages = app.settings_window.settings_pages
+    for page in pages.pages:                              # the first time includes drawing the pictures
+        took("first-" + page, lambda: pages.show(page))
+    for page in pages.pages:
+        took(page, lambda: pages.show(page))
+    pages.show("translator")
+    ways = [w for w in descendants(pages.pages["translator"]) if w.winfo_class() == "TRadiobutton"]
+    for number in (2, 1, 0):
+        took(f"way{number}", ways[number].invoke)
+    took("scroll", lambda: pages.view.yview_scroll(1, "units"), 3)
+    app.settings_window.destroy()
+    took("open-again", app.open_settings)
+    app.settings_window.destroy()
+    app.settings_window = None
+    print(("::notice title=Milliseconds::" if os.environ.get("GITHUB_ACTIONS") else "ms: ") + ", ".join(found))
+
+
 def real_program() -> None:
     """The real program window: open the settings and press Save in every language, redraw the menu, open
     the first-steps window. Any error in a button or timer fails the build (a Save that raised once left
@@ -109,6 +137,8 @@ def real_program() -> None:
     app._show("привет, ты ещё здесь?", "hallo, bist du noch da?", None, "[Flüstern] Fremder Spieler",
               "incoming", None, "de")
 
+    speed(app)
+    assert not errors, errors
     for language in ("de", "en", "tr", "de"):
         i18n.set_language(language)                       # the window opens in it and Save keeps it
         app.open_settings()
