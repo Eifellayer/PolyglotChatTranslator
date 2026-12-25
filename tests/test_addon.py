@@ -5632,6 +5632,21 @@ def test_fork_rp_button_on_the_chat_bar():
     assert db.rpMode is True, "the button and /pct rp switch the same setting"
 
 
+def test_fork_menu_button_on_the_chat_bar():
+    """The button "Menu" next to the chat opens and closes the window with all settings, also while the
+    translator is off (then the language buttons are gone)."""
+    lua, g = _fork_boot(', uiLanguage = "de"')
+    tf, bar = g.PolyglotChatTranslator, g.PolyglotChatTranslatorChatBar
+    assert bar.menu.label.text == "Menü" and bar.menu.shown
+    tf.SetActive(False)
+    assert bar.menu.shown
+    bar.menu.scripts.OnClick(bar.menu, "LeftButton")
+    window = g.PolyglotChatTranslatorFrame
+    assert window.shown
+    bar.menu.scripts.OnClick(bar.menu, "LeftButton")
+    assert not window.shown
+
+
 def test_fork_slow_graphics_card_is_given_up_by_itself():
     """Next to the game a model on the graphics card read a line at 3 tokens a second (Windows had moved
     it into normal memory). Two slow answers out of three: half the graphics memory, then none, each with

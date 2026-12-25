@@ -2,13 +2,19 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.62 – Menü-Knopf neben dem Chat
+
+- Neben dem Chat gibt es jetzt den Knopf „Menü“. Er öffnet und schließt das Fenster mit allen Einstellungen. Bisher ging das nur mit `/pct`, über die Minikarte oder mit einem Rechtsklick auf die Symbole.
+- Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
+
 ## 1.0.61 – Mehr Stadtchat im Wörterbuch
 
 - Wer Lesen und Schreiben auf dieselbe Sprache gestellt hat, zum Beispiel beides Englisch, aber auf Deutsch tippt, bekommt die eigene Nachricht vom Wörterbuch jetzt trotzdem übersetzt. Bisher ging sie ohne Hinweis so raus, wie sie getippt war.
 - Rund 50 neue Einträge in acht Sprachen für Verzauberer, Schließkassetten, Wasser vom Magier, Grüße und Geplauder im Stadtchat.
 - Die Suche nach Tippfehlern verbiegt weniger gewöhnliche Wörter: Aus „Wochen“ wird nicht mehr „kochen“, aus „keinen“ nicht mehr „Leinen“.
 - Deutsche Zeilen mit mehreren unbekannten Hauptwörtern gelten nicht mehr als fertig übersetzt. Dann stehen die bekannten Wörter da statt eines halben Satzes.
-- Die Änderungen betreffen nur das Addon und das Wörterbuch. Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
+- Neues Emblem im Menü, im Windows-Programm und als Symbol der Exe, passend zum neuen Logo. Es ist auch klein gut lesbar.
+- Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
 
 ## 1.0.60 – Extra-Fenster nur unter der Maus
 

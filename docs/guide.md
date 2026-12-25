@@ -93,6 +93,7 @@ The public channels (Trade, General, Group search) and yells are on with the add
 Small buttons sit next to the chat. They show while the mouse is over them or you are typing.
 
 - **Choose a language:** click a language button, for example `DE`. From then on, Enter sends your message translated. Your own language means: send as typed.
+- **All settings:** the button “Menu” opens and closes the window with all settings.
 - **The other way, once:** Shift+Enter does the opposite. While translating is off it sends translated, while it is on it sends as typed.
 - **Always as typed:** start the message with `!`.
 - **Whispers:** the addon remembers the language somebody wrote to you in and answers in that language.
