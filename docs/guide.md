@@ -131,6 +131,8 @@ Gold always stands for your own language, blue for the other one.
 
 The window shows the original and the translation as speech bubbles. You can write at the bottom. Right-click a translation to correct it, and your version is used from then on.
 
+When you close the game, the window goes away after a few seconds. The program waits in the background, and the window is back the next time the game starts. Without the game, open it with a double-click on the icon. To end the program, right-click the window and choose “Quit”.
+
 ![Program window with speech bubbles](screenshots/programm-en.png)
 
 In the settings, the page "Translator" offers three ways:

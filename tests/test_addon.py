@@ -6453,6 +6453,80 @@ def test_fork_test_build_says_what_an_update_does():
         main.updates.test_build, main.updates.installed_by_setup = keep
 
 
+def _following_app(main, with_game):
+    """The window logic of App without Tk: what the window does ends up in seen."""
+    app, seen = main.App.__new__(main.App), []
+    app.with_game = app._show_with_game = app.hidden = with_game
+    app._game_seen, app._game_gone, app.hwnd = False, None, 1
+
+    def put(hidden):
+        app.hidden = hidden
+        seen.append("hide" if hidden else "show")
+    app.hide, app.show = lambda: put(True), lambda: put(False)
+
+    def close_game():
+        before = len(seen)
+        app._follow_game(False)
+        app._put_away()
+        assert len(seen) == before, "not at once: the window may be back in a second"
+        app._game_gone -= main.GAME_GONE_SECONDS + 1
+        app._put_away()
+    return app, seen, close_game
+
+
+def test_the_window_is_only_open_while_the_game_runs():
+    main = _bridge_main()
+    keep, front = main._user32, [2]
+    main._user32 = _types_ns(GetForegroundWindow=lambda: front[0])
+    try:
+        # started by hand before the game: open until the game closes, and back with the next game
+        app, seen, close_game = _following_app(main, with_game=False)
+        app._follow_game(False)
+        app._put_away()
+        assert not seen, "a window opened by hand stays open without the game"
+        app._follow_game(True)
+        assert not seen
+        close_game()
+        assert seen == ["hide"]
+        app._follow_game(True)
+        assert seen == ["hide", "show"]
+        # the game's window is missing for a moment only
+        app._follow_game(False)
+        app._follow_game(True)
+        app._put_away()
+        assert seen == ["hide", "show"]
+        # put away by hand during the game: stays away, in the next game as well
+        app.hide()
+        close_game()
+        app._follow_game(True)
+        assert seen == ["hide", "show", "hide"]
+        close_game()
+        # opened by hand after the game: stays
+        app.show()
+        app._follow_game(False)
+        app._put_away()
+        assert not app.hidden
+        # somebody is typing in it when the game closes: stays
+        app._follow_game(True)
+        front[0] = app.hwnd
+        close_game()
+        assert not app.hidden
+        front[0] = 2
+
+        # started with Windows: hidden until the game starts, every time
+        app, seen, close_game = _following_app(main, with_game=True)
+        app._follow_game(False)
+        assert not seen
+        app._follow_game(True)
+        app.hide()
+        close_game()
+        app._follow_game(True)
+        close_game()
+        assert seen == ["show", "hide", "show", "hide"]
+    finally:
+        main._user32 = keep
+
+
 def _types_ns(**kw):
     import types as _t
     return _t.SimpleNamespace(**kw)

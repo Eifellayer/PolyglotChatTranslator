@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.64
+
+### Windows-Programm
+
+- Das Fenster des Windows-Programms ist nur noch offen, solange das Spiel läuft. Wird das Spiel geschlossen, verschwindet es nach ein paar Sekunden und kommt beim nächsten Spielstart von selbst wieder. Bisher galt das nur, wenn das Programm mit Windows gestartet wurde. Das Programm läuft im Hintergrund weiter.
+- Ohne Spiel öffnet sich das Fenster nur noch, wenn man es selbst öffnet, also mit einem Doppelklick auf das Symbol. Dann bleibt es offen. Wer es während des Spiels ausblendet, bekommt es auch beim nächsten Spielstart nicht ungefragt zurück, außer das Programm startet mit Windows.
+
 ## 1.0.63 – Flüstern aus WIM kommt wieder an
 
 - Flüsternachrichten aus WIM gingen in Ruhegebieten, zum Beispiel in der Stadt, nicht übersetzt raus. Dort behält das Textfeld von WIM nach dem Senden die Tastatur. Das Spiel nahm deshalb das Zeichen des Windows-Programms nicht an, und die fertige Übersetzung wurde nie geschrieben. Das Textfeld gibt dieses Zeichen jetzt weiter und bekommt die Tastatur danach zurück. Auch ankommende Übersetzungen warten nicht mehr, solange das leere Textfeld aktiv ist.

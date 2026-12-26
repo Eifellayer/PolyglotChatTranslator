@@ -179,6 +179,7 @@ MENU_LABELS = ("Ayarlar (diller, çeviri servisi, anahtar)...", "Translate text.
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "PolyglotChatTranslator"
 WITH_GAME_ARG = "--with-game"
+GAME_GONE_SECONDS = 5                                # fork: the game counts as closed after this long
 
 
 def startup_command() -> str:
@@ -617,7 +618,9 @@ def get_clipboard() -> str | None:
 class App:
     def __init__(self, with_game: bool = False):
         self.with_game = with_game                       # Windows açılışından: oyunla birlikte görün/gizlen
-        self._shown_for_game = False
+        self._show_with_game = with_game                 # fork: the next start of the game shows the window
+        self._game_seen = False                          # fork: the game ran since the window was last put away
+        self._game_gone = None                           # fork: since when the game is missing (monotonic)
         self.config = load_config()
         if apply_fork_defaults(self.config, i18n.system_language()):
             try:
@@ -872,16 +875,32 @@ class App:
         _user32.SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, style)
 
     def _follow_game(self, found: bool):
-        """Windows açılışından başladıysa: oyun açılınca görün, kapanınca gizlen. Oyun açıkken ✕ ile
-        gizlenen pencereye dokunulmaz."""
-        if not self.with_game:
+        """Oyun açılınca görün, kapanınca gizlen. Oyun açıkken ✕ ile gizlenen pencereye dokunulmaz.
+        Fork: for every start of the program, not only the one with Windows. Without the game the window is
+        open only when the player opened it; a window put away by hand stays away in the next game, too."""
+        if not found:
+            if self._game_seen and self._game_gone is None:
+                self._game_gone = time.monotonic()       # _put_away hides it, unless the game comes back
             return
-        if found and not self._shown_for_game:
-            self._shown_for_game = True
-            self.show()
-        elif not found and self._shown_for_game:
-            self._shown_for_game = False
-            self.hide()
+        self._game_gone = None
+        if self._game_seen:
+            return
+        self._game_seen = True
+        if self._show_with_game:
+            self._show_with_game = False
+            if self.hidden:
+                self.show()
+
+    def _put_away(self):
+        """Fork: hides the window once the game has been closed for a few seconds."""
+        if self._game_gone is None or time.monotonic() - self._game_gone < GAME_GONE_SECONDS:
+            return
+        self._game_gone, self._game_seen = None, False
+        self._show_with_game = self.with_game or not self.hidden
+        if self.hidden or _user32.GetForegroundWindow() == self.hwnd:    # somebody is typing in it right now
+            return
+        trace.info("the game was closed: window hidden")
+        self.hide()
 
     def _toggle_startup(self):
         want = bool(self.startup_var.get())
@@ -1258,6 +1277,8 @@ class App:
             except OSError:
                 pass
             self.show()
+        if self._ticks % 25 == 0:
+            self._put_away()
         if self._ticks % 25 == 0 and self.game_found and not self.hidden:
             self._keep_marker_clear()
         if self._ticks % 25 == 0 and config_mtime() != self._config_mtime:    # ayar dosyası düzenlendi
@@ -2202,7 +2223,8 @@ class App:
         elif delivery == "failed":
             parts.append((tr("Panoya kopyalanamadı; elle kopyalayın."), "error"))
         self._write(parts)
-        if delivery in (None, "overlay", "clipboard", "failed") and self.hidden:
+        # Fork: only during the game; a late answer must not bring the window back after it was closed
+        if delivery in (None, "overlay", "clipboard", "failed") and self.hidden and self.game_found:
             self.show()                                  # sonuç yalnızca burada görünüyor
 
     # ---- elle yazma kutusu ---------------------------------------------------------
