@@ -2,7 +2,7 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
-## 1.0.65
+## 1.0.65 – Minimieren in die Taskleiste
 
 ### Windows-Programm
 
