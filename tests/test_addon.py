@@ -6357,6 +6357,10 @@ def test_fork_dictionary_does_not_bend_common_words():
     assert "linen" not in run(offline.Translate, "ich habe keinen")[1].lower()
     assert offline.Whole(run(offline.Translate, "der Bettler ist ein Verbrecher")[2]) is False, "nouns are not names"
     assert offline.Whole(run(offline.Translate, "hallo Anna")[2]) is True
+    english = lua.eval("function(f, t) return (f(t, 'en', 'de')) end")
+    hand = english(offline.Translate, "LF enchanter Off-Hand Wisdom").lower()
+    assert "schildhand" in hand and "weisheit" in hand and "tank" not in hand
+    assert "offtank" in english(offline.Translate, "need off-tank").lower()
 
 
 def test_fork_solo_switch_plays_without_the_program():

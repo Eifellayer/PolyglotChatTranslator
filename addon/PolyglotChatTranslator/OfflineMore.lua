@@ -590,4 +590,11 @@ P{ "yesterday", "dün", "gestern", "hier soir", "ayer", "ieri", "ontem", "вче
 P{ "enough", "yeterli", "genug", "assez", "suficiente", "abbastanza", "bastante", "достаточно" }
 P{ "indeed|though yes", "gerçekten de", "allerdings|in der tat", "en effet", "en efecto", "infatti", "de fato", "действительно" }
 P{ "ditto", "aynen", "dito", "idem", "ídem", "idem", "idem", "аналогично" }
+N{ "off-hand|off hand|offhand", "yan el", "schildhand|nebenhand", "main gauche", "mano izquierda", "mano secondaria", "mão secundária", "левая рука|левую руку" }
+N{ "main hand|main-hand|mainhand", "ana el", "waffenhand|haupthand", "main droite", "mano derecha", "mano primaria", "mão principal", "правая рука|правую руку" }
+N{ "wisdom", "bilgelik", "weisheit", "sagesse", "sabiduría", "saggezza", "sabedoria", "мудрость" }
+N{ "insight", "içgörü", "einsicht", "perspicacité", "perspicacia", "intuizione", "discernimento", "прозрение" }
+N{ "fire enchant|fiery enchant|fire weapon", "fiery efsunu", "feurige waffe vz", "enchantement arme flamboyante", "encantamiento arma ígnea", "incantamento arma ardente", "encantamento arma flamejante", "чары огненное оружие" }
+N{ "darnassus|darna", "darnassus", "darnassus|darna", "darnassus|darna", "darnassus", "darnassus", "darnassus", "дарнас" }
+N{ "crusader|cruseder|crusder", "haçlı efsunu", "kreuzfahrer", "croisé", "cruzado", "crociato", "cruzado", "рыцарь" }
 data.phrases[#data.phrases + 1] = { all = "w me", keep = true }           -- "/w me" is written the same everywhere

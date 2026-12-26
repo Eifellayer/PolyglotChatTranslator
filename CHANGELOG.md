@@ -2,12 +2,18 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
-## 1.0.64
+## 1.0.64 – Programmfenster nur mit dem Spiel
 
 ### Windows-Programm
 
 - Das Fenster des Windows-Programms ist nur noch offen, solange das Spiel läuft. Wird das Spiel geschlossen, verschwindet es nach ein paar Sekunden und kommt beim nächsten Spielstart von selbst wieder. Bisher galt das nur, wenn das Programm mit Windows gestartet wurde. Das Programm läuft im Hintergrund weiter.
 - Ohne Spiel öffnet sich das Fenster nur noch, wenn man es selbst öffnet, also mit einem Doppelklick auf das Symbol. Dann bleibt es offen. Wer es während des Spiels ausblendet, bekommt es auch beim nächsten Spielstart nicht ungefragt zurück, außer das Programm startet mit Windows.
+
+### Wörterbuch im Addon
+
+- „Off-Hand“ wurde fälschlich als „Offtank“ übersetzt. Schildhand und Waffenhand kennt das Wörterbuch jetzt.
+- Dazu kommen Weisheit, Einsicht und die Feuerverzauberung für Waffen sowie die Kurzform „Darna“ und häufige Tippfehler bei „Crusader“.
+- Durch automatische Tests geprüft, im Spiel noch nicht bestätigt. Für das Addon reicht nach dem Update von 1.0.58 oder neuer `/reload`.
 
 ## 1.0.63 – Flüstern aus WIM kommt wieder an
 
