@@ -466,6 +466,8 @@ DE.update({                                          # fork: the program's new l
     'A click shows the color at once in every window of the program. The menu in the game has the same choice.': 'Ein Klick zeigt die Farbe sofort in allen Fenstern des Programms. Im Menü im Spiel gibt es dieselbe Auswahl.',
     'Start with Windows': 'Mit Windows starten',
     'Waits in the background and appears when the game starts.': 'Wartet im Hintergrund und erscheint, wenn das Spiel startet.',
+    'Shrink to a small button on the screen': 'Zu einem kleinen Knopf auf dem Bildschirm verkleinern',
+    'Only during the game. Switched off, the window goes to the taskbar.': 'Nur während des Spiels. Ausgeschaltet geht das Fenster in die Taskleiste.',
     'Nothing is installed without your click.': 'Ohne deinen Klick wird nichts installiert.',
     'Translate in other programs': 'In anderen Programmen übersetzen',
     'Keyboard shortcut': 'Tastenkürzel',

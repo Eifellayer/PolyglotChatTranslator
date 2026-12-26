@@ -679,6 +679,9 @@ def open_settings(app, page: str = "translator", wanted: str = "") -> None:
     switch(page_frame, tr("Start with Windows"), tr("Waits in the background and appears when the game starts."),
            startup, 0)
     switch(page_frame, tr("Yeni sürüm çıkınca haber ver"), tr("Nothing is installed without your click."), news)
+    mini = tk.BooleanVar(value=bool(config.get("mini_button")))
+    switch(page_frame, tr("Shrink to a small button on the screen"),
+           tr("Only during the game. Switched off, the window goes to the taskbar."), mini)
     heading(page_frame, tr("Translate in other programs"))
     lines = stack(page_frame, ttk.Frame(page_frame, style="TF.TFrame"), 6)
     rows(lines, first=190)(tr("Keyboard shortcut"), theme.combo(lines, hotkey_choice, hotkey_labels))
@@ -780,6 +783,7 @@ def open_settings(app, page: str = "translator", wanted: str = "") -> None:
         else:
             config["openai_out"] = None
         config["theme"] = theme.NAME
+        config["mini_button"] = bool(mini.get())
         for variable, shown, toggle in ((startup, app.startup_var, app._toggle_startup),
                                         (news, app.update_var, app._toggle_updates)):
             if bool(variable.get()) != bool(shown.get()):

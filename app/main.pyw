@@ -106,6 +106,7 @@ DEFAULT_CONFIG = {
     "theme": theme.DEFAULT,                          # fork: colors of the program: night / graphite
     "font_size": 11,
     "game_window_title": "World of Warcraft",
+    "mini_button": False,                            # fork: shrink to a small button on the screen, not to the taskbar
     "window_auto_send": True,
     "translation_db": True,
     "local_gpu_kind": "auto",                        # fork: auto (Vulkan) or nvidia (CUDA)                          # fork: known lines come from translations.db
@@ -123,7 +124,8 @@ DEFAULT_CONFIG = {
 SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "service", "openai", "sound",
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
                  "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive", "out_service",
-                 "out_api_key", "rp_character", "rp_custom", "rp_from_trp3", "translation_db", "local_gpu_kind", "theme")
+                 "out_api_key", "rp_character", "rp_custom", "rp_from_trp3", "translation_db", "local_gpu_kind", "theme",
+                 "mini_button")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -659,6 +661,7 @@ class App:
         self._recent_requests: dict[tuple, float] = {}   # yakında alınan istekler (no, hedef, metin) -> an
         self.languages_from_game = False                 # bu oturumda eklenti dilleri gönderdi: ayarlarda kilitli
         self.collapsed = False
+        self.taskbar = None                              # fork: the button in the taskbar while the window is shrunk
         self.hidden = False
         self._ticks = 0
         self._config_mtime = config_mtime()
@@ -694,7 +697,7 @@ class App:
         logo = ttk.Label(header, image=theme.emblem(root, px(36)), style="TF.Rail.TLabel")
         logo.pack(side="left", padx=(0, px(10)))
         ttk.Button(header, style="TF.Close.TButton", command=self.hide, takefocus=False).pack(side="right")
-        self.collapse_button = ttk.Button(header, style="TF.Shrink.TButton", command=self.toggle_collapse,
+        self.collapse_button = ttk.Button(header, style="TF.Shrink.TButton", command=self.shrink,
                                           takefocus=False)
         self.collapse_button.pack(side="right", padx=(px(8), px(4)))
         self.gear = ttk.Button(header, style="TF.Rail.TButton", command=self.open_settings, takefocus=False)
@@ -709,7 +712,7 @@ class App:
         for widget in (header, names, logo, title, self.status):
             widget.bind("<ButtonPress-1>", self._drag_start)
             widget.bind("<B1-Motion>", self._drag_move)
-            widget.bind("<Double-Button-1>", lambda _e: self.toggle_collapse())
+            widget.bind("<Double-Button-1>", lambda _e: self.shrink())
 
         # Küçültülmüş hâl: yalnızca küçük bir düğme (amblem ve ●). Tıklayınca açılır, sürükleyince taşınır.
         self.mini = mini = ttk.Frame(body, style="TF.Rail.TFrame", cursor="hand2", padding=(px(6), px(5)))
@@ -842,6 +845,27 @@ class App:
         if abs(event.x_root - x0) < 4 and abs(event.y_root - y0) < 4:
             self.toggle_collapse()
 
+    def shrink(self):
+        """Fork: "—" puts the window into the taskbar, nothing stays on the screen. The small button on the
+        screen is a setting and exists only during the game."""
+        if self.config.get("mini_button") and self.game_found:
+            self.toggle_collapse()
+            return
+        self.hide()
+        self.taskbar = button = tk.Toplevel(self.root)   # the window itself has no frame and so no taskbar button
+        button.withdraw()
+        button.title("Polyglot Chat Translator")
+        theme.dress(button)
+        button.attributes("-alpha", 0.0)                 # never seen: its only job is the button
+        button.geometry("1x1")
+        button.protocol("WM_DELETE_WINDOW", self.hide)
+        button.iconify()
+
+    def _leave_taskbar(self):
+        button, self.taskbar = self.taskbar, None
+        if button is not None:
+            button.destroy()
+
     def toggle_collapse(self):
         """Pencereyi küçük bir "TF ●" düğmesine küçültür ya da eski boyutuna getirir. Sol üst köşe
         yerinde kalır: düğme başlığın ("PolyglotChatTranslator") olduğu yerde durur. Açılırken pencere ekranın
@@ -888,7 +912,7 @@ class App:
         self._game_seen = True
         if self._show_with_game:
             self._show_with_game = False
-            if self.hidden:
+            if self.hidden and self.taskbar is None:     # shrunk by hand: it stays in the taskbar
                 self.show()
 
     def _put_away(self):
@@ -1156,10 +1180,14 @@ class App:
             self._create_shortcuts()
 
     def hide(self):
+        self._leave_taskbar()
         self.hidden = True
         _user32.ShowWindow(self.hwnd, SW_HIDE)
 
     def show(self):
+        self._leave_taskbar()
+        if self.collapsed and not (self.game_found and self.config.get("mini_button")):
+            self.toggle_collapse()                       # fork: the small button is for the game only
         self.hidden = False
         _user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)    # oyunun klavye odağına dokunmaz
         _user32.SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
@@ -1271,6 +1299,8 @@ class App:
         except queue.Empty:
             pass
         self._ticks += 1
+        if self.taskbar is not None and self.taskbar.state() == "normal":    # fork: its button was clicked
+            self.show()
         if self._ticks % 12 == 0 and os.path.exists(SHOW_FLAG):     # Baslat.bat yeniden çalıştırıldı
             try:
                 os.remove(SHOW_FLAG)
@@ -2224,7 +2254,8 @@ class App:
             parts.append((tr("Panoya kopyalanamadı; elle kopyalayın."), "error"))
         self._write(parts)
         # Fork: only during the game; a late answer must not bring the window back after it was closed
-        if delivery in (None, "overlay", "clipboard", "failed") and self.hidden and self.game_found:
+        if delivery in (None, "overlay", "clipboard", "failed") and self.hidden and self.game_found \
+                and self.taskbar is None:
             self.show()                                  # sonuç yalnızca burada görünüyor
 
     # ---- elle yazma kutusu ---------------------------------------------------------

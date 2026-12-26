@@ -59,6 +59,41 @@ def picture(window, name: str) -> None:
         print("no picture:", name, exc)
 
 
+def taskbar(app) -> None:
+    """Shrink: the window is gone, a button is in the taskbar, and restoring that button (what Windows does
+    after a click) brings the window back."""
+    def settle():
+        for _ in range(12):
+            app.root.update()
+            time.sleep(0.05)
+    app.collapse_button.invoke()
+    settle()
+    assert app.hidden and app.taskbar is not None and not app.collapsed, "shrink must use the taskbar"
+    if os.environ.get("GITHUB_ACTIONS"):                  # needs the real Windows
+        import ctypes
+        user32 = ctypes.WinDLL("user32")
+        user32.GetAncestor.restype = user32.GetWindow.restype = ctypes.c_void_p
+        user32.GetWindow.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        assert not user32.IsWindowVisible(ctypes.c_void_p(app.hwnd)), "the window is still on the screen"
+        button = ctypes.c_void_p(user32.GetAncestor(ctypes.c_void_p(app.taskbar.winfo_id()), 2))
+        assert user32.IsWindowVisible(button) and user32.IsIconic(button), "no minimized window for the taskbar"
+        style = user32.GetWindowLongW(button, -20)
+        assert not user32.GetWindow(button, 4) and not style & 0x80, "Windows shows no button for such a window"
+        folder = os.environ.get("UI_SHOTS")
+        if folder:
+            from PIL import ImageGrab
+            screen = ImageGrab.grab()
+            screen.crop((0, screen.height - 60, screen.width, screen.height)).save(os.path.join(folder, "taskbar.png"))
+        user32.ShowWindow(button, 9)                      # SW_RESTORE
+        settle()
+        assert user32.IsWindowVisible(ctypes.c_void_p(app.hwnd)), "a click must bring the window back"
+    else:
+        app.taskbar.deiconify()
+        settle()
+    assert not app.hidden and app.taskbar is None, "a click must bring the window back"
+    print("taskbar ok")
+
+
 def main() -> None:
     pc = hardware.look()                                  # the real check, on whatever computer this is
     print(("::notice title=This PC::" if os.environ.get("GITHUB_ACTIONS") else "") + welcome.describe(pc),
@@ -212,6 +247,8 @@ def real_program() -> None:
     app.toggle_collapse()
     root.update()
     app.toggle_collapse()
+    taskbar(app)
+    assert not errors, errors
     app.open_translate()
     app._apply_language()
     app.open_welcome()

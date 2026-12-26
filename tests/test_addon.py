@@ -6461,7 +6461,7 @@ def _following_app(main, with_game):
     """The window logic of App without Tk: what the window does ends up in seen."""
     app, seen = main.App.__new__(main.App), []
     app.with_game = app._show_with_game = app.hidden = with_game
-    app._game_seen, app._game_gone, app.hwnd = False, None, 1
+    app._game_seen, app._game_gone, app.hwnd, app.taskbar = False, None, 1, None
 
     def put(hidden):
         app.hidden = hidden
@@ -6527,6 +6527,38 @@ def test_the_window_is_only_open_while_the_game_runs():
         app._follow_game(True)
         close_game()
         assert seen == ["show", "hide", "show", "hide"]
+
+        # shrunk into the taskbar: the game brings nothing back, only a click does
+        app.taskbar = object()
+        app._follow_game(True)
+        assert app.hidden and len(seen) == 4
+    finally:
+        main._user32 = keep
+
+
+def test_the_small_button_is_a_choice_and_only_for_the_game():
+    main = _bridge_main()
+    assert main.DEFAULT_CONFIG["mini_button"] is False and "mini_button" in main.SETTINGS_KEYS
+    keep = main._user32
+    main._user32 = _types_ns(ShowWindow=lambda *a: 0, SetWindowPos=lambda *a: 0)
+    try:
+        app = main.App.__new__(main.App)
+        app.hwnd, app.taskbar, app.hidden, app.collapsed = 1, None, False, False
+        app.config, app.game_found, calls = {"mini_button": True}, True, []
+
+        def toggle():
+            app.collapsed = not app.collapsed
+            calls.append(app.collapsed)
+        app.toggle_collapse = toggle
+        app.shrink()
+        assert calls == [True], "switched on, during the game: the small button"
+        app.hide()
+        app.show()
+        assert calls == [True]
+        app.hide()
+        app.game_found = False
+        app.show()
+        assert calls == [True, False], "opened without the game: the whole window"
     finally:
         main._user32 = keep
 

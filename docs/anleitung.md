@@ -132,7 +132,7 @@ Gold steht überall für deine Sprache, Blau für die fremde.
 
 Das Fenster zeigt Original und Übersetzung als Sprechblasen. Unten kannst du direkt schreiben. Mit einem Rechtsklick auf eine Übersetzung korrigierst du sie, deine Fassung gilt ab dann immer.
 
-Schließt du das Spiel, verschwindet das Fenster nach ein paar Sekunden. Das Programm wartet im Hintergrund, und beim nächsten Spielstart ist das Fenster wieder da. Ohne Spiel öffnest du es mit einem Doppelklick auf das Symbol. Ganz beenden geht mit einem Rechtsklick ins Fenster und „Beenden“.
+Schließt du das Spiel, verschwindet das Fenster nach ein paar Sekunden. Das Programm wartet im Hintergrund, und beim nächsten Spielstart ist das Fenster wieder da. „—“ minimiert das Fenster in die Taskleiste. Ohne Spiel öffnest du es mit einem Doppelklick auf das Symbol. Ganz beenden geht mit einem Rechtsklick ins Fenster und „Beenden“.
 
 ![Programmfenster mit Sprechblasen](screenshots/programm-de.png)
 

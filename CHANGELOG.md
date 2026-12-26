@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.65
+
+### Windows-Programm
+
+- Beim Minimieren geht das Fenster jetzt ganz in die Taskleiste. Vorher blieb ein kleiner Knopf auf dem Bildschirm stehen, auch wenn das Spiel gar nicht lief. Ein Klick in der Taskleiste holt das Fenster zurück.
+- Wer den kleinen Knopf mag, schaltet ihn unter Einstellungen → Programm wieder ein. Er erscheint dann nur, solange das Spiel läuft.
+
 ## 1.0.64 – Programmfenster nur mit dem Spiel
 
 ### Windows-Programm
