@@ -181,6 +181,7 @@ Die übrigen Seiten: „Sprachen“, „Eigene Nachrichten“ (eigenes Modell un
 | `/pct font` | Chatschrift für Japanisch an oder aus |
 | `/pct lang de` | Sprache des Menüs (`de`, `en`, `tr`) |
 | `/pct debug`, `/pct debug show`, `/pct debug clear` | Debug-Protokoll an oder aus, anzeigen, leeren |
+| `/pct collect`, `/pct collect clear` | Chatzeilen für ein besseres Wörterbuch sammeln an oder aus, Sammlung löschen. Ab Werk aus, nur auf deinem PC, ohne Absender, Flüstern und Gildenchat |
 | `/pct bug` | Adresse zum Melden von Fehlern |
 
 ## 8. Wenn etwas nicht klappt

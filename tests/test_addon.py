@@ -6006,6 +6006,48 @@ def test_fork_messages_of_other_addons_are_not_translated():
         drain(g)
 
 
+def test_fork_chat_lines_are_collected_for_the_dictionary():
+    lua, g = _fork_boot(", autoIn = true")
+    db = g.PolyglotChatTranslatorDB
+    slash = g.SlashCmdList.POLYGLOTCHAT
+    other = "Player-1-OTHER"
+    number = [500]
+
+    def line(kind, text, guid=other):
+        number[0] += 1
+        g.Filter("CHAT_MSG_" + kind, text, "Lena", number[0], guid)
+
+    lines = lambda: list(db.collectLog.values()) if db.collectLog else []
+    line("SAY", "nobody asked for this one")
+    assert not lines(), "off unless switched on"
+    slash("collect")
+    line("SAY", "suche noch einen heiler")
+    line("PARTY", "wait for me please")
+    line("PARTY", "wait for me please")
+    line("WHISPER", "this is private")
+    line("GUILD", "this is for the guild")
+    line("SAY", "Wer da?", "Creature-0-1-2-3-4-5")
+    line("SAY", "[Healer Alerts] I am almost out of mana!")
+    got = lines()
+    assert [l.split(" ")[0] for l in got] == ["say", "party"], got
+    assert dict(db.collectAgain.items()) == {"wait for me please": 2}
+    assert got[0].endswith(" | suche noch einen heiler") and "Lena" not in "".join(got)
+    tf = g.PolyglotChatTranslator
+    keep = lua.eval("function(F, key, text) F.Collect({ channel = key, text = text }) end")
+    keep(tf.F, "other", "a channel of our own")
+    keep(tf.F, "trade", "verkaufe kupfer")
+    assert len(lines()) == 3 and lines()[2] == "trade - | verkaufe kupfer"
+    tf.F.COLLECT_KEEP, tf.F.COLLECT_SPARE = 10, 5
+    for i in range(40):
+        keep(tf.F, "trade", "line %d" % i)
+    assert 10 <= len(lines()) <= 15 and lines()[-1].endswith("line 39")
+    assert lines()[0] != lines()[1]
+    slash("collect clear")
+    assert not lines()
+    keep(tf.F, "trade", "line 39")
+    assert len(lines()) == 1, "cleared: collected again"
+
+
 def test_fork_local_ai_is_loaded_only_while_it_is_needed():
     from types import SimpleNamespace
     import time as _t

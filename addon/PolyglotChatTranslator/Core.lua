@@ -494,6 +494,42 @@ function F.LogDictionary(outcome, from, text, result)
     while #log > F.DICT_KEEP do table.remove(log, 1) end
 end
 
+-- Fork: a collection of chat lines for improving the dictionary ("/pct collect", off unless switched on). It runs
+-- beside everything else, with or without the program, and takes lines in every language: channel, guessed language
+-- and text, never who wrote it. Whispers, guild chat and channels of one's own are private and stay out, and so do
+-- the announcements of other addons. The same line is kept once, with
+-- a count: what comes back often was hardly typed (the game does not tell). Only in the player's own SavedVariables file.
+F.COLLECT_KEEP, F.COLLECT_SPARE = 5000, 200              -- the oldest go in one step, not one by one
+F.COLLECT_FROM = { say = true, yell = true, emote = true, party = true, raid = true,
+    general = true, trade = true, lfg = true }
+function F.Collect(m, guid)
+    if not (DB and DB.collect and m and m.channel and F.COLLECT_FROM[m.channel]) or m.foreign then return end
+    if type(guid) == "string" and not guid:find("^Player%-") then return end     -- written by players only
+    if F.AddonLine(m.text) then return end
+    local log = DB.collectLog
+    if type(log) ~= "table" then log = {}; DB.collectLog = log end
+    if F.collected ~= log then                           -- after login: what is in the file already
+        F.collected, F.collectedText = log, {}
+        for _, line in ipairs(log) do F.collectedText[line:match(" | (.*)$") or line] = true end
+    end
+    local text = m.text:gsub("|", "||")
+    if F.collectedText[text] then                        -- an addon writes the same again and again: counted
+        if type(DB.collectAgain) ~= "table" then DB.collectAgain = {} end
+        DB.collectAgain[text] = (DB.collectAgain[text] or 1) + 1
+        return
+    end
+    F.collectedText[text] = true
+    log[#log + 1] = m.channel .. " " .. (m.guess and (m.guess .. (m.sure and "" or "?")) or "-") .. " | " .. text
+    if #log <= F.COLLECT_KEEP + F.COLLECT_SPARE then return end
+    local extra, count = #log - F.COLLECT_KEEP, #log
+    for i = 1, extra do
+        local old = log[i]:match(" | (.*)$") or log[i]
+        F.collectedText[old] = nil
+        if type(DB.collectAgain) == "table" then DB.collectAgain[old] = nil end
+    end
+    for i = 1, count do log[i] = log[i + extra] end
+end
+
 -- Fork: said once per character, at the first login with the addon.
 function F.Welcome()
     if not DB or DB.welcomed then return end
@@ -1464,6 +1500,7 @@ local function MessageFilter(chatFrame, event, msg, author, ...)
     if not store[lineID] then
         local m = Remember(lineID, event, msg, author, channelName, UnknownLanguage(language, languageID), (select(5, ...)))
         TF.AutoIncoming(lineID, m, chatFrame)
+        F.Collect(m, guid)
     end
     return false, msg .. MARKER:format(lineID, F.LineTag(store[lineID])), author, ...
 end
@@ -3119,6 +3156,18 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
         if text and text ~= "" then
             F.heard = (F.heard or 0) - 1                 -- below zero: never the number of a real line
             F.HearLine(F.heard, { label = LABELS.SAY, author = "Test", text = text, kind = "SAY" })
+        end
+        return
+    end
+    if cmd == "collect" or cmd == "sammeln" then        -- /pct collect [clear]: chat lines for the dictionary
+        local what = (msg or ""):match("^%s*%S+%s+(%a+)")
+        if what == "clear" or what == "leeren" then
+            DB.collectLog, DB.collectAgain = nil, nil
+            Print(T("The collected chat lines are deleted."))
+        else
+            Toggle("collect", T("Collect chat lines"))
+            PrintChat(T("Collected lines: %d. Without senders, whispers and guild chat, only on this PC. Delete them: /pct collect clear"):format(
+                type(DB.collectLog) == "table" and #DB.collectLog or 0))
         end
         return
     end

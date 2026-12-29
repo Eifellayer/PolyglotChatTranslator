@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.66 – Chatzeilen fürs Wörterbuch sammeln
+
+- Mit `/pct collect` sammelt das Addon im Hintergrund Chatzeilen, mit denen sich das Wörterbuch verbessern lässt. Das läuft neben der normalen Übersetzung, mit und ohne Windows-Programm, und für jede Sprache.
+- Ab Werk ist es aus. Gesammelt werden Sagen, Schreien, Emotes, Gruppe, Schlachtzug und die öffentlichen Kanäle Allgemein, Handel und Gruppensuche, nur von Spielern geschriebene Zeilen. Flüstern, Gildenchat, eigene Kanäle und Ansagen anderer Addons bleiben draußen.
+- Der Absender wird nicht gespeichert. Die Zeilen liegen nur in der Einstellungsdatei auf dem eigenen PC und werden nirgendwohin geschickt. Behalten werden die neuesten 5000, gleiche Zeilen nur einmal mit einem Zähler. `/pct collect clear` löscht sie.
+- Durch automatische Tests geprüft, im Spiel noch nicht bestätigt. Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
+
 ## 1.0.65 – Minimieren in die Taskleiste
 
 ### Windows-Programm

@@ -178,6 +178,7 @@ A larger AI model usually translates better but needs more memory and time. "Com
 | `/pct font` | chat font for Japanese on or off |
 | `/pct lang en` | language of the menu (`en`, `de`, `tr`) |
 | `/pct debug`, `/pct debug show`, `/pct debug clear` | debug log on or off, show it, clear it |
+| `/pct collect`, `/pct collect clear` | collect chat lines for a better dictionary on or off, delete the collection. Off by default, only on your PC, without senders, whispers and guild chat |
 | `/pct bug` | address for bug reports |
 
 ## 8. If something does not work

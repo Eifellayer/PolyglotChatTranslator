@@ -614,6 +614,9 @@ DE["Trying it without the Windows program: only the built-in dictionary translat
 DE["The Windows program is used again."] = "Das Windows-Programm wird wieder benutzt."
 DE["spelling"] = "Rechtschreibung"
 DE["Debug log"] = "Debug-Protokoll"
+DE["Collect chat lines"] = "Chatzeilen sammeln"
+DE["The collected chat lines are deleted."] = "Die gesammelten Chatzeilen sind gelöscht."
+DE["Collected lines: %d. Without senders, whispers and guild chat, only on this PC. Delete them: /pct collect clear"] = "Gesammelte Zeilen: %d. Ohne Absender, Flüstern und Gildenchat, nur auf diesem PC. Löschen: /pct collect clear"
 -- Hide / show the chat buttons
 DE["The chat buttons are shown again."] = "Die Chat-Knöpfe sind wieder da."
 DE["The chat buttons are hidden now. The translator keeps working.\n\nTo show them again: type |cffffd100/pct show|r in the chat, or hold Alt and click the Polyglot button at the minimap."] = "Die Chat-Knöpfe sind jetzt ausgeblendet. Der Übersetzer arbeitet weiter.\n\nWieder einblenden: |cffffd100/pct show|r in den Chat tippen, oder Alt halten und auf den Polyglot-Knopf an der Minikarte klicken."
