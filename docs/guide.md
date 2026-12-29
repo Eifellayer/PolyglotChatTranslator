@@ -81,6 +81,15 @@ The addon finds the program by itself and switches over. To go back to the dicti
 
 The public channels (Trade, General, Group search) and yells are on with the addon alone and off at first with the program, because they carry a lot of lines. Tick the channels you want on the page "Messages from others".
 
+### Safe downloads
+
+**Download it only here:**
+
+- **Windows program (exe file):** only from the [release page on GitHub](https://github.com/Eifellayer/PolyglotChatTranslator/releases).
+- **Addon:** from the same page or from [CurseForge](https://www.curseforge.com/wow/addons/polyglot-chat-translator).
+
+There are no other official sources. Do not download copies or modified versions from other websites, Discord or private messages: nobody can tell you what is inside them.
+
 ### Is the program safe?
 
 - The complete source code is public, and GitHub builds the setup from it. Every release has SHA-256 checksums and a build attestation.
