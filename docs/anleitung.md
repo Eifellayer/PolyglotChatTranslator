@@ -89,6 +89,15 @@ Das Addon findet das Programm von selbst und stellt um. Zurück zum Wörterbuch 
 
 Die öffentlichen Kanäle (Handel, Allgemein, Gruppensuche) und Schreien sind beim Addon allein eingeschaltet, mit dem Programm zunächst aus. Dort kommen sehr viele Zeilen. Auf der Seite „Fremde Nachrichten“ kannst du jeden Kanal einzeln anhaken.
 
+### Sicher herunterladen
+
+**Nur hier herunterladen:**
+
+- **Windows-Programm (Exe-Datei):** nur von der [Release-Seite auf GitHub](https://github.com/Eifellayer/PolyglotChatTranslator/releases).
+- **Addon:** von derselben Seite oder von [CurseForge](https://www.curseforge.com/wow/addons/polyglot-chat-translator).
+
+Andere offizielle Quellen gibt es nicht. Lade keine Kopien oder veränderten Fassungen von anderen Seiten, aus Discord oder aus privaten Nachrichten: Niemand kann dir sagen, was darin steckt.
+
 ## 4. Selbst schreiben
 
 Neben dem Chat sitzen kleine Knöpfe. Sie erscheinen, wenn die Maus darüber ist oder du tippst.

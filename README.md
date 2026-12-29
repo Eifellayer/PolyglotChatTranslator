@@ -76,6 +76,13 @@ Das Addon hält sich an die Addon-Richtlinie von Blizzard und drückt allein kei
 
 ## Installation
 
+**Nur hier herunterladen:**
+
+- **Windows-Programm (Exe-Datei):** nur von der [Release-Seite auf GitHub](https://github.com/Eifellayer/PolyglotChatTranslator/releases).
+- **Addon:** von derselben Seite oder von [CurseForge](https://www.curseforge.com/wow/addons/polyglot-chat-translator).
+
+Andere offizielle Quellen gibt es nicht. Lade keine Kopien oder veränderten Fassungen von anderen Seiten, aus Discord oder aus privaten Nachrichten: Niemand kann dir sagen, was darin steckt.
+
 **Addon:** Am einfachsten über die [CurseForge-App](https://www.curseforge.com/wow/addons/polyglot-chat-translator). Von Hand: Unter [Releases](../../releases/latest) `PolyglotChatTranslator-addon-<Version>.zip` laden und den Ordner `PolyglotChatTranslator` nach `World of Warcraft/_forever_/Interface/AddOns/` entpacken (Classic Era: `_classic_era_`, Retail: `_retail_`). Danach WoW ganz neu starten. Einen Ordner `TranslateForever` vom Vorgänger dieses Addons kannst du löschen.
 
 **Windows-Programm (freiwillig):**
