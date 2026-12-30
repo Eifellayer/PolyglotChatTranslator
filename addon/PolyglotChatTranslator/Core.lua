@@ -3166,7 +3166,7 @@ SlashCmdList.POLYGLOTCHAT = Safe(function(msg)
             Print(T("The collected chat lines are deleted."))
         else
             Toggle("collect", T("Collect chat lines"))
-            PrintChat(T("Collected lines: %d. Without senders, whispers and guild chat, only on this PC. Delete them: /pct collect clear"):format(
+            PrintChat(T("A development tool, it does not improve your dictionary. Collected lines: %d. Without senders, whispers and guild chat, only on this PC. Delete them: /pct collect clear"):format(
                 type(DB.collectLog) == "table" and #DB.collectLog or 0))
         end
         return
