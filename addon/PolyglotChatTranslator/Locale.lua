@@ -615,6 +615,13 @@ DE["The Windows program is used again."] = "Das Windows-Programm wird wieder ben
 DE["spelling"] = "Rechtschreibung"
 DE["Debug log"] = "Debug-Protokoll"
 DE["Collect chat lines"] = "Chatzeilen sammeln"
+DE["Developer tools"] = "Entwicklerwerkzeuge"
+DE["For developing the addon. You do not need any of this for playing, and it does not make your translations or your dictionary better. Everything here is off at first. What you switch on stays on, also after a restart or an update. Nothing is sent anywhere."] = "Werkzeuge für die Entwicklung des Addons. Zum Spielen brauchst du nichts davon, und deine Übersetzungen oder dein Wörterbuch werden dadurch nicht besser. Ab Werk ist hier alles aus. Was du einschaltest, bleibt an, auch nach einem Neustart oder Update. Nichts wird verschickt."
+DE["Writes down in the background what players write in the open channels and in groups, to be read later by hand. Without senders, whispers and guild chat. The newest 5000 lines, only on this PC."] = "Schreibt im Hintergrund mit, was Spieler in offenen Kanälen und Gruppen schreiben, um es später von Hand auszuwerten. Ohne Absender, Flüstern und Gildenchat. Die neuesten 5000 Zeilen, nur auf diesem PC."
+DE["As if there were no Windows program"] = "So tun, als gäbe es kein Windows-Programm"
+DE["Only the built-in dictionary translates, although the program runs. The same as /pct solo."] = "Nur das eingebaute Wörterbuch übersetzt, obwohl das Programm läuft. Dasselbe wie /pct solo."
+DE["Collected lines: %d. Delete them: /pct collect clear"] = "Gesammelte Zeilen: %d. Löschen: /pct collect clear"
+DE["The debug log for bug reports is on the page \"Help\"."] = "Das Debug-Protokoll für Fehlermeldungen steht auf der Seite „Hilfe“."
 DE["The collected chat lines are deleted."] = "Die gesammelten Chatzeilen sind gelöscht."
 DE["A development tool, it does not improve your dictionary. Collected lines: %d. Without senders, whispers and guild chat, only on this PC. Delete them: /pct collect clear"] = "Werkzeug für die Entwicklung, verbessert dein Wörterbuch nicht. Gesammelte Zeilen: %d. Ohne Absender, Flüstern und Gildenchat, nur auf diesem PC. Löschen: /pct collect clear"
 -- Hide / show the chat buttons

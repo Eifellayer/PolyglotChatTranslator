@@ -130,6 +130,7 @@ Kennt das Wörterbuch ohne Programm zu wenig von deinem Satz, geht er so raus, w
 | Wörterbuch | nachschlagen; gemerkte Übersetzungen ins Wörterbuch übernehmen |
 | Aussehen | Farbe, Sprache und Größe des Fensters, Knöpfe am Chat |
 | Hilfe | Einrichtung noch einmal starten, Verbindung testen, Debug-Protokoll, Fehler melden |
+| Entwicklerwerkzeuge | Chatzeilen sammeln, Addon ohne Programm testen. Ab Werk aus, zum Spielen nicht nötig |
 
 Auf der Seite „Aussehen“ wählst du zwischen Nachtblau und Dunkelgrau mit Gold.
 

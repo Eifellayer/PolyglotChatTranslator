@@ -2,6 +2,10 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## Unveröffentlicht
+
+- Neue Seite „Entwicklerwerkzeuge“ im Menü: Chatzeilen sammeln und das Addon ohne Windows-Programm testen. Beides ist ab Werk aus. Zum Spielen braucht man es nicht, und Übersetzungen oder Wörterbuch werden dadurch nicht besser. Was eingeschaltet ist, bleibt an, auch nach einem Neustart oder Update.
+
 ## 1.0.66 – Werkzeug für die Entwicklung
 
 - Für Nutzer ändert sich mit dieser Version nichts.

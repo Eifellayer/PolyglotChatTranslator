@@ -129,6 +129,7 @@ Without the program, a sentence the dictionary does not know well enough goes ou
 | Dictionary | look up words, keep remembered translations |
 | Appearance | color, language and size of the window, buttons next to the chat |
 | Help | start the setup again, connection test, debug log, bug report |
+| Developer tools | collect chat lines, try the addon without the program. Off by default, not needed for playing |
 
 On the page "Appearance" you choose between night blue and dark grey with gold.
 

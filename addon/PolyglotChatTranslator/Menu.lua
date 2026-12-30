@@ -28,6 +28,7 @@ local PAGES = {
     { key = "dictionary", title = "Sözlük" },
     { key = "look", title = "Appearance" },
     { key = "help", title = "Help" },
+    { key = "develop", title = "Developer tools" },
 }
 local OLD_NAMES = { auto = "others", chat = "look" }
 
@@ -818,6 +819,26 @@ local function BuildHelp(page)
 end
 
 --------------------------------------------------------------------------------------------
+-- Developer tools: all off unless switched on, and then on until switched off again (kept in the settings file)
+--------------------------------------------------------------------------------------------
+local function BuildDevelop(page)
+    local intro = Note(page, T("For developing the addon. You do not need any of this for playing, and it does not make your translations or your dictionary better. Everything here is off at first. What you switch on stays on, also after a restart or an update. Nothing is sent anywhere."), 0)
+    local y = -math.max(48, intro:GetStringHeight() or 48) - 16
+    y = Row(page, y, T("Collect chat lines"),
+        T("Writes down in the background what players write in the open channels and in groups, to be read later by hand. Without senders, whispers and guild chat. The newest 5000 lines, only on this PC."), "collect")
+    y = Row(page, y, T("As if there were no Windows program"),
+        T("Only the built-in dictionary translates, although the program runs. The same as /pct solo."),
+        { function() return TF.GetSetting("solo") == true end, function(on) F.SetSolo(on) end })
+    style.Rule(page, y)
+    local count = Note(page, "", y - 12)
+    page:HookScript("OnShow", TF.Safe(function()
+        local log = TF.GetSetting("collectLog")
+        count:SetText(T("Collected lines: %d. Delete them: /pct collect clear"):format(type(log) == "table" and #log or 0)
+            .. "\n" .. T("The debug log for bug reports is on the page \"Help\"."))
+    end))
+end
+
+--------------------------------------------------------------------------------------------
 -- Setup: three questions, one at a time. It opens by itself only for somebody new (F.OfferSetup in Core.lua) and
 -- can be started again on the page Help. The questions about the AI belong to the Windows program's own setup.
 --------------------------------------------------------------------------------------------
@@ -1080,7 +1101,8 @@ local function NavItem(title, index, isOn, onClick)
 end
 
 local BUILD = { start = BuildStart, others = BuildOthers, own = BuildOwn, replies = BuildReplies, quests = BuildQuests,
-                translate = BuildTranslate, dictionary = BuildDictionary, look = BuildLook, help = BuildHelp }
+                translate = BuildTranslate, dictionary = BuildDictionary, look = BuildLook, help = BuildHelp,
+                develop = BuildDevelop }
 
 local function Build()
     frame = style.Window(FRAME_NAME, WIDTH, HEIGHT, "window")
@@ -1147,7 +1169,8 @@ function TF.ToggleWindow()
     if frame:IsShown() then frame:Hide() else frame:Show() end
 end
 
--- Opens the window on a page ("start", "others", "own", "replies", "quests", "translate", "dictionary", "look", "help").
+-- Opens the window on a page ("start", "others", "own", "replies", "quests", "translate", "dictionary", "look", "help",
+-- "develop").
 function TF.OpenOptions(page)
     if not (frame and frame:IsShown()) then TF.ToggleWindow() end
     if type(page) == "string" and page ~= "" then SelectPage(page) end

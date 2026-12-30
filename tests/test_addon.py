@@ -6048,6 +6048,25 @@ def test_fork_chat_lines_are_collected_for_the_dictionary():
     assert len(lines()) == 1, "cleared: collected again"
 
 
+def test_fork_developer_tools_are_off_at_first_and_stay_on():
+    lua, g = _fork_boot(', uiLanguage = "de", programSeen = true')
+    db, tf = g.PolyglotChatTranslatorDB, g.PolyglotChatTranslator
+    assert not db.collect and not db.solo and not db.debug
+    tf.OpenOptions("develop")
+    window = g.PolyglotChatTranslatorFrame
+    assert window.selected == "develop" and window.title.text == "Entwicklerwerkzeuge"
+    tools = {t.name: t for t in window.toggles.values()}
+    collect, solo = tools["Chatzeilen sammeln"], tools["So tun, als gäbe es kein Windows-Programm"]
+    collect.scripts.OnClick(collect)
+    assert db.collect is True and not db.solo
+    solo.scripts.OnClick(solo)
+    assert db.solo is True
+    solo.scripts.OnClick(solo)
+    assert not db.solo and db.collect is True, "the collection is not touched"
+    lua, g = _fork_boot(', collect = true, version = "1.0.66"')
+    assert g.PolyglotChatTranslatorDB.collect is True, "still on after the next login"
+
+
 def test_fork_local_ai_is_loaded_only_while_it_is_needed():
     from types import SimpleNamespace
     import time as _t
