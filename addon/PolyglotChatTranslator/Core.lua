@@ -21,11 +21,13 @@ TF.F = F                                         -- reachable for the tests
 -- Almanca (de) tabloda olmayan yazı İngilizce gösterilir. Bu çatalda eklenen yazıların kaynağı İngilizcedir.
 local EN = (PolyglotChatTranslatorLocale and PolyglotChatTranslatorLocale.en) or {}
 local DE = (PolyglotChatTranslatorLocale and PolyglotChatTranslatorLocale.de) or {}
+local TR = (PolyglotChatTranslatorLocale and PolyglotChatTranslatorLocale.tr) or {}   -- fork
 F.UI_LANGUAGES = { tr = true, en = true, de = true }
 local function T(text)
     local ui = DB and DB.uiLanguage
     if ui == "en" then return EN[text] or text end
     if ui == "de" then return DE[text] or EN[text] or text end
+    if ui == "tr" then return TR[text] or text end
     return text
 end
 TF.T = T
