@@ -99,10 +99,11 @@ There are no other official sources. Do not download copies or modified versions
 
 ## 4. Writing messages
 
-Small buttons sit next to the chat. They show while the mouse is over them or you are typing.
+A small bar with buttons sits next to the chat. It shows while the mouse is over it or you are typing.
 
 - **Choose a language:** click a language button, for example `DE`. From then on, Enter sends your message translated. Your own language means: send as typed.
 - **All settings:** the button “Menu” opens and closes the window with all settings.
+- **Bar in the way?** In the menu, "Bar next to the chat" sets it upright. Switch off "Lock its place" there and drag it with the mouse to a free spot.
 - **The other way, once:** Shift+Enter does the opposite. While translating is off it sends translated, while it is on it sends as typed.
 - **Always as typed:** start the message with `!`.
 - **Whispers:** the addon remembers the language somebody wrote to you in and answers in that language.
@@ -127,7 +128,8 @@ Without the program, a sentence the dictionary does not know well enough goes ou
 | Quests | translate quests (with the Windows program) |
 | Translate a text | translate your own text and put it into the chat |
 | Dictionary | look up words, keep remembered translations |
-| Appearance | color, language and size of the window, buttons next to the chat |
+| Bar next to the chat | flat or upright, new or old look, move it, hide it |
+| Appearance | color, language and size of the window, chat font |
 | Help | start the setup again, connection test, debug log, bug report |
 | Developer tools | collect chat lines, try the addon without the program. Off by default, not needed for playing |
 

@@ -6683,6 +6683,54 @@ def _types_ns(**kw):
     return _t.SimpleNamespace(**kw)
 
 
+def test_fork_the_chat_bar_has_two_looks_and_two_directions():
+    lua, g = _fork_boot(', chatBarPos = { "LEFT", "LEFT", 12, 34 }')
+    tf, db = g.PolyglotChatTranslator, g.PolyglotChatTranslatorDB
+    new = g.PolyglotChatTranslatorChatBar
+    assert new.classic is False and new.quick.shown, "new look and every button for everybody"
+    wide, low = new.w, new.h
+    slash(g, "settings")
+    window = g.PolyglotChatTranslatorFrame
+    tf.OpenOptions("bar")
+    direction, look = window.pairs["chatBarVertical"], window.pairs["chatBarClassic"]
+    assert direction[1].chosen and look[1].chosen
+
+    _click(direction[2])
+    assert db.chatBarVertical is True and direction[2].chosen
+    assert new.w < 90 < new.h and new.w < wide / 3 and new.h > low, (new.w, new.h)
+    _click(direction[1])
+    assert (new.w, new.h) == (wide, low)
+
+    before = new.h, new.w
+    _click(_toggle(window, "Knopf für Schnellnachrichten"))
+    assert db.chatBarQuick is False and not new.quick.shown and new.w < wide
+    _click(_toggle(window, "Knopf für Schnellnachrichten"))
+    assert new.quick.shown and (new.h, new.w) == before
+
+    # the old look takes the same place, does the same and can be left again
+    _click(look[2])
+    old = g.PolyglotChatTranslatorChatBar
+    assert old.classic is True and old.shown and not new.shown and look[2].chosen
+    assert (old.cx, old.cy) == (new.cx, new.cy) and db.chatBarPos[3] == 12
+    assert old.autoToggle.label.text == "Übersetzer: an", old.autoToggle.label.text
+    _click(old.autoToggle)
+    assert tf.Active() is False
+    _click(old.autoToggle)
+    english = [b for b in lines(old.languages) if b.shown and b.code == "en"][0]
+    _click(english)
+    assert tf.WriteLanguage() == "en" and english.selected
+    flat = old.w
+    _click(direction[2])
+    assert old.w < flat / 3
+    _click(look[1])
+    assert g.PolyglotChatTranslatorChatBar.classic is False and new.shown and not old.shown and new.w < 90
+    assert [b.selected for b in lines(new.languages) if b.shown and b.code == "en"] == [True]
+    tf.SetSetting("chatBar", False)
+    assert not new.shown and not old.shown
+    _click(window.barHome)
+    assert not db.chatBarPos
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

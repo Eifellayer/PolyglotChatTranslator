@@ -100,10 +100,11 @@ Andere offizielle Quellen gibt es nicht. Lade keine Kopien oder veränderten Fas
 
 ## 4. Selbst schreiben
 
-Neben dem Chat sitzen kleine Knöpfe. Sie erscheinen, wenn die Maus darüber ist oder du tippst.
+Neben dem Chat sitzt eine kleine Leiste mit Knöpfen. Sie erscheint, wenn die Maus darüber ist oder du tippst.
 
 - **Sprache wählen:** Klicke auf einen Sprachknopf, zum Beispiel `EN`. Ab dann schickt Enter deine Nachricht übersetzt raus. Deine eigene Sprache bedeutet: senden, wie getippt.
 - **Alle Einstellungen:** Der Knopf „Menü“ öffnet und schließt das Fenster mit allen Einstellungen.
+- **Leiste im Weg?** Im Menü unter „Leiste am Chat“ stellst du sie senkrecht. Schalte dort „Leiste festhalten“ aus und zieh sie mit der Maus an eine freie Stelle.
 - **Einmal anders:** Umschalt+Enter macht das Gegenteil. Ist die Übersetzung aus, sendet es übersetzt. Ist sie an, sendet es wie getippt.
 - **Sicher wie getippt:** Beginne die Nachricht mit `!`.
 - **Flüstern:** Das Addon merkt sich, in welcher Sprache dir jemand geschrieben hat, und antwortet in dieser Sprache.
@@ -128,7 +129,8 @@ Kennt das Wörterbuch ohne Programm zu wenig von deinem Satz, geht er so raus, w
 | Quests | Quests übersetzen (mit Windows-Programm) |
 | Text übersetzen | eigenen Text übersetzen und in den Chat setzen |
 | Wörterbuch | nachschlagen; gemerkte Übersetzungen ins Wörterbuch übernehmen |
-| Aussehen | Farbe, Sprache und Größe des Fensters, Knöpfe am Chat |
+| Leiste am Chat | waagerecht oder senkrecht, neues oder altes Aussehen, verschieben, ausblenden |
+| Aussehen | Farbe, Sprache und Größe des Fensters, Schrift im Chat |
 | Hilfe | Einrichtung noch einmal starten, Verbindung testen, Debug-Protokoll, Fehler melden |
 | Entwicklerwerkzeuge | Chatzeilen sammeln, Addon ohne Programm testen. Ab Werk aus, zum Spielen nicht nötig |
 

@@ -2,6 +2,21 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.68 – Neue Leiste am Chat
+
+### Addon
+
+- Die Leiste mit den Sprachknöpfen sieht jetzt aus wie das Menü und folgt dessen Farbe, Nachtblau oder Dunkelgrau mit Gold. Die Sprache, in der man schreibt, ist ausgefüllt: gold für die eigene, blau für eine fremde.
+- Die Leiste lässt sich senkrecht stellen. Dann ist sie schmal und passt an den Bildschirmrand.
+- Wer das bisherige Aussehen lieber mag, schaltet es wieder ein. Platz und Einstellungen der Leiste bleiben beim Update erhalten.
+- Der Knopf für Schnellnachrichten lässt sich aus der Leiste nehmen. Die Taste dafür geht weiter.
+- Alles dazu steht im Menü auf der neuen Seite „Leiste am Chat“. Die Schalter für die Knöpfe sind von der Seite „Aussehen“ dorthin umgezogen.
+- Durch automatische Tests geprüft, im Spiel noch nicht bestätigt. Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
+
+### Windows-Programm
+
+- Keine Änderungen.
+
 ## 1.0.67 – Lokale KI auf einer zweiten Grafikkarte
 
 ### Windows-Programm
