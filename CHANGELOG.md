@@ -2,9 +2,18 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
-## Unveröffentlicht
+## 1.0.67 – Lokale KI auf einer zweiten Grafikkarte
 
-- Neue Seite „Entwicklerwerkzeuge“ im Menü: Chatzeilen sammeln und das Addon ohne Windows-Programm testen. Beides ist ab Werk aus. Zum Spielen braucht man es nicht, und Übersetzungen oder Wörterbuch werden dadurch nicht besser. Was eingeschaltet ist, bleibt an, auch nach einem Neustart oder Update.
+### Windows-Programm
+
+- Stecken zwei Grafikkarten im PC, lässt sich unter Einstellungen → Übersetzer → KI auf diesem PC jetzt auswählen, auf welcher die KI läuft. So bleibt die andere ganz für das Spiel. Bei „Automatisch“ nimmt das Programm wie bisher die Karte mit dem meisten freien Speicher. Mit nur einer Karte ändert sich nichts.
+- Wird die gewählte Karte nicht gefunden, zum Beispiel weil ihr Treiber fehlt, sagt das Programm Bescheid und wählt so lange automatisch.
+- Beim Start der KI steht im Programmfenster, worauf sie läuft: auf welcher Grafikkarte oder auf dem Prozessor.
+- Durch automatische Tests geprüft, auf einem PC mit zwei Karten noch nicht bestätigt.
+
+### Addon
+
+- Neue Seite „Entwicklerwerkzeuge“ im Menü: Chatzeilen sammeln und das Addon ohne Windows-Programm testen. Beides ist ab Werk aus. Zum Spielen braucht man es nicht, und Übersetzungen oder Wörterbuch werden dadurch nicht besser. Was eingeschaltet ist, bleibt an, auch nach einem Neustart oder Update. Im Spiel noch nicht bestätigt.
 
 ## 1.0.66 – Werkzeug für die Entwicklung
 

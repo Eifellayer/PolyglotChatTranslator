@@ -210,6 +210,22 @@ def real_program() -> None:
 
     speed(app)
     assert not errors, errors
+    # two graphics cards: the AI can be sent to the second one, and Save keeps it by name
+    hardware.cards = lambda: [("NVIDIA GeForce RTX 3060 Ti", 7.8), ("NVIDIA GeForce GTX 1080", 7.9)]
+    app.open_settings()
+    root.update()
+    boxes = [w for w in descendants(app.settings_window) if w.winfo_class() == "TCombobox"
+             and any("GTX 1080" in str(value) for value in w.cget("values"))]
+    assert len(boxes) == 1, boxes
+    boxes[0].current(2)
+    boxes[0].event_generate("<<ComboboxSelected>>")
+    root.update()
+    assert localai.CARD == "NVIDIA GeForce GTX 1080", localai.CARD
+    next(w for w in descendants(app.settings_window)
+         if w.winfo_class() == "TButton" and str(w.cget("style")) == "TF.Accent.TButton").invoke()
+    root.update()
+    assert not errors, errors
+    assert program.read_config()["local_gpu_card"] == "NVIDIA GeForce GTX 1080"
     for language in ("de", "en", "tr", "de"):
         i18n.set_language(language)                       # the window opens in it and Save keeps it
         app.open_settings()

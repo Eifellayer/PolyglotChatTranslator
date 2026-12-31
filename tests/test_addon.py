@@ -5493,6 +5493,60 @@ def test_fork_local_ai_prefers_a_dedicated_card_and_can_use_cuda():
         la.GPU_GB, la.GPU_KIND, la.DEVICE = saved
 
 
+def test_fork_local_ai_runs_on_the_chosen_card():
+    """Two dedicated cards: the AI goes to the one chosen by name, whatever number it has, so the game keeps
+    the other. When it is not there (no driver), the automatic choice is used and the program says so."""
+    import types
+    main = _bridge_main()
+    la = main.localai
+    text = ("Available devices:\n  Vulkan0: NVIDIA GeForce RTX 3060 Ti (8192 MiB, 7900 MiB free)\n"
+            "  Vulkan1: NVIDIA GeForce GTX 1080 (8192 MiB, 7400 MiB free)\n")
+
+    def look(output):
+        return la.free_gpu_mb(runner=lambda *a, **k: types.SimpleNamespace(stdout=output, stderr=""))
+    saved = la.GPU_GB, la.GPU_KIND, la.DEVICE, la.CARD, la.free_gpu_mb, la._seen, la.ON_CARD, la.CARD_MISSING
+    try:
+        la.CARD = ""
+        assert look(text) == 7900 and la.DEVICE == "Vulkan0", "automatic: the most free memory"
+        la.GPU_KIND = "auto"
+        la.select("g4-e4b", la.GPU_AUTO)
+        plain = la.MODEL_NAME
+        la.CARD = "NVIDIA GeForce GTX 1080"
+        la.select("g4-e4b", la.GPU_AUTO)
+        assert la.MODEL_NAME != plain and la.MODEL_NAME.endswith("nvidia-geforce-gtx-1080"), "a new card restarts the server"
+        assert look(text) == 7400 and la.DEVICE == "Vulkan1" and not la.CARD_MISSING
+        assert look(text.replace("Vulkan0", "CUDA1").replace("Vulkan1", "CUDA0")) == 7400 and la.DEVICE == "CUDA0"
+        # what the server is started with, and what the window says about it
+        real_look, real_layers = la.free_gpu_mb, la.model_layers
+        la.free_gpu_mb, la.model_layers = (lambda root=None: look_real(text)), (lambda path: 40)
+        look_real = lambda output: real_look(runner=lambda *a, **k: types.SimpleNamespace(stdout=output, stderr=""))
+        real_path, la.model_path = la.model_path, lambda root=None, out=False: __file__
+        try:
+            cmd = la.command()
+            assert cmd[cmd.index("--device") + 1] == "Vulkan1" and cmd[cmd.index("-ngl") + 1] == "all"
+            assert la.ON_CARD == "NVIDIA GeForce GTX 1080"
+            la.free_gpu_mb = lambda root=None: None      # nothing could be measured: not onto the game's card
+            la.select("g4-e4b", 4)
+            cmd = la.command()
+            assert cmd[cmd.index("-ngl") + 1] == "0" and cmd[cmd.index("--device") + 1] == "none"
+            assert la.ON_CARD == ""
+        finally:
+            la.free_gpu_mb, la.model_layers, la.model_path = real_look, real_layers, real_path
+        only = text.splitlines()[0] + "\n" + text.splitlines()[1] + "\n"
+        assert look(only) == 7900 and la.CARD_MISSING and la.DEVICE == "", "the number from before is forgotten"
+        assert look("Available devices:\n  (none)\n") == 0 and la.CARD_MISSING
+        # the same card twice, and other spellings of a name
+        twins = text.replace("RTX 3060 Ti", "GTX 1080")
+        la.CARD = "NVIDIA GeForce GTX 1080 #2"
+        assert look(twins) == 7400 and la.DEVICE == "Vulkan1" and not la.CARD_MISSING
+        assert la.numbered(["A", "B", "A"]) == ["A", "B", "A #2"]
+        assert la._plain("AMD Radeon(TM) RX 6800") == la._plain("AMD Radeon RX 6800")
+    finally:
+        la.GPU_GB, la.GPU_KIND, la.DEVICE, la.CARD, la.free_gpu_mb, la._seen, la.ON_CARD, la.CARD_MISSING = saved
+        la.select(la.DEFAULT_MODEL)
+    assert main.DEFAULT_CONFIG["local_gpu_card"] == "" and "local_gpu_card" in main.SETTINGS_KEYS
+
+
 def test_fork_rp_character_comes_from_total_rp_3():
     """With Total RP 3 installed, the addon sends the character from its profile (name, race, class,
     notes, personality) before an RP message; the program uses it when no own description is typed in.

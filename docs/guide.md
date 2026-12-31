@@ -155,6 +155,8 @@ In the settings, the page "Translator" offers three ways:
 
 A larger AI model usually translates better but needs more memory and time. "Compare models" measures which downloaded models are fast enough on your PC. If the game stutters, choose a smaller model such as Gemma 4 E4B or set "Processor" to Low.
 
+If your PC has two graphics cards, choose the one the game does not use under "Graphics card". The AI then runs there and the game keeps its card for itself. Both cards need a working driver. Once the AI is loaded, the program window says which card it runs on.
+
 ## 7. All commands
 
 `/polyglot` and `/tf` work the same as `/pct`.
