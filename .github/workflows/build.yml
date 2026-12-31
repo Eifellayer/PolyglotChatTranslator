@@ -69,6 +69,7 @@ jobs:
           if ($found) { $found; throw "undefined name" }
           python -m pip install pillow
           $env:UI_SHOTS = "$env:RUNNER_TEMP/bilder"
+          $env:PYTHONUTF8 = "1"
           python tools/ui_smoke.py
 
       - name: Bilder der Fenster auf einem Blatt
