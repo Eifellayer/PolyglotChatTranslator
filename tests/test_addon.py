@@ -2036,7 +2036,7 @@ def test_english_interface_has_no_untranslated_text():
                         if isinstance(text, str) and TURKISH_LETTERS & set(text.replace("Türkçe", ""))})
     assert not leftovers, leftovers
     assert len([s for s in shown if isinstance(s, str) and s.strip()]) > 120, "yeterince yazı toplanmadı"
-    assert bar.autoToggle.label.text == "Çevirmen: açık" and tf.GetReplies()[1].label == "Ready"
+    assert bar.autoToggle.label.text == "Translator: on" and tf.GetReplies()[1].label == "Ready"
 
 
 def test_language_default_and_switch():
