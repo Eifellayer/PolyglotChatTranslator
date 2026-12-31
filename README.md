@@ -49,7 +49,7 @@ Mit dem Addon allein:
 
 Zusätzlich mit dem Windows-Programm:
 
-- **KI ohne Internet:** Ein Knopf lädt einmalig ein Sprachmodell. Es rechnet auf dem Prozessor oder der Grafikkarte und belegt nur Speicher, wenn es gebraucht wird.
+- **KI ohne Internet:** Ein Knopf lädt einmalig ein Sprachmodell. Es rechnet auf dem Prozessor oder der Grafikkarte und belegt nur Speicher, wenn es gebraucht wird. Bei zwei Grafikkarten wählst du, auf welcher es läuft, dann bleibt die andere für das Spiel frei.
 - **Oder online:** Google Übersetzer ohne Schlüssel, oder ChatGPT, Gemini, Claude und andere mit eigenem Schlüssel.
 - **Rechtschreibprüfung:** Schreib einfach drauflos. Die KI korrigiert deine Nachricht, bevor sie im Chat landet. So muss dich keine Legasthenie und kein Tippfehler vom Mitreden abhalten.
 - **RP-Modus:** Du schreibst normal, und die Nachricht geht so raus, wie deine Figur es sagen würde. Den Charakter übernimmt er aus Total RP 3.
