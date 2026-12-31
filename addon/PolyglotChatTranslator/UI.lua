@@ -819,19 +819,16 @@ end)
 --------------------------------------------------------------------------------------------
 local chatBar
 
--- Düğmeler, sohbet sekmelerinin satırında küçük altın madalyon simgelerdir (Icons/*.tga, çizimi
--- docs/logo/make_icons.py). Açık/seçili olan renkli, kapalı olan gri ve soluktur; ne oldukları
--- üzerine gelince yazar. label metni görünmez ama durumu tutar ("Çevir: açık").
-local BAR_ICON = 18                     -- fork: smaller (was 22)
+-- Fork: the bar comes in two looks. New: a panel with round corners in the colors of the chosen theme, like the
+-- settings window (Style.lua). The language you write in is filled: gold = your own, blue = another one, as
+-- everywhere in the addon. Old ("chatBarClassic"): golden icons and words with a line under them, as before.
+-- Each look is built once, when it is first shown; both can lie flat or stand upright ("chatBarVertical").
 local ICON_DIR = "Interface\\AddOns\\PolyglotChatTranslator\\Icons\\"
-local BAR_ICONS = { translate = ICON_DIR .. "translate", app = ICON_DIR .. "desktop", quick = ICON_DIR .. "quick" }
+local bars = {}                                  -- by look: false = new, true = old
 
-local function TabLook(tab, selected, hover)
-    tab.selected = selected
-    local lit = selected or tab.alwaysLit
-    tab.icon:SetDesaturated(not (lit or hover))
-    tab.icon:SetAlpha((lit or hover) and 1 or 0.6)
-    if tab.mark then tab.mark:SetShown(selected and true or false) end
+local function TabLook(tab, selected)
+    tab.selected = selected and true or false
+    tab:Look()
 end
 
 -- Kilit açıkken düğmeler herhangi birinden (ya da kilit simgesinden) tutulup sürüklenir.
@@ -881,35 +878,184 @@ local function StopBarDrag()
     TF.SetSetting("chatBarPos", { point, relativePoint, x, y })
 end
 
--- Kilit simgesi yalnızca kilit açıkken ya da fare düğmelerin üzerindeyken görünür.
+-- Fork: the lock is dim (old look: hidden) while it is locked, bright when the bar can be dragged.
 local function ShowLock(hover)
     if not (chatBar and chatBar.lock) then return end
     local locked = TF.GetSetting("chatBarLocked")
-    chatBar.lock:SetAlpha((not locked) and 1 or (hover and 0.8 or 0))
+    chatBar.lock:Light(not locked, hover)
 end
 
-local function TabButton(text, texture)
-    local tab = CreateFrame("Button", nil, chatBar)
-    tab:SetSize(BAR_ICON, BAR_ICON)
+-- What every part of the bar can do: be dragged when unlocked, light up under the mouse.
+local function BarPart(width, height)
+    local part = CreateFrame("Button", nil, chatBar)
+    part:SetSize(width, height)
+    part.wide, part.tall = width, height
+    part.selected, part.over, part.more, part.chip = false, false, false, false
+    part:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    part:RegisterForDrag("LeftButton")
+    part:SetScript("OnDragStart", TF.Safe(StartBarDrag))
+    part:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    part:HookScript("OnEnter", function(self) self.over = true self:Look() ShowLock(true) end)
+    part:HookScript("OnLeave", function(self) self.over = false self:Look() ShowLock(false) end)
+    return part
+end
+
+local function HiddenLabel(part, text)                   -- görünmez; durumu ve ipucu adını tutar
+    part.label = Label(part, text, FONT_SMALL)
+    part.label:Hide()
+end
+
+local function Underline(part, inset, top, bottom)       -- the old look's golden line
+    part.mark = part:CreateTexture(nil, "OVERLAY")
+    part.mark:SetColorTexture(1, 0.82, 0, 0.9)
+    part.mark:SetPoint("TOPLEFT", part, "BOTTOMLEFT", inset, top)
+    part.mark:SetPoint("BOTTOMRIGHT", part, "BOTTOMRIGHT", -inset, bottom)
+end
+
+local OLD, NEW = {}, {}                                  -- how each look makes the parts of the bar
+local function Make() return chatBar.classic and OLD or NEW end
+
+-- Old look: a golden medallion (Icons/*.tga), grey while it is off.
+function OLD.Icon(text, name)
+    local tab = BarPart(18, 18)
     tab.icon = tab:CreateTexture(nil, "ARTWORK")
     tab.icon:SetAllPoints()
-    tab.icon:SetTexture(texture)
-    tab:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")  -- yuvarlak parıltı
-    tab.mark = tab:CreateTexture(nil, "OVERLAY")         -- seçiliyken altında altın çizgi
-    tab.mark:SetColorTexture(1, 0.82, 0, 0.9)
-    tab.mark:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 1, -1)
-    tab.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -1, -3)
-    tab.selected, tab.alwaysLit = false, false
-    tab.label = Label(tab, text, FONT_SMALL)             -- görünmez; durumu ve ipucu adını tutar
-    tab.label:Hide()
-    tab:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    tab:RegisterForDrag("LeftButton")
-    tab:SetScript("OnDragStart", TF.Safe(StartBarDrag))
-    tab:SetScript("OnDragStop", TF.Safe(StopBarDrag))
-    tab:HookScript("OnEnter", function(self) TabLook(self, self.selected, true) ShowLock(true) end)
-    tab:HookScript("OnLeave", function(self) TabLook(self, self.selected, false) ShowLock(false) end)
-    TabLook(tab, false)
+    tab.icon:SetTexture(ICON_DIR .. name)
+    tab:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+    Underline(tab, 1, -1, -3)
+    function tab:Look()
+        local lit = self.selected or self.over or name == "quick"
+        self.icon:SetDesaturated(not lit)
+        self.icon:SetAlpha(lit and 1 or 0.6)
+        self.mark:SetShown(self.selected)
+    end
+    HiddenLabel(tab, text)
+    tab:Look()
     return tab
+end
+
+function OLD.Switch() return OLD.Icon("", "translate") end
+
+-- kind: "language", "option" (on or off) or "action" (always bright, never on).
+local OLD_WIDTH = { language = 22, action = 40 }
+function OLD.Chip(text, kind)
+    local chip = BarPart(OLD_WIDTH[kind] or (text == "RP" and 22 or 38), 18)
+    chip.chip = true
+    chip:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    chip.label = Label(chip, text, FONT_SMALL, GREY, "OUTLINE")
+    chip.label:SetPoint("CENTER", 0, 0)
+    Underline(chip, 3, 1, -1)
+    function chip:Look()
+        local color = kind == "action" and WHITE or self.selected and GOLD or GREY
+        self.label:SetTextColor(color[1], color[2], color[3])
+        self.mark:SetShown(self.selected)
+    end
+    function chip:SetLabel(value) self.label:SetText(value) end
+    chip:Look()
+    return chip
+end
+
+function OLD.Cross()
+    local cross = BarPart(16, 18)
+    cross:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    cross.label = Label(cross, "x", FONT_SMALL, GREY, "OUTLINE")
+    cross.label:SetPoint("CENTER", 0, 0)
+    function cross:Look() end
+    return cross
+end
+
+-- New look: the main switch, the same as in the settings window, only smaller.
+local CHIP_H = 20
+function NEW.Switch()
+    local tab = BarPart(32, 18)
+    local track = style.Fill(tab, 9, "line")
+    local knob = style.Shape(tab, "Round", 12, "knob")
+    function tab:Look()
+        track:SetRole(self.selected and "on" or self.over and "edge" or "line")
+        knob:ClearAllPoints()
+        knob:SetPoint("LEFT", self, "LEFT", self.selected and 17 or 3, 0)
+        knob:SetRole(self.selected and "knob" or "dim")
+    end
+    HiddenLabel(tab, "")
+    tab:Look()
+    return tab
+end
+
+-- Two plain pictures, drawn from the shapes that the settings window uses: a screen and a speech bubble.
+function NEW.Icon(text, name)
+    local tab = BarPart(22, CHIP_H)
+    local picture = CreateFrame("Frame", nil, tab)
+    picture:SetPoint("CENTER", 0, 2)
+    local body, inner, foot
+    if name == "desktop" then
+        picture:SetSize(16, 11)
+        body, inner = style.Fill(picture, 2, "dim", 1), style.Fill(picture, 1, "win", 2, 2)
+        foot = picture:CreateTexture(nil, "ARTWORK")
+        foot:SetTexture("Interface\\Buttons\\WHITE8X8")
+        foot:SetSize(8, 2)
+        foot:SetPoint("TOP", picture, "BOTTOM", 0, -1)
+        function foot:SetRole(role) self:SetVertexColor(style.Color(role)) end
+    else
+        picture:SetSize(17, 12)
+        body = style.Fill(picture, 5, "dim", 1)
+        foot = style.Shape(picture, "Tail", 5, "dim")
+        foot:SetPoint("TOPLEFT", picture, "BOTTOMLEFT", 4, 0)
+    end
+    function tab:Look()
+        local role = self.selected and "on" or self.over and "text" or "dim"
+        body:SetRole(role)
+        foot:SetRole(role)
+        if inner then inner:SetRole(self.selected and "on" or "win") end
+    end
+    style.Paint(function() tab:Look() end)
+    HiddenLabel(tab, text)
+    return tab
+end
+
+local ROLES = {                                          -- fill, line and text color of a chip
+    language = function(chip)
+        if chip.selected then
+            local role = chip.code == TF.GetSetting("offlineMy") and "mine" or "foreign"
+            return role, role, role .. "Ink"
+        end
+        return "raise", chip.over and "edge" or "line", "text"
+    end,
+    option = function(chip)
+        if chip.selected then return "on", "on", "knob" end
+        return "raise", chip.over and "edge" or "line", chip.over and "text" or "dim"
+    end,
+    action = function(chip) return "raise", chip.over and "text" or "edge", "text" end,
+}
+
+function NEW.Chip(text, kind)
+    local chip = BarPart(26, CHIP_H)
+    chip.chip = true                                     -- may be made wider
+    local box = style.Box(chip, 6, "raise", "line")
+    chip.label = style.Text(chip, "", 13, "dim")
+    chip.label:SetPoint("CENTER")
+    chip.label:SetWordWrap(false)
+    function chip:Look()
+        local fill, edge, ink = ROLES[kind](self)
+        box:Set(fill, edge)
+        self.label:SetRole(ink)
+    end
+    function chip:SetLabel(value)
+        self.label:SetText(value)
+        local width = self.label:GetStringWidth()
+        self.wide = math.max(24, math.ceil(type(width) == "number" and width or 24) + 10)
+        self:SetWidth(self.wide)
+    end
+    chip:SetLabel(text)
+    chip:Look()
+    return chip
+end
+
+function NEW.Cross()
+    local button = BarPart(14, CHIP_H)
+    local cross = style.Shape(button, "Cross", 11, "dim")
+    cross:SetPoint("CENTER")
+    function button:Look() cross:SetRole(self.over and "text" or "dim") end
+    return button
 end
 
 -- "Masaüstü" seçiliyken masaüstü çeviri penceresi görünür; başka bir sohbet sekmesine geçince gizlenir.
@@ -934,10 +1080,6 @@ function RightmostChatTab()
     return best
 end
 
--- Simgeleri yan yana dizer; kilit en sağdadır. Simgeler sekme yazısının hizasında durur.
-local BAR_GAP, BAR_BASE = 3, 3
-local LANG_W = 22
-
 -- Fork: chooses the language to write in (reply button or the list of all languages) and says what follows.
 function TF.ui.ChooseWrite(code)
     if not TF.F.LanguageReady(code) then TF.F.ForProgram(TF.LanguageName(code)) return end
@@ -949,23 +1091,11 @@ function TF.ui.ChooseWrite(code)
     end
 end
 
--- Fork: a reply language button. Gold with a line under it = the language you write in right now.
+-- Fork: a reply language button. Filled (old look: gold) = the language you write in right now.
 local function LanguageButton(index)
     local button = chatBar.languages[index]
     if button then return button end
-    button = CreateFrame("Button", nil, chatBar)
-    button:SetSize(LANG_W, BAR_ICON)
-    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    button.label = Label(button, "", FONT_SMALL, GREY, "OUTLINE")
-    button.label:SetPoint("CENTER", 0, 0)
-    button.mark = button:CreateTexture(nil, "OVERLAY")
-    button.mark:SetColorTexture(1, 0.82, 0, 0.9)
-    button.mark:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 3, 1)
-    button.mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, -1)
-    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    button:RegisterForDrag("LeftButton")
-    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
-    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button = Make().Chip("", "language")
     button:SetScript("OnClick", TF.Safe(function(self)
         if self.more == true then                        -- the list of all languages
             OpenLanguages(self, { codes = TF.LANGUAGES, current = TF.WriteLanguage(), pick = TF.ui.ChooseWrite })
@@ -973,8 +1103,6 @@ local function LanguageButton(index)
         end
         if self.code then TF.ui.ChooseWrite(self.code) end
     end))
-    button:HookScript("OnEnter", function() ShowLock(true) end)
-    button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function(self)
         if self.more == true then
             return { T("All languages"), T("Click: choose any language to write in, for example Japanese or Chinese."),
@@ -991,62 +1119,32 @@ local function LanguageButton(index)
     return button
 end
 
--- Fork: "read first, then send" switch after the language buttons. Gold with a line = on: a translated
--- message waits in the chat box until the player sends it.
-local REVIEW_W = 38
-local reviewButton
+-- Fork: "read first, then send" switch after the language buttons. Filled (old look: gold) = on:
+-- a translated message waits in the chat box until the player sends it.
 local function ReviewButton()
-    local button = reviewButton
+    local button = chatBar.review
     if button then return button end
-    button = CreateFrame("Button", nil, chatBar)
-    button:SetSize(REVIEW_W, BAR_ICON)
-    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    button.label = Label(button, T("Check"), FONT_SMALL, GREY, "OUTLINE")
-    button.label:SetPoint("CENTER", 0, 0)
-    button.mark = button:CreateTexture(nil, "OVERLAY")
-    button.mark:SetColorTexture(1, 0.82, 0, 0.9)
-    button.mark:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 3, 1)
-    button.mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, -1)
-    button:RegisterForClicks("LeftButtonUp")
-    button:RegisterForDrag("LeftButton")
-    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
-    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button = Make().Chip(T("Check"), "option")
     button:SetScript("OnClick", TF.Safe(function()
         local on = not (TF.GetSetting("review") == true)
         TF.SetSetting("review", on)
         TF.Print(on and T("Read first, then send: your translation is put into the chat box, Enter sends it.")
             or T("Translations are sent right away again."))
     end))
-    button:HookScript("OnEnter", function() ShowLock(true) end)
-    button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function()
         return { T("Read first, then send"),
-                 T("On (gold): your translated message is not sent by itself. It waits in the chat box, you read it and press Enter."),
-                 T("Off (grey): it is sent right away.") }
+                 T("On: your translated message is not sent by itself. It waits in the chat box, you read it and press Enter."),
+                 T("Off: it is sent right away.") }
     end)
-    reviewButton = button
+    chatBar.review = button
     return button
 end
 
 -- Fork: "RP" switch next to it: own messages are rewritten in the voice of the character (/pct rp).
-local RP_W = 22
-local rpButton
 local function RpButton()
-    local button = rpButton
+    local button = chatBar.rp
     if button then return button end
-    button = CreateFrame("Button", nil, chatBar)
-    button:SetSize(RP_W, BAR_ICON)
-    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    button.label = Label(button, "RP", FONT_SMALL, GREY, "OUTLINE")
-    button.label:SetPoint("CENTER", 0, 0)
-    button.mark = button:CreateTexture(nil, "OVERLAY")
-    button.mark:SetColorTexture(1, 0.82, 0, 0.9)
-    button.mark:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 3, 1)
-    button.mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, -1)
-    button:RegisterForClicks("LeftButtonUp")
-    button:RegisterForDrag("LeftButton")
-    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
-    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button = Make().Chip("RP", "option")
     button:SetScript("OnClick", TF.Safe(function()
         if TF.F.ForProgram(T("RP mode")) then return end
         local on = not (TF.GetSetting("rpMode") == true)
@@ -1054,38 +1152,22 @@ local function RpButton()
         TF.Print(on and T("RP mode on: your messages are written in the voice of your character.")
             or T("RP mode off: your messages go out as you type them."))
     end))
-    button:HookScript("OnEnter", function() ShowLock(true) end)
-    button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function()
         if TF.F.NoProgram() then return { T("RP mode"), T("Only with the Windows program.") } end
         return { T("RP mode"),
-                 T("On (gold): your messages in say, yell, emote, whisper, party and raid are written the way your character talks, in the language of the button you chose."),
-                 T("Off (grey): they go out as you type them. Start a message with (( for out of character.") }
+                 T("On: your messages in say, yell, emote, whisper, party and raid are written the way your character talks, in the language of the button you chose."),
+                 T("Off: they go out as you type them. Start a message with (( for out of character.") }
     end)
-    rpButton = button
     chatBar.rp = button
     return button
 end
 
--- Fork: "Menu" opens the window with all settings. It is a plain action, not a switch, so it is always bright
--- and has no line under it; it stays there when the translator is off.
-local MENU_W = 40
+-- Fork: "Menu" opens the window with all settings. It stays there when the translator is off.
 local function MenuButton()
     local button = chatBar.menu
     if button then return button end
-    button = CreateFrame("Button", nil, chatBar)
-    button:SetSize(MENU_W, BAR_ICON)
-    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    button.label = Label(button, "", FONT_SMALL, nil, "OUTLINE")
-    button.label:SetTextColor(1, 1, 1)
-    button.label:SetPoint("CENTER", 0, 0)
-    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    button:RegisterForDrag("LeftButton")
-    button:SetScript("OnDragStart", TF.Safe(StartBarDrag))
-    button:SetScript("OnDragStop", TF.Safe(StopBarDrag))
+    button = Make().Chip(T("Menu"), "action")
     button:SetScript("OnClick", TF.Safe(function() TF.ToggleWindow() end))
-    button:HookScript("OnEnter", function() ShowLock(true) end)
-    button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function()
         return { T("Menu"), T("Click: open or close the window with all settings.") }
     end)
@@ -1094,27 +1176,19 @@ local function MenuButton()
 end
 
 -- Fork: a small "x" at the end of the bar hides all chat buttons; TF.ShowBar says how to get them back.
-local hideButton
 local function HideButton()
-    local button = hideButton
+    local button = chatBar.hide
     if button then return button end
-    button = CreateFrame("Button", nil, chatBar)
-    button:SetSize(16, BAR_ICON)
-    button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    button.label = Label(button, "x", FONT_SMALL, GREY, "OUTLINE")
-    button.label:SetPoint("CENTER", 0, 0)
-    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button = Make().Cross()
     button:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then TF.FadeBar() else TF.ShowBar(false) end
     end))
-    button:HookScript("OnEnter", function() ShowLock(true) end)
-    button:HookScript("OnLeave", function() ShowLock(false) end)
     AddTip(button, function()
         return { T("Hide the chat buttons"), T("The translator keeps working."),
                  T("Show them again: /pct show, or Alt+click the minimap button."),
                  T("Right-click: show the buttons only while the mouse is over them or you are typing.") }
     end)
-    hideButton = button
+    chatBar.hide = button
     return button
 end
 
@@ -1124,11 +1198,9 @@ local function RefreshLanguageButtons()
     for i, code in ipairs(codes) do
         local button = LanguageButton(i)
         button.code = code
-        button.label:SetText((code:match("^%a+") or code):upper())
-        local on = code == write
-        local color = on and GOLD or GREY
-        button.label:SetTextColor(color[1], color[2], color[3])
-        button.mark:SetShown(on)
+        button:SetLabel((code:match("^%a+") or code):upper())
+        button.selected, button.more = code == write, false
+        button:Look()
         button:SetAlpha(TF.F.LanguageReady(code) and 1 or 0.4)
         button:Show()
     end
@@ -1136,67 +1208,115 @@ local function RefreshLanguageButtons()
     -- Fork: one more button after them opens the list of all languages (write in any of them)
     if #codes > 0 then
         local more = LanguageButton(#codes + 1)
-        more.code, more.more = nil, true
-        more.label:SetText("+")
-        more.label:SetTextColor(GREY[1], GREY[2], GREY[3])
-        more.mark:Hide()
+        more.code, more.more, more.selected = nil, true, false
+        more:SetLabel("+")
+        more:Look()
         more:SetAlpha(1)
         more:Show()
-        for i = 1, #codes do chatBar.languages[i].more = false end
     end
     local review = ReviewButton()
-    local on = TF.GetSetting("review") == true
-    local color = on and GOLD or GREY
-    review.label:SetTextColor(color[1], color[2], color[3])
-    review.mark:SetShown(on)
+    review:SetLabel(T("Check"))
+    review.selected = TF.GetSetting("review") == true
+    review:Look()
     review:SetShown(#codes > 0)
     local rp = RpButton()
-    local rpOn = TF.GetSetting("rpMode") == true and not TF.F.NoProgram()
+    rp:SetLabel("RP")
+    rp.selected = TF.GetSetting("rpMode") == true and not TF.F.NoProgram()
+    rp:Look()
     rp:SetAlpha(TF.F.NoProgram() and 0.4 or 1)
-    local rpColor = rpOn and GOLD or GREY
-    rp.label:SetTextColor(rpColor[1], rpColor[2], rpColor[3])
-    rp.mark:SetShown(rpOn)
     rp:SetShown(#codes > 0)
 end
-local function FitTabs()
-    local x = 4
-    for _, tab in ipairs(chatBar.tabs) do
-        tab:ClearAllPoints()
-        tab:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
-        x = x + BAR_ICON + BAR_GAP
+
+-- Fork: the groups of the bar in their order. The new look puts the languages first, right after the switch.
+local function BarGroups()
+    local bar, menu, hide = chatBar, MenuButton(), HideButton()
+    menu:SetLabel(T("Menu"))
+    if bar.classic then
+        return { { bar.autoToggle, bar.appTab, bar.quick }, bar.languages, { bar.review, bar.rp }, { menu }, { hide, bar.lock } }
     end
-    -- Fork: reply language buttons ("DE", "EN", "RU"...) after the icons
-    for _, button in ipairs(chatBar.languages) do
-        if button:IsShown() then
-            button:ClearAllPoints()
-            button:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
-            x = x + LANG_W + 2
+    return { { bar.autoToggle }, bar.languages, { bar.review, bar.rp }, { bar.appTab, bar.quick }, { menu, bar.lock, hide } }
+end
+
+local function Shown(group)
+    local parts = {}
+    for _, part in ipairs(group) do
+        if part:IsShown() then parts[#parts + 1] = part end
+    end
+    return parts
+end
+
+-- pad: around everything, gap: between parts, group: between groups (with a line in the new look), and the
+-- narrowest an upright bar gets.
+local SPACE = {
+    [false] = { pad = 6, gap = 3, group = 9, narrow = 61 },
+    [true] = { pad = 4, gap = 3, group = 6, narrow = 46 },
+}
+
+local function LayFlat(space)
+    local x, rules, tall = space.pad, 0, 0
+    for _, group in ipairs(BarGroups()) do
+        local parts = Shown(group)
+        if #parts > 0 then
+            if x > space.pad then
+                rules = rules + 1
+                chatBar.rules[rules]:Lay("LEFT", x + math.floor(space.group / 2), 0, 1, 14)
+                x = x + space.group
+            end
+            for i, part in ipairs(parts) do
+                part:ClearAllPoints()
+                part:SetPoint("LEFT", chatBar, "LEFT", x, 0)
+                if part.chip then part:SetWidth(part.wide) end
+                x = x + part.wide + (i < #parts and space.gap or 0)
+                tall = math.max(tall, part.tall)
+            end
         end
     end
-    local review = reviewButton
-    if review and review:IsShown() then
-        review:ClearAllPoints()
-        review:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 4, BAR_BASE)
-        x = x + REVIEW_W + 6
+    chatBar:SetSize(x + space.pad, tall + 2 * (space.pad - 1))
+    return rules
+end
+
+-- Upright: one group below the other, small parts two in a line, so that the bar stays narrow and short.
+local function LayUpright(space)
+    local wide = space.narrow
+    local groups = BarGroups()
+    for _, group in ipairs(groups) do
+        for _, part in ipairs(Shown(group)) do wide = math.max(wide, part.wide) end
     end
-    local rp = rpButton
-    if rp and rp:IsShown() then
-        rp:ClearAllPoints()
-        rp:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE)
-        x = x + RP_W + 4
+    local half = (wide - space.gap) / 2
+    local y, rules = space.pad, 0
+    for _, group in ipairs(groups) do
+        local parts = Shown(group)
+        if #parts > 0 then
+            if y > space.pad then
+                rules = rules + 1
+                chatBar.rules[rules]:Lay("TOP", 0, -(y + math.floor(space.group / 2)), wide - 8, 1)
+                y = y + space.group
+            end
+            local i = 1
+            while i <= #parts do
+                local part, mate = parts[i], parts[i + 1]
+                if not (mate and part.wide <= half and mate.wide <= half) then mate = nil end
+                local tall = math.max(part.tall, mate and mate.tall or 0)
+                for side, one in ipairs({ part, mate }) do
+                    one:ClearAllPoints()
+                    -- chips fill their place, pictures keep their size in the middle of it
+                    if one.chip then one:SetWidth(mate and half or wide) end
+                    local middle = mate and (side == 1 and -1 or 1) * (half + space.gap) / 2 or 0
+                    one:SetPoint("CENTER", chatBar, "TOP", middle, -(y + tall / 2))
+                end
+                i = i + (mate and 2 or 1)
+                y = y + tall + (i <= #parts and space.gap or 0)
+            end
+        end
     end
-    local menu = MenuButton()
-    menu.label:SetText(T("Menu"))
-    menu:ClearAllPoints()
-    menu:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 2, BAR_BASE)
-    x = x + MENU_W + 4
-    local hide = HideButton()
-    hide:ClearAllPoints()
-    hide:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x + 2, BAR_BASE)
-    x = x + 20
-    chatBar.lock:ClearAllPoints()
-    chatBar.lock:SetPoint("BOTTOMLEFT", chatBar, "BOTTOMLEFT", x, BAR_BASE + 2)
-    chatBar:SetWidth(x + 16)
+    chatBar:SetSize(wide + 2 * space.pad, y + space.pad)
+    return rules
+end
+
+local function FitTabs()
+    local lay = TF.GetSetting("chatBarVertical") == true and LayUpright or LayFlat
+    local rules = lay(SPACE[chatBar.classic])
+    for i = rules + 1, #chatBar.rules do chatBar.rules[i]:Hide() end
 end
 
 -- Kullanıcı düğmeleri taşıdıysa oraya; taşımadıysa (ya da sekmelere yapıştırdıysa) sohbet
@@ -1249,24 +1369,64 @@ local function FadeChatBar(self, elapsed)
     end
 end
 
-local function BuildChatBar()
-    chatBar = CreateFrame("Frame", "PolyglotChatTranslatorChatBar", UIParent)
+local function BuildChatBar(classic)
+    chatBar = CreateFrame("Frame", "PolyglotChatTranslatorChatBar" .. (classic and "Old" or ""), UIParent)
+    bars[classic] = chatBar
+    chatBar.classic = classic
     chatBar:SetScript("OnUpdate", FadeChatBar)
     chatBar:SetSize(100, 28)
+    if not classic then style.Box(chatBar, 9, "win", "edge") end
+    chatBar.rules = {}
+    for i = 1, 5 do
+        local rule = chatBar:CreateTexture(nil, "ARTWORK")
+        rule:SetTexture("Interface\\Buttons\\WHITE8X8")
+        style.Paint(function() rule:SetVertexColor(style.Color("line")) end)
+        function rule:Lay(point, x, y, width, height)
+            self:ClearAllPoints()
+            self:SetPoint(point, chatBar, point, x, y)
+            self:SetSize(width, height)
+            if classic then self:Hide() else self:Show() end
+        end
+        chatBar.rules[i] = rule
+    end
     -- Sohbet sekmelerinin (LOW) üstünde: sekmelerin görünmeyen üst kısmı simgeleri örtüp fareyi almasın.
     chatBar:SetFrameStrata("MEDIUM")
     chatBar:SetMovable(true)
     chatBar:SetClampedToScreen(true)
-    chatBar.selected, chatBar.moving, chatBar.tabs = false, false, {}
+    chatBar.selected, chatBar.moving = false, false
     chatBar.languages = {}                           -- fork: reply language buttons
-    chatBar.menu = false
+    chatBar.menu, chatBar.review, chatBar.rp, chatBar.hide = false, false, false, false
 
     -- Kilit: tıklayınca kilitler/açar. Kilit açıkken düğmeler sürüklenerek taşınır.
     local lock = CreateFrame("Button", nil, chatBar)
     lock:SetSize(16, 16)
-    lock:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-    lock.icon = lock:CreateTexture(nil, "ARTWORK")
-    lock.icon:SetAllPoints()
+    lock.wide, lock.tall, lock.chip = 16, 16, false
+    if classic then
+        lock:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+        local icon = lock:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints()
+        function lock:Light(open, hover) self:SetAlpha(open and 1 or (hover and 0.8 or 0)) end
+        function lock:ShowLocked(locked)
+            icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
+        end
+    else                                                 -- fork: a plain lock; open = its bow is moved to the side
+        local bow, body = CreateFrame("Frame", nil, lock), CreateFrame("Frame", nil, lock)
+        bow:SetSize(8, 9)
+        body:SetSize(11, 7)
+        body:SetPoint("CENTER", 0, -3)
+        local bend = style.Fill(bow, 4, "dim", 1)
+        style.Fill(bow, 2, "win", 2, 2)
+        local block = style.Fill(body, 2, "dim", 3)
+        function lock:Light(open, hover)
+            local role = (open or hover) and "text" or "edge"
+            bend:SetRole(role)
+            block:SetRole(role)
+        end
+        function lock:ShowLocked(locked)
+            bow:ClearAllPoints()
+            bow:SetPoint("BOTTOM", body, "TOP", locked and 0 or 5, -4)
+        end
+    end
     lock:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     lock:RegisterForDrag("LeftButton")
     lock:SetScript("OnClick", TF.Safe(function(_, mouseButton)
@@ -1292,7 +1452,7 @@ local function BuildChatBar()
     chatBar.lock = lock
 
     -- "Çevir" düğmesi: açıkken yazdıklarınız İngilizceye çevrilir, kapalıyken olduğu gibi gider.
-    chatBar.autoToggle = TabButton("", BAR_ICONS.translate)
+    chatBar.autoToggle = Make().Switch()
     chatBar.autoToggle:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then
             TF.ToggleWindow()
@@ -1312,7 +1472,7 @@ local function BuildChatBar()
         }
     end)
 
-    chatBar.appTab = TabButton(T("Masaüstü"), BAR_ICONS.app)
+    chatBar.appTab = Make().Icon(T("Masaüstü"), "desktop")
     chatBar.appTab:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then TF.ToggleWindow() return end
         if TF.F.Standalone() and TF.F.ForProgram(T("Masaüstü penceresi")) then return end
@@ -1323,15 +1483,19 @@ local function BuildChatBar()
         T("Sağ tık: Polyglot Chat Translator penceresi"),
     })
 
-    local quick = TabButton(T("Hazır"), BAR_ICONS.quick)
-    quick.alwaysLit = true
-    TabLook(quick, false)
-    chatBar.tabs = { chatBar.autoToggle, chatBar.appTab, quick }
+    local quick = Make().Icon(T("Hazır"), "quick")
+    chatBar.quick = quick
     quick:SetScript("OnClick", TF.Safe(function(_, mouseButton)
         if mouseButton == "RightButton" then TF.ToggleWindow() else PolyglotChatTranslator_Wheel("down", "click") end
     end))
     AddTip(quick, { T("Hazır mesajlar"), T("Tık: mesaj çarkını aç, seçtiğiniz mesaj gönderilir."), T("Sağ tık: mesaj ekle / sil (pencere)") })
 
+end
+
+local barHooks = false
+local function HookChatTabs()
+    if barHooks then return end
+    barHooks = true
     -- Gerçek bir sohbet sekmesi seçilince "Masaüstü" bırakılır.
     local function Deselect() SelectAppTab(false) end
     if type(FCFDock_SelectWindow) == "function" then hooksecurefunc("FCFDock_SelectWindow", Deselect) end
@@ -1339,16 +1503,33 @@ local function BuildChatBar()
     if type(FCFDock_UpdateTabs) == "function" then hooksecurefunc("FCFDock_UpdateTabs", PlaceChatBar) end
 end
 
+-- Fork: puts the bar in the chosen look in place of the other one.
+local function UseChosenLook()
+    local classic = TF.GetSetting("chatBarClassic") == true
+    if chatBar and chatBar.classic == classic then return end
+    local before = chatBar
+    if bars[classic] then chatBar = bars[classic] else BuildChatBar(classic) end
+    if before then
+        before:Hide()
+        chatBar.selected = before.selected               -- the desktop window stays as it is
+        TabLook(chatBar.appTab, before.selected)
+        before.selected = false
+    end
+    _G.PolyglotChatTranslatorChatBar = chatBar
+    HookChatTabs()
+end
+
 local function RefreshChatBar()
     if TF.GetSetting("chatBar") then
-        if not chatBar then BuildChatBar() end
+        UseChosenLook()
         local on = TF.Active()
         chatBar.autoToggle.label:SetText(on and T("Translator: on") or T("Translator: off"))
         TabLook(chatBar.autoToggle, on)
         chatBar.appTab:SetAlpha(TF.F.Standalone() and 0.4 or 1)
+        if TF.GetSetting("chatBarQuick") == false then chatBar.quick:Hide() else chatBar.quick:Show() end
         RefreshLanguageButtons()
         local locked = TF.GetSetting("chatBarLocked") and true or false
-        chatBar.lock.icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
+        chatBar.lock:ShowLocked(locked)
         ShowLock(false)
         PlaceChatBar()
         chatBar:Show()

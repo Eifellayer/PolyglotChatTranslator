@@ -26,6 +26,7 @@ local PAGES = {
     { key = "quests", title = "Görevler" },
     { key = "translate", title = "Translate a text" },
     { key = "dictionary", title = "Sözlük" },
+    { key = "bar", title = "Bar next to the chat" },
     { key = "look", title = "Appearance" },
     { key = "help", title = "Help" },
     { key = "develop", title = "Developer tools" },
@@ -734,6 +735,43 @@ local function BuildDictionary(page)
 end
 
 --------------------------------------------------------------------------------------------
+-- The bar next to the chat
+--------------------------------------------------------------------------------------------
+-- A pair of cards for a setting that is off (the first card) or on (the second one).
+local function Pair(page, y, key, first, second)
+    local pair = {}
+    for i, words in ipairs({ first, second }) do
+        local card = Card(page, words[1], words[2], W / 2 - 5, 56, function() TF.SetSetting(key, i == 2) end)
+        card:SetPoint(i == 1 and "TOPLEFT" or "TOPRIGHT", 0, y)
+        pair[i] = card
+    end
+    frame.pairs[key] = pair
+end
+
+local function BuildBar(page)
+    frame.pairs = {}
+    Heading(page, T("Direction"), 0)
+    Pair(page, -28, "chatBarVertical", { T("Flat"), T("Everything side by side.") },
+        { T("Upright"), T("Narrow, for the edge of the screen.") })
+    Heading(page, T("Look"), -104)
+    Pair(page, -132, "chatBarClassic", { T("New"), T("In the colors of this window.") },
+        { T("As before"), T("Golden icons without a frame.") })
+
+    local y = -208
+    y = Row(page, y, T("Show the bar"),
+        T("Switch the translator on and off, choose a language, open quick messages."), "chatBar")
+    y = Row(page, y, T("Show it only under the mouse"),
+        T("It appears when the mouse is over it or you are typing."),
+        { function() return TF.GetSetting("chatBarFade") ~= false end, function(on) TF.SetSetting("chatBarFade", on) end })
+    y = Row(page, y, T("Button for quick messages"), T("Off: it is missing in the bar. The key for quick messages still works."),
+        { function() return TF.GetSetting("chatBarQuick") ~= false end, function(on) TF.SetSetting("chatBarQuick", on) end })
+    y = Row(page, y, T("Lock its place"), T("Off: drag the bar with the mouse to where it is not in the way."), "chatBarLocked")
+    style.Rule(page, y)
+    frame.barHome = style.Button(page, T("Back to the chat tabs"), 200, function() TF.SetSetting("chatBarPos", false) end)
+    frame.barHome:SetPoint("TOPLEFT", 0, y - 12)
+end
+
+--------------------------------------------------------------------------------------------
 -- Appearance
 --------------------------------------------------------------------------------------------
 local THEME_NAMES = { night = "Night blue", graphite = "Dark grey and gold" }
@@ -771,12 +809,6 @@ local function BuildLook(page)
     style.Button(page, T("Smaller"), 80, function() Resize(-0.1) end):SetPoint("RIGHT", bigger, "LEFT", -6, 0)
 
     local y = -128
-    y = Row(page, y, T("Buttons next to the chat"),
-        T("Switch the translator on and off, choose a language, open quick messages."), "chatBar")
-    y = Row(page, y, T("Show them only under the mouse"),
-        T("They appear when the mouse is over them or you are typing."),
-        { function() return TF.GetSetting("chatBarFade") ~= false end, function(on) TF.SetSetting("chatBarFade", on) end })
-    y = Row(page, y, T("Lock their place"), T("Off: drag them by the lock."), "chatBarLocked")
     y = Row(page, y, T("Language link at the end of a line"),
         T("A click translates the line. Without the link nothing is translated by itself either."), "marker")
     y = Row(page, y, T("In combat: show in the Windows program"),
@@ -1028,6 +1060,11 @@ local function Refresh()
     end
     for _, button in ipairs(frame.programButtons) do button:SetOn(not F.Standalone()) end
     for _, chip in ipairs(frame.chips) do chip:Update() end
+    for key, pair in pairs(frame.pairs) do
+        local on = TF.GetSetting(key) == true
+        pair[1]:Choose(not on)
+        pair[2]:Choose(on)
+    end
     for name, card in pairs(frame.themes) do card:Choose(style.Theme() == name) end
     frame.master:SetText(TF.GetSetting("active") ~= false and T("Translator on") or T("Translator off"))
     frame.myLanguage:SetLanguage(TF.GetSetting("offlineMy"))
@@ -1101,7 +1138,7 @@ local function NavItem(title, index, isOn, onClick)
 end
 
 local BUILD = { start = BuildStart, others = BuildOthers, own = BuildOwn, replies = BuildReplies, quests = BuildQuests,
-                translate = BuildTranslate, dictionary = BuildDictionary, look = BuildLook, help = BuildHelp,
+                translate = BuildTranslate, dictionary = BuildDictionary, bar = BuildBar, look = BuildLook, help = BuildHelp,
                 develop = BuildDevelop }
 
 local function Build()
