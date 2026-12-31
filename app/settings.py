@@ -14,6 +14,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
+import hardware
 import hotkey
 import localai
 import i18n
@@ -302,7 +303,23 @@ def open_settings(app, page: str = "translator", wanted: str = "") -> None:
     gpu_of = {label: gb for gb, label in gpu_labels.items()}
     local_gpu = tk.StringVar(value=gpu_labels.get(localai.GPU_GB, gpu_labels[0]))
     gpu_box = theme.combo(box, local_gpu, gpu_labels.values())
-    add(tr("Graphics card"), gpu_box)
+    # Fork: with more than one card, the one for the AI, so the game keeps the other for itself. A saved
+    # card that is not there at the moment (no driver, taken out) stays in the list and stays chosen.
+    found = hardware.cards()
+    card_names = localai.numbered(name for name, _gb in found)
+    card_of = {tr("Automatic (the card with the most free memory)"): ""}
+    for name, (_plain_name, gb) in zip(card_names, found):
+        card_of[f"{name} ({welcome.number(gb, 0)} GB)" if gb >= 1 else name] = name
+    saved_card = str(config.get("local_gpu_card") or "")
+    if saved_card and saved_card not in card_names:
+        card_of[tr("{} (not found)").format(saved_card)] = saved_card
+    local_card = tk.StringVar(value=next(text for text, name in card_of.items() if name == saved_card))
+    card_box = theme.combo(box, local_card, card_of)
+    if len(card_of) > 2 or saved_card:
+        add(tr("Graphics card"), card_box)
+        add(tr("Graphics memory"), gpu_box)
+    else:
+        add(tr("Graphics card"), gpu_box)
     # Fork: which runtime drives the card. Vulkan works on every card; NVIDIA's CUDA is usually faster there.
     kind_labels = {"auto": tr("Any graphics card (Vulkan)"),
                    "nvidia": tr("NVIDIA card: CUDA, usually faster (one download of about {} MB)").format(localai.CUDA_MB)}
@@ -432,6 +449,7 @@ def open_settings(app, page: str = "translator", wanted: str = "") -> None:
     def select_local() -> None:
         localai.CPU_LEVEL = cpu_of[local_cpu.get()]
         localai.GPU_KIND = kind_of[local_kind.get()]
+        localai.CARD = card_of[local_card.get()]
         localai.select(size_of[local_size.get()], gpu_of[local_gpu.get()], out_of.get(local_out.get(), ""))
 
     def out_rows() -> None:
@@ -456,7 +474,7 @@ def open_settings(app, page: str = "translator", wanted: str = "") -> None:
         select_local()
         out_rows()
         local_refresh()
-    for field in (size_box, out_box, gpu_box, kind_box):
+    for field in (size_box, out_box, gpu_box, kind_box, card_box):
         field.bind("<<ComboboxSelected>>", size_changed, add="+")
 
     def say(text: str, role: str) -> None:
@@ -759,6 +777,7 @@ def open_settings(app, page: str = "translator", wanted: str = "") -> None:
         config["local_model"] = size_of[local_size.get()]
         config["local_gpu_gb"] = gpu_of[local_gpu.get()]
         config["local_gpu_kind"] = kind_of[local_kind.get()]
+        config["local_gpu_card"] = card_of[local_card.get()]
         config["local_cpu"] = cpu_of[local_cpu.get()]
         if preset["id"] == "google":
             config["provider"] = "google"

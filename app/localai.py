@@ -37,6 +37,9 @@ CUDART_ZIP = "cudart-llama-bin-win-cuda-12.4-x64.zip"
 CUDA_MB = 770                                        # both archives together
 GPU_KINDS = ("auto", "nvidia")                       # auto: Vulkan, works on every card
 GPU_KIND = "auto"
+# Fork: the card the player chose by name, "" = automatic. The name, not the number: Windows, Vulkan and
+# CUDA each count the cards in their own order. A second card of the same name is saved as "<name> #2".
+CARD = ""
 # The models to choose from, all 4-bit (Q4_K_M). "ram_gb" is the memory in use while it runs (on the
 # processor: RAM; with a graphics card the offloaded part sits in graphics memory instead).
 # "large" and "small" keep their keys from earlier versions (saved settings, files already downloaded).
@@ -107,7 +110,8 @@ def threads(level: str | None = None) -> int:
 def _cpu_mark() -> str:
     """Part of the served name, so that a server started with another setting is restarted."""
     mark = "" if CPU_LEVEL == "medium" else "-cpu" + CPU_LEVEL
-    return mark + ("-cuda" if GPU_KIND == "nvidia" else "")  # fork: another runtime is another server
+    mark += "-cuda" if GPU_KIND == "nvidia" else ""       # fork: another runtime is another server
+    return mark + ("-on-" + _plain(CARD).replace(" ", "-") if CARD and GPU_GB else "")   # and so is another card
 
 
 def select(key: str | None, gpu_gb=0, out_key: str | None = None) -> str:
@@ -350,6 +354,9 @@ _speeds: list[bool] = []
 
 
 DEVICE = ""                                           # fork: the graphics card llama.cpp is told to use
+ON_CARD = ""                                          # the card the chat model was started on, "" = processor
+CARD_MISSING = False                                  # the chosen card was not there at the last look
+_seen = ""                                            # name of the card found by the last look
 # Names of dedicated cards; an integrated graphics unit shares the system memory and is much slower.
 DEDICATED = re.compile(r"nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|arc a|arc b", re.I)
 
@@ -360,31 +367,57 @@ def devices(output: str) -> list[tuple[str, str, int]]:
             re.findall(r"^\s*([A-Za-z]+\d+): (.+?) \(\d+ MiB, (\d+) MiB free\)", output, re.M)]
 
 
+def _plain(name: str) -> str:
+    """A card's name without marks and case: Windows and Vulkan write "(TM)" and spaces differently."""
+    return " ".join(re.findall(r"[a-z0-9]+", re.sub(r"\((r|tm|c)\)", " ", name.lower())))
+
+
+def numbered(names) -> list[str]:
+    """Card names with " #2", " #3" behind a repeated one, so that every card has a name of its own."""
+    seen: dict[str, int] = {}
+    result = []
+    for name in names:
+        count = seen[_plain(name)] = seen.get(_plain(name), 0) + 1
+        result.append(name if count == 1 else f"{name} #{count}")
+    return result
+
+
 def best_device(found: list[tuple[str, str, int]]) -> tuple[str, str, int] | None:
-    """The card to use: a dedicated one before an integrated one, then the one with most free memory."""
+    """The card to use: the chosen one (CARD); without a choice, or when it is not there, a dedicated one
+    before an integrated one, then the one with most free memory."""
     if not found:
         return None
+    if CARD:
+        for device, name in zip(found, numbered(d[1] for d in found)):
+            if _plain(name) == _plain(CARD):
+                return device
     return max(found, key=lambda d: (bool(DEDICATED.search(d[1])), d[2]))
 
 
 def free_gpu_mb(root: str | None = None, runner=subprocess.run) -> int | None:
-    """Free graphics memory in MiB as llama.cpp sees it (the largest free amount of its devices), or None
+    """Free graphics memory in MiB of the card to use (best_device) as llama.cpp sees it, or None
     if it cannot be read. The game holds part of the graphics memory; without this check a model that
     asks for more than is free spills into shared system memory over the bus and gets much slower
     than on the processor alone."""
+    global DEVICE, CARD_MISSING, _seen
+    DEVICE = _seen = ""                                  # a number from an earlier look may be another card now
+    CARD_MISSING = False
     try:
         result = runner([server_path(root), "--list-devices"], capture_output=True, text=True, timeout=20,
                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
-    global DEVICE
     output = (result.stdout or "") + (result.stderr or "")
     found = devices(output)
     best = best_device(found)
+    if CARD and "Available devices" in output:
+        CARD_MISSING = _plain(CARD) not in [_plain(name) for name in numbered(d[1] for d in found)]
     if best:
         if len(found) > 1:
             DEVICE = best[0]                             # never split a model over two cards
-        log.warning("graphics cards: %s; using %s", "; ".join(f"{d} {n} ({f} MiB free)" for d, n, f in found), best[1])
+        _seen = best[1]
+        log.warning("graphics cards: %s; chosen: %s%s; using %s %s", "; ".join(f"{d} {n} ({f} MiB free)" for d, n, f in found),
+                    CARD or "automatic", " (not found)" if CARD_MISSING else "", best[0], best[1])
         return best[2]
     return 0 if "Available devices" in output else None   # it ran and found no graphics card
 
@@ -404,8 +437,8 @@ def gpu_layers(root: str | None = None, out: bool = False, free_mb=None, path: s
     layers = model_layers(path)
     chosen = GPU_GB * (1 << 30)
     free = (free_mb if free_mb is not None else free_gpu_mb(root))
-    if GPU_GB == GPU_AUTO and free is None:              # automatic, but nothing could be measured
-        free = 0
+    if (GPU_GB == GPU_AUTO or CARD) and free is None:    # nothing could be measured: with a chosen card the
+        free = 0                                         # model must not end up on the one the game uses
     if free is not None:                                 # fork: never more than is free right now
         chosen = min(chosen, max(0, free - GPU_RESERVE_MB) * (1 << 20))
     chosen = int(chosen * GPU_SCALE)
@@ -552,12 +585,19 @@ def setup_start(on_progress=None, on_done=None, root: str | None = None,
 def command(root: str | None = None, out: bool = False) -> list[str]:
     # The model for own messages runs on the processor, where a cancelled request only stops between
     # two batches: small batches let it stop within a few seconds instead of blocking the first model.
-    return _command(root, model_path(root, out), _port(out), _alias(out), gpu_layers(root, out),
-                    "64" if out else "256")
+    global ON_CARD
+    layers = gpu_layers(root, out)
+    if not _second(out):
+        ON_CARD = _seen if layers != "0" else ""
+    return _command(root, model_path(root, out), _port(out), _alias(out), layers, "64" if out else "256")
 
 
 def _command(root, path: str, port: int, alias: str, layers: str, batch: str) -> list[str]:
     device = ["--device", DEVICE] if DEVICE and layers != "0" else []
+    if CARD and GPU_GB and layers == "0":
+        # Fork: without this llama.cpp also computes long texts of a model on the processor on the first
+        # card it finds, which may be the one the player keeps for the game.
+        device = ["--device", "none"]
     return [server_path(root), "-m", path, "--host", HOST, "--port", str(port)] + device + [
             "-c", str(CONTEXT), "-t", str(threads()), "-ngl", layers, "-fit", "off",
             "--alias", alias, "--no-webui",

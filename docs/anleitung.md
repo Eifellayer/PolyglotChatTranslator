@@ -156,6 +156,8 @@ Unter „Einstellungen“ wählst du auf der Seite „Übersetzer“ einen von d
 
 Ein größeres KI-Modell übersetzt meist besser, braucht aber mehr Speicher und Zeit. „Modelle vergleichen“ misst, welche geladenen Modelle auf deinem PC schnell genug sind. Ruckelt das Spiel, nimm ein kleineres Modell wie Gemma 4 E4B oder stelle „Prozessor“ auf Niedrig.
 
+Hat dein PC zwei Grafikkarten, wähl unter „Grafikkarte“ die aus, auf der das Spiel nicht läuft. Dann rechnet die KI dort, und das Spiel hat seine Karte für sich. Beide Karten brauchen einen passenden Treiber. Im Programmfenster steht nach dem Laden der KI, auf welcher Karte sie läuft.
+
 Die übrigen Seiten: „Sprachen“, „Eigene Nachrichten“ (eigenes Modell und Rollenspiel), „Aussehen“, „Programm“ (mit Windows starten, Updates, Addon installieren, Tastenkürzel für andere Programme) und „Hilfe“.
 
 ## 7. Alle Befehle

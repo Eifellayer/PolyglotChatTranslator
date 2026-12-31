@@ -109,6 +109,7 @@ DEFAULT_CONFIG = {
     "mini_button": False,                            # fork: shrink to a small button on the screen, not to the taskbar
     "window_auto_send": True,
     "translation_db": True,
+    "local_gpu_card": "",                            # fork: name of the card the local AI runs on ("" = automatic)
     "local_gpu_kind": "auto",                        # fork: auto (Vulkan) or nvidia (CUDA)                          # fork: known lines come from translations.db
     "translate_only_target": "",                     # fork: "translate only": "" = my <-> game language
     "translate_only_rp": False,                      # fork: "translate only" writes in character (RP)
@@ -125,7 +126,7 @@ SETTINGS_KEYS = ("ui_language", "my_language", "game_language", "provider", "ser
                  "window_auto_send", "style", "hotkey", "update_check", "offline", "local_model", "local_gpu_gb", "local_cpu",
                  "local_model_out", "openai_out", "local_out_on_demand", "local_out_exclusive", "out_service",
                  "out_api_key", "rp_character", "rp_custom", "rp_from_trp3", "translation_db", "local_gpu_kind", "theme",
-                 "mini_button")
+                 "mini_button", "local_gpu_card")
 EVERYDAY_MAX_CHARS = 5000                            # oyun dışı çeviride en uzun metin
 CHAT_BYTE_LIMIT = 255
 LANGUAGE_TARGET = "my:lang"                          # eklenti isteği: kendi dilime çevir, dilin kodunu da söyle
@@ -1415,6 +1416,7 @@ class App:
         localai.CPU_LEVEL = level if level in localai.CPU_LEVELS else "medium"
         kind = self.config.get("local_gpu_kind")
         localai.GPU_KIND = kind if kind in localai.GPU_KINDS else "auto"
+        localai.CARD = str(self.config.get("local_gpu_card") or "")
         localai.GPU_SCALE, localai._speeds[:] = 1.0, []   # a new choice is tried in full again
         localai.OUT_EXCLUSIVE = bool(self.config.get("local_out_on_demand", True)
                                      and self.config.get("local_out_exclusive"))
@@ -1465,7 +1467,11 @@ class App:
         def work():
             try:
                 localai.start(second=False) if chat_only else localai.start()
-                message = (tr("✔ Local AI ready."), "note")
+                message = (tr("✔ Local AI ready.") + " " + tr("It runs on: {}.").format(
+                    localai.ON_CARD or tr("the processor")), "note")
+                if localai.CARD_MISSING:                 # fork: usually its driver is missing
+                    lost = (tr("The chosen graphics card {} was not found. Is its driver installed?").format(localai.CARD), "error")
+                    self.events.put(("done", lambda: self._write([lost])))
             except Exception as exc:  # noqa: BLE001
                 logging.warning("local AI: %s", exc)
                 if not localai.KEEP:                     # the game was closed while it was loading
