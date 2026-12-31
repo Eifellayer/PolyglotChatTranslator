@@ -1838,7 +1838,7 @@ def test_chat_box_font_without_turkish_letters_is_replaced():
 def test_by_default_enter_sends_as_typed_and_shift_enter_translates():
     lua, g = boot(translate_all=False)
     assert g.PolyglotChatTranslator.GetSetting("auto") is False
-    assert g.PolyglotChatTranslatorChatBar.autoToggle.label.text == "Translator: on"   # fork: main switch
+    assert g.PolyglotChatTranslatorChatBar.autoToggle.label.text == "Çevirmen: açık"   # fork: main switch
     box = g.NewEditBox("PARTY")
     box.text = "kale kapısında buluşalım"
     g.PreSend(box)                                   # Enter: olduğu gibi gider
@@ -1893,9 +1893,9 @@ def test_chat_bar_translate_toggle():
     # Fork: the first chat button is the translator's main switch (the language buttons choose
     # whether and into what your messages are translated).
     toggle = g.PolyglotChatTranslatorChatBar.autoToggle
-    assert toggle.label.text == "Translator: on"
+    assert toggle.label.text == "Çevirmen: açık"
     toggle.scripts.OnClick(toggle, "LeftButton")
-    assert g.PolyglotChatTranslator.Active() is False and toggle.label.text == "Translator: off"
+    assert g.PolyglotChatTranslator.Active() is False and toggle.label.text == "Çevirmen: kapalı"
     assert g.PolyglotChatTranslator.GetSetting("auto") is True, "the chosen reply language is kept"
     box = g.NewEditBox("SAY")
     box.text = "kale kapısında buluşalım"
@@ -1903,7 +1903,7 @@ def test_chat_bar_translate_toggle():
     assert box.text == "kale kapısında buluşalım", "kapalıyken ne yazılırsa o gider"
     toggle.scripts.OnClick(toggle, "LeftButton")
     g.PreSend(box)
-    assert box.text == "" and toggle.label.text == "Translator: on"
+    assert box.text == "" and toggle.label.text == "Çevirmen: açık"
 
 
 def test_chat_buttons_can_be_unlocked_moved_and_reset():
@@ -2036,7 +2036,7 @@ def test_english_interface_has_no_untranslated_text():
                         if isinstance(text, str) and TURKISH_LETTERS & set(text.replace("Türkçe", ""))})
     assert not leftovers, leftovers
     assert len([s for s in shown if isinstance(s, str) and s.strip()]) > 120, "yeterince yazı toplanmadı"
-    assert bar.autoToggle.label.text == "Translator: on" and tf.GetReplies()[1].label == "Ready"
+    assert bar.autoToggle.label.text == "Çevirmen: açık" and tf.GetReplies()[1].label == "Ready"
 
 
 def test_language_default_and_switch():
@@ -6566,7 +6566,7 @@ def test_fork_test_build_says_what_an_update_does():
         app._on_update("1.0.57")
         assert not said, "the published version of the same number does not replace the test version"
         app._on_update("1.0.58")
-        assert "test version" in main.i18n.EN.get(said[0][0], said[0][0]) or "Testversion" in said[0][0]
+        assert said[0][0] == main.i18n.tr("This is a test version. An update replaces it and the test addon with the published version.")
         assert said[-1][1] == "do_update", "nothing happens without a click"
     finally:
         main.updates.test_build, main.updates.installed_by_setup = keep
@@ -6731,10 +6731,92 @@ def test_fork_the_chat_bar_has_two_looks_and_two_directions():
     assert not db.chatBarPos
 
 
+def _interface_texts(language):
+    """Every text the addon shows on its pages, in the setup and in tooltips, in this interface language."""
+    lua, g = boot(language=language, translate_all=False,
+                  saved='offlineMy = "en", languagesSet = true, forkDefaults = 1, windowDefault = 1')
+    tf = g.PolyglotChatTranslator
+    slash(g, "settings")
+    window = g.PolyglotChatTranslatorFrame
+    for page in list(window.pages):
+        tf.OpenOptions(page)
+    tf.OpenSetup()
+    for step in (1, 2, 3):
+        window.setup.Go(window.setup, step)
+    found = {str(f.text) for f in list(g.FONTSTRINGS.values()) + list(g.FRAMES.values()) if f.text}
+    for frame in list(g.FRAMES.values()):
+        hook = lua.eval("function(f) return rawget(f.hooks, 'OnEnter') or rawget(f.scripts, 'OnEnter') end")(frame)
+        if hook:
+            hook(frame)
+            found |= {str(f.text) for f in list(g.FONTSTRINGS.values()) if f.text}
+    return found
+
+
+def test_fork_every_text_is_translated_into_every_interface_language():
+    """German, English and Turkish are offered, so a new text needs all of them.
+
+    A text whose source is English needs a German and a Turkish entry, a text whose source is Turkish needs a German
+    and an English one. Add what is listed here to Locale.lua (addon) or app/i18n.py (Windows program).
+    """
+    import ast
+    import glob
+    import re
+    holes = re.compile(r"%[sd]|\{\w*\}")
+
+    def check(where, german, english, turkish, used):
+        assert not [k for k in used if k not in german], (where, "no German", [k for k in used if k not in german])
+        gaps = [k for k in german if k not in english and k not in turkish]
+        assert not gaps, (where, "no Turkish", gaps)
+        for table in (german, english, turkish):
+            wrong = [k for k, text in table.items() if sorted(holes.findall(k)) != sorted(holes.findall(text))]
+            assert not wrong, (where, "placeholders", wrong)
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    lua, _ = boot()
+    tables = lua.globals().PolyglotChatTranslatorLocale
+    used = set()
+    for path in glob.glob(os.path.join(root, "addon", "PolyglotChatTranslator", "*.lua")):
+        with open(path, encoding="utf-8") as file:
+            for text in re.findall(r'\bT\("((?:[^"\\]|\\.)*)"\)', file.read()):
+                used.add(re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), text))
+    assert len(used) > 200
+    check("addon", dict(tables.de.items()), dict(tables.en.items()), dict(tables.tr.items()), used)
+
+    i18n = _bridge_main().i18n
+    used = set()
+    for path in glob.glob(os.path.join(root, "app", "*.py*")):
+        if path.endswith((".py", ".pyw")):
+            with open(path, encoding="utf-8") as file:
+                tree = ast.parse(file.read())
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) == "tr"
+                        and node.args and isinstance(node.args[0], ast.Constant)):
+                    used.add(node.args[0].value)
+    assert len(used) > 100
+    check("program", i18n.DE, i18n.EN, i18n.TR, used)
+    try:
+        i18n.set_language("tr")
+        assert i18n.tr("Who should translate?") == "Kim çevirsin?" and i18n.tr("Ayarlar") == "Ayarlar"
+    finally:
+        i18n.set_language("tr")
+
+
+def test_fork_no_page_shows_a_text_of_another_language():
+    turkish, german = _interface_texts("tr"), _interface_texts("de")
+    assert "Sohbet çubuğu" in turkish and "Leiste am Chat" in german
+    same = {t for t in turkish & german if sum(c.isalpha() for c in t) > 3}
+    names = {"Chat Translator", "Polyglot", "PolyglotChatTranslator", "Deutsch", "English", "Türkçe", "Menü"}
+    messages = {"Hello!", "Ready!", "One sec, brb", "Wait for mana please", "Summon please", "Thanks!", "Thanks, GG!",
+                "My bad, sorry"}                         # quick messages go out in English
+    same = {t for t in same - names - messages if not t.startswith("github.com/")}
+    assert not same, ("the same in Turkish and German", sorted(same))
+
+
 if __name__ == "__main__":
     failed = 0
+    wanted = sys.argv[1:]                                # parts of names: only these tests
     for name, fn in sorted(globals().items()):
-        if name.startswith("test_") and callable(fn):
+        if name.startswith("test_") and callable(fn) and (not wanted or any(part in name for part in wanted)):
             try:
                 fn()
                 print("ok  ", name)

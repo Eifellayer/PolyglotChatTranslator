@@ -767,7 +767,7 @@ local function BuildBar(page)
         { function() return TF.GetSetting("chatBarQuick") ~= false end, function(on) TF.SetSetting("chatBarQuick", on) end })
     y = Row(page, y, T("Lock its place"), T("Off: drag the bar with the mouse to where it is not in the way."), "chatBarLocked")
     style.Rule(page, y)
-    frame.barHome = style.Button(page, T("Back to the chat tabs"), 200, function() TF.SetSetting("chatBarPos", false) end)
+    frame.barHome = style.Button(page, T("Back to the chat tabs"), 230, function() TF.SetSetting("chatBarPos", false) end)
     frame.barHome:SetPoint("TOPLEFT", 0, y - 12)
 end
 

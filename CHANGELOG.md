@@ -2,6 +2,13 @@
 
 Polyglot Chat Translator ist aus einem Fork von TranslateForever hervorgegangen und zählt als eigenes Addon ab 1.0.0. Die Abschnitte unter „Vorgeschichte“ beschreiben den Fork davor; dessen Versionsnummern hängten an die des Originals eine vierte Stelle an.
 
+## 1.0.69 – Oberfläche vollständig auf Türkisch
+
+- Wer das Menü auf Türkisch benutzt, sah bei allem, was seit der Abspaltung vom Original neu ist, englische Texte. Jetzt ist alles übersetzt: im Addon gut 220 Texte, im Windows-Programm gut 280, dazu die Einrichtung in beiden.
+- Die neuen türkischen Texte hat eine KI geschrieben, geprüft von Türkisch sprechenden Personen sind sie nicht. Verbesserungen sind willkommen, am einfachsten im Menü unter „Yardım“ über „Hata bildir ya da öneride bulun“.
+- Fehlt künftig eine Übersetzung ins Deutsche, Englische oder Türkische, fällt das beim Bauen einer Version auf.
+- Für Deutsch und Englisch ändert sich nichts. Nach dem Update von 1.0.58 oder neuer reicht `/reload`.
+
 ## 1.0.68 – Neue Leiste am Chat
 
 ### Addon
